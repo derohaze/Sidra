@@ -1,0 +1,15 @@
+/* Sidra look, layered over the base theme. Sizes, spacing and corners are the base theme's.
+   Palette lives in scripts/GenerateColorSystem.ts (neutral greys from #141414, text #CFCFCF, accent #7F49B4). */
+
+:root {
+	--font-sans:
+		'Sidra Sans', 'Sidra Sans Arabic', 'Sidra Sans Hebrew', 'Sidra Sans Devanagari', 'Sidra Sans Thai Looped',
+		'Sidra Sans SC', 'Sidra Sans TC', 'Sidra Sans JP', 'Sidra Sans KR', system-ui, -apple-system, BlinkMacSystemFont,
+		'Segoe UI', 'Roboto', sans-serif;
+}
+
+body {
+	font-feature-settings: 'cv11', 'ss01';
+	-webkit-font-smoothing: antialiased;
+	letter-spacing: -0.005em;
+}

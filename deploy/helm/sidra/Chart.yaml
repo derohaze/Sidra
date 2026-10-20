@@ -1,0 +1,13 @@
+apiVersion: v2
+name: sidra
+description: A complete Sidra instance on Kubernetes, at parity with the self-hosted Docker Compose stack.
+type: application
+version: 0.1.0
+appVersion: "v1"
+kubeVersion: ">=1.29.0-0"
+home: https://docs.onsidra.com/operator/kubernetes/
+sources:
+  - https://github.com/onsidra/sidra/tree/main/deploy/helm/sidra
+keywords:
+  - sidra
+  - chat

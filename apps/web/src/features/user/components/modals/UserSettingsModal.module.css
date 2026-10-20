@@ -1,0 +1,119 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.userProfile {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	width: 100%;
+	min-height: 3rem;
+	padding: 0.4375rem 0.5rem;
+	border: 0.0625rem solid var(--settings-border-color, var(--background-modifier-accent));
+	border-radius: var(--settings-card-radius, 0.625rem);
+	margin-bottom: 0.75rem;
+	min-width: 0;
+	background: var(--settings-surface-background, var(--form-surface-background));
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
+	box-sizing: border-box;
+	transition: none;
+}
+
+.userProfile:not(.userProfileSelected):hover {
+	background: var(--settings-hover-background, var(--surface-interactive-hover-bg));
+	color: var(--text-primary);
+}
+
+.userProfileSelected {
+	background: var(--settings-sidebar-selected-background, var(--surface-interactive-selected-bg));
+	color: var(--settings-selected-color, var(--text-primary));
+}
+
+.userProfileInfo {
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+	min-width: 0;
+	flex: 1;
+}
+
+.userProfileText {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	flex: 1 1 0;
+}
+
+.userProfileSubtitle {
+	font-size: 0.75rem;
+	line-height: 1rem;
+	color: var(--text-tertiary);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.userProfileName {
+	font-weight: 600;
+	font-size: 0.8125rem;
+	line-height: 1.125rem;
+	color: var(--text-primary);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	flex: none;
+	min-width: 0;
+	margin-right: 0.5rem;
+}
+
+.mobileWrapper {
+	position: relative;
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+	background: var(--background-secondary);
+	display: flex;
+	flex-direction: column;
+}
+
+.mobileHeaderContainer {
+	position: relative;
+	flex-shrink: 0;
+	z-index: 10;
+	background: var(--background-primary);
+}
+
+.mobileHeaderContent {
+	width: 100%;
+}
+
+.mobileContentContainer {
+	position: relative;
+	flex: 1 1 auto;
+	overflow: hidden;
+}
+
+.mobileContentPane {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+	background: var(--background-secondary);
+	contain: layout style paint;
+}
+
+.mobileContentScroller {
+	flex: 1;
+	min-height: 0;
+}
+
+.mobileContentInner {
+	width: 100%;
+	max-width: 43.5rem;
+	margin: 0 auto;
+	padding: 1rem;
+	padding-bottom: calc(1rem + env(safe-area-inset-bottom, 1.25rem));
+}

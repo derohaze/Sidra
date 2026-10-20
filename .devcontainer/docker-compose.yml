@@ -1,0 +1,177 @@
+name: sidra-dev
+
+services:
+  workspace:
+    build:
+      context: ..
+      dockerfile: .devcontainer/Dockerfile
+    command: sleep infinity
+    init: true
+    environment:
+      DOCKER_HOST: unix:///var/run/docker.sock
+      CARGO_HOME: /workspaces/sidra/.sidra/cargo-home
+      PNPM_CONFIG_VIRTUAL_STORE_DIR: /workspaces/sidra/.sidra/dev/pnpm-virtual-store
+      SIDRA_PUBLIC_PORT: "${SIDRA_DEV_PROXY_PORT:-8088}"
+      SIDRA_PUBLIC_URL: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}"
+      SIDRA_API_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/api"
+      SIDRA_API_CLIENT_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/api"
+      SIDRA_APP_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}"
+      SIDRA_GATEWAY_ENDPOINT: "ws://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/gateway"
+      SIDRA_MEDIA_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/media"
+      SIDRA_STATIC_CDN_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}"
+      SIDRA_ADMIN_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/admin"
+      SIDRA_MEDIA_PROXY_PUBLIC_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/media"
+      SIDRA_S3_PUBLIC_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}"
+      SIDRA_LIVEKIT_URL: "ws://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/livekit"
+      SIDRA_LIVEKIT_INTERNAL_URL: "http://livekit:7880"
+      SIDRA_MEDIA_PROXY_UPLOAD_RELAY_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/media"
+      SIDRA_GATEWAY_MEDIA_PROXY_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/media"
+      SIDRA_GATEWAY_STATIC_CDN_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}"
+      SIDRA_ADMIN_OAUTH_REDIRECT_URI: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/admin/oauth2_callback"
+      SIDRA_PASSKEY_ADDITIONAL_ALLOWED_ORIGINS: "http://localhost,http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}"
+    volumes:
+      - ..:/workspaces/sidra:cached
+      # Keep PNPM's virtual store in Sidra's local dev state on a Linux volume.
+      # Package imports on the Windows bind mount are slow and can fail with EACCES.
+      - workspace-pnpm-store:/workspaces/sidra/.sidra/dev/pnpm-virtual-store
+      - type: bind
+        source: ${SIDRA_DOCKER_SOCKET:-/var/run/docker.sock}
+        target: /var/run/docker.sock
+    ports:
+      - "127.0.0.1:${SIDRA_DEV_RSPACK_PORT:-3000}:3000"
+      - "127.0.0.1:${SIDRA_DEV_PROXY_PORT:-8088}:8088"
+      - "127.0.0.1:${SIDRA_DEV_API_PORT:-8080}:8080"
+      - "127.0.0.1:${SIDRA_DEV_GATEWAY_PORT:-8771}:8771"
+      - "127.0.0.1:${SIDRA_DEV_MEDIA_PROXY_PORT:-8082}:8082"
+      - "127.0.0.1:${SIDRA_DEV_APP_PROXY_PORT:-8773}:8773"
+      - "127.0.0.1:${SIDRA_DEV_ADMIN_PORT:-3020}:3020"
+      - "127.0.0.1:${SIDRA_DEV_SEAWEEDFS_S3_PORT:-3900}:8333"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_started
+      nats:
+        condition: service_started
+      livekit:
+        condition: service_started
+      meilisearch:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  sidra-service:
+    image: oven/bun:1-alpine
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    working_dir: /app
+    command: ["bun", "run", "/app/server.ts"]
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3000"
+      DATA_DIR: /data
+      SIDRA_API_URL: http://workspace:8080
+      SIDRA_ORIGIN: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}"
+      SIDRA_FRAME_ASSET_DIR: /frames
+      SIDRA_EFFECT_ASSET_DIR: /effects
+    volumes:
+      - ../services/profile/service:/app:ro
+      - ../services/profile/frames:/frames:ro
+      - ../services/profile/effects:/effects:ro
+      - ../packages/constants/src:/packages/constants/src:ro
+      - ../config/branding.json:/config/branding.json:ro
+      - sidra-data:/data
+    depends_on:
+      workspace:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3000/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: sidra
+      POSTGRES_USER: sidra
+      POSTGRES_PASSWORD: sidra
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${SIDRA_DEV_POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sidra -d sidra"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+
+  valkey:
+    image: valkey/valkey:9.1.2-alpine
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:${SIDRA_DEV_VALKEY_PORT:-16379}:6379"
+
+  nats:
+    image: nats:2.14.7-alpine
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    volumes:
+      - nats-data:/data
+    ports:
+      - "127.0.0.1:${SIDRA_DEV_NATS_PORT:-4222}:4222"
+      - "127.0.0.1:${SIDRA_DEV_NATS_MONITOR_PORT:-8222}:8222"
+
+  livekit:
+    image: livekit/livekit-server:v1.12.0
+    command: ["--config", "/etc/livekit.yaml", "--bind", "0.0.0.0"]
+    environment:
+      LIVEKIT_RTC_TCP_PORT: "${SIDRA_DEV_LIVEKIT_TCP_PORT:-7881}"
+      LIVEKIT_RTC_UDP_PORT_START: "${SIDRA_DEV_LIVEKIT_UDP_PORT:-7882}"
+      LIVEKIT_RTC_UDP_PORT_END: "${SIDRA_DEV_LIVEKIT_UDP_PORT:-7882}"
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "127.0.0.1:${SIDRA_DEV_LIVEKIT_PORT:-7880}:7880"
+      - "127.0.0.1:${SIDRA_DEV_LIVEKIT_TCP_PORT:-7881}:${SIDRA_DEV_LIVEKIT_TCP_PORT:-7881}"
+      - "127.0.0.1:${SIDRA_DEV_LIVEKIT_UDP_PORT:-7882}:${SIDRA_DEV_LIVEKIT_UDP_PORT:-7882}/udp"
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.53
+    environment:
+      MEILI_NO_ANALYTICS: "true"
+      MEILI_UPGRADE_DB: "true"
+      MEILI_MASTER_KEY: sidra-dev-meilisearch
+    volumes:
+      - meilisearch-data:/meili_data
+    ports:
+      - "127.0.0.1:${SIDRA_DEV_MEILISEARCH_PORT:-7700}:7700"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:7700/health"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+
+  mailpit:
+    image: axllent/mailpit:v1.31
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: 5000
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+      MP_WEBROOT: devmail
+    volumes:
+      - mailpit-data:/data
+
+volumes:
+  nats-data:
+  meilisearch-data:
+  mailpit-data:
+  sidra-data:
+  postgres-data:
+  workspace-pnpm-store:

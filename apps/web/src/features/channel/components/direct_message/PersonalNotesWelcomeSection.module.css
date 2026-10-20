@@ -1,0 +1,56 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Sidra: compact summary card, avatar left, matching the DM intro card. */
+.welcomeSection {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	grid-template-rows: auto auto;
+	column-gap: 0.875rem;
+	row-gap: 0.125rem;
+	align-items: center;
+	width: calc(100% - 2rem);
+	max-width: 32rem;
+	margin: auto 1rem 1rem 0;
+	padding: 1rem;
+	border: 0.0625rem solid var(--background-modifier-accent);
+	border-radius: 0.625rem;
+	background-color: var(--background-secondary-alt);
+	color: var(--text-primary);
+}
+
+.avatarContainer {
+	position: relative;
+	grid-row: 1 / span 2;
+}
+
+.avatarBackground {
+	display: none;
+}
+
+.avatar {
+	position: relative;
+}
+
+.title {
+	align-self: end;
+	margin: 0;
+	font-weight: 600;
+	font-size: 1.125rem;
+	line-height: 1.5rem;
+}
+
+.dividerContainer {
+	display: none;
+}
+
+.dividerSvg {
+	color: var(--text-tertiary-muted);
+}
+
+.description {
+	align-self: start;
+	margin: 0;
+	font-size: 0.8125rem;
+	line-height: 1.125rem;
+	color: var(--text-tertiary);
+}

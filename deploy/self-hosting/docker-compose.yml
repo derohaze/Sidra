@@ -1,0 +1,900 @@
+name: sidra
+
+x-sidra-postgres-env: &sidra-postgres-env
+  SIDRA_DATABASE_BACKEND: postgres
+  SIDRA_POSTGRES_HOST: ${SIDRA_POSTGRES_HOST:-postgres}
+  SIDRA_POSTGRES_PORT: ${SIDRA_POSTGRES_PORT:-}
+  SIDRA_POSTGRES_DATABASE: ${SIDRA_POSTGRES_DATABASE:-}
+  SIDRA_POSTGRES_USERNAME: ${SIDRA_POSTGRES_USERNAME:-}
+  SIDRA_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+  SIDRA_POSTGRES_URL: ${SIDRA_POSTGRES_URL:-}
+  SIDRA_POSTGRES_SSL: ${SIDRA_POSTGRES_SSL:-}
+  SIDRA_POSTGRES_SSL_CA: ${SIDRA_POSTGRES_SSL_CA:-}
+  SIDRA_POSTGRES_PREPARED_STATEMENTS: ${SIDRA_POSTGRES_PREPARED_STATEMENTS:-}
+  SIDRA_POSTGRES_KV_TABLE: ${SIDRA_POSTGRES_KV_TABLE:-}
+
+x-sidra-env: &sidra-env
+  <<: *sidra-postgres-env
+  SIDRA_ENV: production
+  LOG_LEVEL: ${LOG_LEVEL:-}
+  RUST_LOG: ${RUST_LOG:-}
+  SIDRA_SELF_HOSTED: "true"
+  SIDRA_BASE_DOMAIN: ${SIDRA_DOMAIN:?set SIDRA_DOMAIN in .env}
+  SIDRA_PUBLIC_SCHEME: ${SIDRA_PUBLIC_SCHEME:-https}
+  SIDRA_PUBLIC_PORT: ${SIDRA_PUBLIC_PORT:-443}
+  SIDRA_PUBLIC_ORIGIN: ${SIDRA_PUBLIC_ORIGIN:-}
+  SIDRA_TRUST_CLIENT_IP_HEADER: "${SIDRA_TRUST_CLIENT_IP_HEADER:-true}"
+  SIDRA_CLIENT_IP_HEADER_NAME: ${SIDRA_CLIENT_IP_HEADER_NAME:-}
+  SIDRA_API_HEADERS_TIMEOUT_MS: ${SIDRA_API_HEADERS_TIMEOUT_MS:-}
+  SIDRA_API_REQUEST_TIMEOUT_MS: ${SIDRA_API_REQUEST_TIMEOUT_MS:-}
+  SIDRA_API_MAX_INFLIGHT_REQUESTS: ${SIDRA_API_MAX_INFLIGHT_REQUESTS:-}
+  SIDRA_API_IP_BAN_EXEMPT_IPS: ${SIDRA_API_IP_BAN_EXEMPT_IPS:-}
+  SIDRA_IP_BAN_REFRESH_INTERVAL_MS: ${SIDRA_IP_BAN_REFRESH_INTERVAL_MS:-}
+  SIDRA_APP_ORIGIN_ALIASES: ${SIDRA_APP_ORIGIN_ALIASES:-}
+  SIDRA_BREACHED_PASSWORD_CHECK_ENABLED: ${SIDRA_BREACHED_PASSWORD_CHECK_ENABLED:-}
+  SIDRA_BLOCKLIST_FEEDS_ENABLED: ${SIDRA_BLOCKLIST_FEEDS_ENABLED:-}
+  SIDRA_GEOIP_DB_PATH: ${SIDRA_GEOIP_DB_PATH:-}
+
+  SIDRA_API_ENDPOINT: ${SIDRA_API_ENDPOINT:-}
+  SIDRA_API_CLIENT_ENDPOINT: ${SIDRA_API_CLIENT_ENDPOINT:-}
+  SIDRA_APP_ENDPOINT: ${SIDRA_APP_ENDPOINT:-${SIDRA_PUBLIC_ORIGIN:-${SIDRA_PUBLIC_SCHEME:-https}://${SIDRA_DOMAIN}}}
+  SIDRA_GATEWAY_ENDPOINT: ${SIDRA_GATEWAY_ENDPOINT:-}
+  SIDRA_MEDIA_ENDPOINT: ${SIDRA_MEDIA_ENDPOINT:-${SIDRA_PUBLIC_ORIGIN:-${SIDRA_PUBLIC_SCHEME:-https}://${SIDRA_DOMAIN}}/media}
+  SIDRA_MEDIA_PROXY_PUBLIC_ENDPOINT: ${SIDRA_MEDIA_PROXY_PUBLIC_ENDPOINT:-${SIDRA_MEDIA_ENDPOINT:-${SIDRA_PUBLIC_ORIGIN:-${SIDRA_PUBLIC_SCHEME:-https}://${SIDRA_DOMAIN}}/media}}
+  SIDRA_STATIC_CDN_ENDPOINT: ${SIDRA_STATIC_CDN_ENDPOINT:-}
+  SIDRA_ADMIN_ENDPOINT: ${SIDRA_ADMIN_ENDPOINT:-${SIDRA_PUBLIC_ORIGIN:-${SIDRA_PUBLIC_SCHEME:-https}://${SIDRA_DOMAIN}}${SIDRA_ADMIN_BASE_PATH:-/admin}}
+  SIDRA_MARKETING_ENDPOINT: ${SIDRA_MARKETING_ENDPOINT:-${SIDRA_PUBLIC_ORIGIN:-${SIDRA_PUBLIC_SCHEME:-https}://${SIDRA_DOMAIN}}}
+  SIDRA_INVITE_ENDPOINT: ${SIDRA_INVITE_ENDPOINT:-}
+  SIDRA_GIFT_ENDPOINT: ${SIDRA_GIFT_ENDPOINT:-}
+  SIDRA_STATIC_CDN_DOMAIN: ${SIDRA_STATIC_CDN_DOMAIN:-}
+  SIDRA_INVITE_DOMAIN: ${SIDRA_INVITE_DOMAIN:-}
+  SIDRA_GIFT_DOMAIN: ${SIDRA_GIFT_DOMAIN:-}
+
+  SIDRA_KV_URL: ${SIDRA_KV_URL:-redis://valkey:6379/0}
+  SIDRA_KV_MODE: ${SIDRA_KV_MODE:-}
+  SIDRA_NATS_URL: ${SIDRA_NATS_URL:-nats://nats:4222}
+  SIDRA_NATS_JETSTREAM_URL: ${SIDRA_NATS_JETSTREAM_URL:-${SIDRA_NATS_URL:-nats://nats:4222}}
+  SIDRA_NATS_AUTH_TOKEN: ${SIDRA_NATS_AUTH_TOKEN:-}
+  SIDRA_SVC_NATS_URL: ${SIDRA_SVC_NATS_URL:-${SIDRA_NATS_URL:-nats://nats:4222}}
+  SIDRA_SVC_SHARD_COUNT: "1"
+  SIDRA_SVC_MAX_CONCURRENT_REQUESTS: ${SIDRA_SVC_MAX_CONCURRENT_REQUESTS:-}
+  SIDRA_SVC_CACHE_MAX_ENTRIES: ${SIDRA_SVC_CACHE_MAX_ENTRIES:-}
+  SIDRA_SVC_CACHE_TTL_MS: ${SIDRA_SVC_CACHE_TTL_MS:-}
+  SIDRA_GIF_SERVICE_NATS_CLIENT_NAME: ${SIDRA_GIF_SERVICE_NATS_CLIENT_NAME:-}
+  SIDRA_GIF_SERVICE_TIMEOUT_MS: ${SIDRA_GIF_SERVICE_TIMEOUT_MS:-}
+  SIDRA_GIF_SERVICE_REGISTER_SHARE_TIMEOUT_MS: ${SIDRA_GIF_SERVICE_REGISTER_SHARE_TIMEOUT_MS:-}
+  SIDRA_USERS_SERVICE_NATS_CLIENT_NAME: ${SIDRA_USERS_SERVICE_NATS_CLIENT_NAME:-}
+  SIDRA_USERS_SERVICE_TIMEOUT_MS: ${SIDRA_USERS_SERVICE_TIMEOUT_MS:-}
+  SIDRA_USERS_SERVICE_INFLIGHT_MAX_ENTRIES: ${SIDRA_USERS_SERVICE_INFLIGHT_MAX_ENTRIES:-}
+  SIDRA_SNOWFLAKE_SERVICE_NATS_CLIENT_NAME: ${SIDRA_SNOWFLAKE_SERVICE_NATS_CLIENT_NAME:-}
+  SIDRA_SNOWFLAKE_SERVICE_BATCH_SIZE: ${SIDRA_SNOWFLAKE_SERVICE_BATCH_SIZE:-}
+  SIDRA_SNOWFLAKE_SERVICE_LOW_WATERMARK: ${SIDRA_SNOWFLAKE_SERVICE_LOW_WATERMARK:-}
+  SIDRA_SNOWFLAKE_SERVICE_MAX_BUFFER_AGE_MS: ${SIDRA_SNOWFLAKE_SERVICE_MAX_BUFFER_AGE_MS:-}
+  SIDRA_SNOWFLAKE_SERVICE_REQUEST_TIMEOUT_MS: ${SIDRA_SNOWFLAKE_SERVICE_REQUEST_TIMEOUT_MS:-}
+
+  SIDRA_SEARCH_ENGINE: ${SIDRA_SEARCH_ENGINE:-meilisearch}
+  SIDRA_SEARCH_URL: ${SIDRA_SEARCH_URL:-http://meilisearch:7700}
+  SIDRA_SEARCH_API_KEY: ${MEILI_MASTER_KEY:?set MEILI_MASTER_KEY in .env}
+  SIDRA_SEARCH_USERNAME: ${SIDRA_SEARCH_USERNAME:-}
+  SIDRA_SEARCH_PASSWORD: ${SIDRA_SEARCH_PASSWORD:-}
+  SIDRA_SEARCH_TLS_REJECT_UNAUTHORIZED: ${SIDRA_SEARCH_TLS_REJECT_UNAUTHORIZED:-}
+
+  SIDRA_S3_ENDPOINT: ${SIDRA_S3_ENDPOINT:-http://seaweedfs:8333}
+  SIDRA_S3_PUBLIC_ENDPOINT: ${SIDRA_S3_PUBLIC_ENDPOINT:-${SIDRA_S3_ENDPOINT:-http://seaweedfs:8333}}
+  SIDRA_S3_REGION: ${SIDRA_S3_REGION:-us-east-1}
+  SIDRA_S3_ACCESS_KEY_ID: ${SIDRA_S3_ACCESS_KEY:?set SIDRA_S3_ACCESS_KEY in .env}
+  SIDRA_S3_SECRET_ACCESS_KEY: ${SIDRA_S3_SECRET_KEY:?set SIDRA_S3_SECRET_KEY in .env}
+  SIDRA_S3_FORCE_PATH_STYLE: "${SIDRA_S3_FORCE_PATH_STYLE:-true}"
+  SIDRA_S3_BUCKET_CDN: ${SIDRA_S3_BUCKET_CDN:-sidra}
+  SIDRA_S3_BUCKET_UPLOADS: ${SIDRA_S3_BUCKET_UPLOADS:-sidra-uploads}
+  SIDRA_S3_BUCKET_REPORTS: ${SIDRA_S3_BUCKET_REPORTS:-sidra-reports}
+  SIDRA_S3_BUCKET_HARVESTS: ${SIDRA_S3_BUCKET_HARVESTS:-sidra-harvests}
+  SIDRA_API_PRESIGNED_HARVEST_DOWNLOADS_ENABLED: "${SIDRA_API_PRESIGNED_HARVEST_DOWNLOADS_ENABLED:-false}"
+  SIDRA_API_STORAGE_CHANGE_FEED_ENABLED: ${SIDRA_API_STORAGE_CHANGE_FEED_ENABLED:-}
+  SIDRA_API_STORAGE_CHANGE_FEED_STREAM: ${SIDRA_API_STORAGE_CHANGE_FEED_STREAM:-}
+  SIDRA_API_STORAGE_CHANGE_FEED_SKIP_BUCKETS: ${SIDRA_API_STORAGE_CHANGE_FEED_SKIP_BUCKETS:-}
+  SIDRA_CACHE_PURGE_ADAPTER: ${SIDRA_CACHE_PURGE_ADAPTER:-}
+  SIDRA_CACHE_PURGE_HTTP_ENDPOINT: ${SIDRA_CACHE_PURGE_HTTP_ENDPOINT:-}
+  SIDRA_CACHE_PURGE_HTTP_TOKEN: ${SIDRA_CACHE_PURGE_HTTP_TOKEN:-}
+  SIDRA_CACHE_PURGE_HTTP_TIMEOUT_MS: ${SIDRA_CACHE_PURGE_HTTP_TIMEOUT_MS:-}
+  SIDRA_CACHE_PURGE_CONTROLLER_ENDPOINT: ${SIDRA_CACHE_PURGE_CONTROLLER_ENDPOINT:-}
+  SIDRA_CACHE_PURGE_CONTROLLER_TOKEN: ${SIDRA_CACHE_PURGE_CONTROLLER_TOKEN:-}
+  SIDRA_CACHE_PURGE_CONTROLLER_TIMEOUT_MS: ${SIDRA_CACHE_PURGE_CONTROLLER_TIMEOUT_MS:-}
+
+  SIDRA_LIVEKIT_ENABLED: "${SIDRA_LIVEKIT_ENABLED:-true}"
+  SIDRA_LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?set LIVEKIT_API_KEY in .env}
+  SIDRA_LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in .env}
+  SIDRA_LIVEKIT_INTERNAL_URL: ${SIDRA_LIVEKIT_INTERNAL_URL:-http://livekit:7880}
+  SIDRA_LIVEKIT_DEFAULT_REGION: '${SIDRA_LIVEKIT_DEFAULT_REGION:-{"id":"default","name":"Default","emoji":"🌍","latitude":0,"longitude":0}}'
+  SIDRA_LIVEKIT_URL: ${SIDRA_LIVEKIT_URL:-${SIDRA_PUBLIC_ORIGIN:-${SIDRA_PUBLIC_SCHEME:-https}://${SIDRA_DOMAIN}:${SIDRA_PUBLIC_PORT:-443}}/livekit}
+  SIDRA_VOICE_P2P_STUN_URLS: ${SIDRA_VOICE_P2P_STUN_URLS:-}
+
+  SIDRA_KLIPY_API_KEY: ${SIDRA_KLIPY_API_KEY:-}
+  SIDRA_YOUTUBE_API_KEY: ${SIDRA_YOUTUBE_API_KEY:-}
+  SIDRA_API_UNFURL_IGNORED_HOSTS: ${SIDRA_API_UNFURL_IGNORED_HOSTS:-}
+
+  SIDRA_EMAIL_ENABLED: ${SIDRA_EMAIL_ENABLED:-}
+  SIDRA_EMAIL_PROVIDER: ${SIDRA_EMAIL_PROVIDER:-}
+  SIDRA_EMAIL_FROM_EMAIL: ${SIDRA_EMAIL_FROM_EMAIL:-noreply@localhost}
+  SIDRA_EMAIL_FROM_NAME: ${SIDRA_EMAIL_FROM_NAME:-}
+  SIDRA_EMAIL_REPLY_TO_EMAIL: ${SIDRA_EMAIL_REPLY_TO_EMAIL:-}
+  SIDRA_EMAIL_APP_BASE_URL: ${SIDRA_EMAIL_APP_BASE_URL:-}
+  SIDRA_EMAIL_WEBHOOK_SECRET: ${SIDRA_EMAIL_WEBHOOK_SECRET:-}
+  SIDRA_EMAIL_SMTP_HOST: ${SIDRA_EMAIL_SMTP_HOST:-}
+  SIDRA_EMAIL_SMTP_PORT: ${SIDRA_EMAIL_SMTP_PORT:-}
+  SIDRA_EMAIL_SMTP_USERNAME: ${SIDRA_EMAIL_SMTP_USERNAME:-}
+  SIDRA_EMAIL_SMTP_PASSWORD: ${SIDRA_EMAIL_SMTP_PASSWORD:-}
+  SIDRA_EMAIL_SMTP_TLS_MODE: ${SIDRA_EMAIL_SMTP_TLS_MODE:-}
+  SIDRA_EMAIL_SMTP_SECURE: ${SIDRA_EMAIL_SMTP_SECURE:-}
+  SIDRA_EMAIL_FALLBACK_DOMAINS: ${SIDRA_EMAIL_FALLBACK_DOMAINS:-}
+  SIDRA_EMAIL_FALLBACK_SMTP_HOST: ${SIDRA_EMAIL_FALLBACK_SMTP_HOST:-}
+  SIDRA_EMAIL_FALLBACK_SMTP_PORT: ${SIDRA_EMAIL_FALLBACK_SMTP_PORT:-}
+  SIDRA_EMAIL_FALLBACK_SMTP_USERNAME: ${SIDRA_EMAIL_FALLBACK_SMTP_USERNAME:-}
+  SIDRA_EMAIL_FALLBACK_SMTP_PASSWORD: ${SIDRA_EMAIL_FALLBACK_SMTP_PASSWORD:-}
+  SIDRA_EMAIL_FALLBACK_SMTP_TLS_MODE: ${SIDRA_EMAIL_FALLBACK_SMTP_TLS_MODE:-}
+  SIDRA_EMAIL_FALLBACK_SMTP_HEADERS: ${SIDRA_EMAIL_FALLBACK_SMTP_HEADERS:-}
+
+  SIDRA_STRIPE_ENABLED: ${SIDRA_STRIPE_ENABLED:-}
+  SIDRA_STRIPE_SECRET_KEY: ${SIDRA_STRIPE_SECRET_KEY:-}
+  SIDRA_STRIPE_WEBHOOK_SECRET: ${SIDRA_STRIPE_WEBHOOK_SECRET:-}
+  SIDRA_STRIPE_PRICES: ${SIDRA_STRIPE_PRICES:-}
+  SIDRA_STRIPE_LEGACY_PRICES: ${SIDRA_STRIPE_LEGACY_PRICES:-}
+  SIDRA_API_DONATION_PROXY_KEY: ${SIDRA_API_DONATION_PROXY_KEY:-}
+  SIDRA_API_TRUSTED_CALLERS: ${SIDRA_API_TRUSTED_CALLERS:-}
+  SIDRA_VISIONARIES_GUILD_ID: ${SIDRA_VISIONARIES_GUILD_ID:-}
+  SIDRA_VISIONARIES_GUILD_VISIONARY_ROLE_ID: ${SIDRA_VISIONARIES_GUILD_VISIONARY_ROLE_ID:-}
+
+  SIDRA_CLAMAV_ENABLED: ${SIDRA_CLAMAV_ENABLED:-}
+  SIDRA_CLAMAV_HOST: ${SIDRA_CLAMAV_HOST:-}
+  SIDRA_CLAMAV_PORT: ${SIDRA_CLAMAV_PORT:-}
+  SIDRA_CLAMAV_FAIL_OPEN: ${SIDRA_CLAMAV_FAIL_OPEN:-}
+
+  SIDRA_APP_PRODUCT_NAME: ${SIDRA_APP_PRODUCT_NAME:-}
+  SIDRA_APP_ICON_URL: ${SIDRA_APP_ICON_URL:-}
+  SIDRA_APP_SYMBOL_URL: ${SIDRA_APP_SYMBOL_URL:-}
+  SIDRA_APP_LOGO_URL: ${SIDRA_APP_LOGO_URL:-}
+  SIDRA_APP_WORDMARK_URL: ${SIDRA_APP_WORDMARK_URL:-}
+  SIDRA_APP_FAVICON_URL: ${SIDRA_APP_FAVICON_URL:-}
+  SIDRA_APP_THEME_COLOR: ${SIDRA_APP_THEME_COLOR:-}
+  SIDRA_APP_STATUS_PAGE_URL: ${SIDRA_APP_STATUS_PAGE_URL:-}
+  SIDRA_APP_STATUS_PAGE_INCIDENT_HISTORY_URL: ${SIDRA_APP_STATUS_PAGE_INCIDENT_HISTORY_URL:-}
+  SIDRA_INSTANCE_SETUP_CONFIGURED: ${SIDRA_INSTANCE_SETUP_CONFIGURED:-}
+  SIDRA_ACCOUNT_IDENTITY: ${SIDRA_ACCOUNT_IDENTITY:-}
+  SIDRA_TAG_STYLE: ${SIDRA_TAG_STYLE:-}
+  SIDRA_AUTO_JOIN_INVITE_CODE: ${SIDRA_AUTO_JOIN_INVITE_CODE:-}
+  SIDRA_DISCOVERY_ENABLED: ${SIDRA_DISCOVERY_ENABLED:-}
+  SIDRA_DISCOVERY_MIN_MEMBER_COUNT: ${SIDRA_DISCOVERY_MIN_MEMBER_COUNT:-}
+  SIDRA_DELETION_GRACE_PERIOD_HOURS: ${SIDRA_DELETION_GRACE_PERIOD_HOURS:-}
+  SIDRA_REPORT_RETENTION_DAYS: ${SIDRA_REPORT_RETENTION_DAYS:-}
+  SIDRA_REPORT_RETENTION_DRY_RUN: ${SIDRA_REPORT_RETENTION_DRY_RUN:-}
+  SIDRA_API_WORKER_LANE_CONCURRENCY_OVERRIDES: ${SIDRA_API_WORKER_LANE_CONCURRENCY_OVERRIDES:-}
+
+  SIDRA_AUTH_BLUESKY_ENABLED: ${SIDRA_AUTH_BLUESKY_ENABLED:-}
+  SIDRA_AUTH_BLUESKY_CLIENT_NAME: ${SIDRA_AUTH_BLUESKY_CLIENT_NAME:-}
+  SIDRA_AUTH_BLUESKY_CLIENT_URI: ${SIDRA_AUTH_BLUESKY_CLIENT_URI:-}
+  SIDRA_AUTH_BLUESKY_LOGO_URI: ${SIDRA_AUTH_BLUESKY_LOGO_URI:-}
+  SIDRA_AUTH_BLUESKY_TOS_URI: ${SIDRA_AUTH_BLUESKY_TOS_URI:-}
+  SIDRA_AUTH_BLUESKY_POLICY_URI: ${SIDRA_AUTH_BLUESKY_POLICY_URI:-}
+  SIDRA_AUTH_BLUESKY_KEYS: ${SIDRA_AUTH_BLUESKY_KEYS:-}
+
+  SIDRA_PUSH_APNS_ENABLED: ${SIDRA_PUSH_APNS_ENABLED:-}
+  SIDRA_PUSH_APNS_TEAM_ID: ${SIDRA_PUSH_APNS_TEAM_ID:-}
+  SIDRA_PUSH_APNS_KEY_ID: ${SIDRA_PUSH_APNS_KEY_ID:-}
+  SIDRA_PUSH_APNS_PRIVATE_KEY: ${SIDRA_PUSH_APNS_PRIVATE_KEY:-}
+  SIDRA_PUSH_APNS_PRIVATE_KEY_PATH: ${SIDRA_PUSH_APNS_PRIVATE_KEY_PATH:-}
+  SIDRA_PUSH_APNS_APPS: ${SIDRA_PUSH_APNS_APPS:-}
+
+  SIDRA_SUDO_MODE_SECRET: ${SIDRA_SUDO_MODE_SECRET:?set SIDRA_SUDO_MODE_SECRET in .env}
+  SIDRA_CONNECTION_INITIATION_SECRET: ${SIDRA_CONNECTION_INITIATION_SECRET:?set SIDRA_CONNECTION_INITIATION_SECRET in .env}
+  SIDRA_PROFILE_PSEUDONYM_SECRET: ${SIDRA_PROFILE_PSEUDONYM_SECRET:?set SIDRA_PROFILE_PSEUDONYM_SECRET in .env}
+  SIDRA_SSO_ALLOW_PRIVATE_ADDRESSES: ${SIDRA_SSO_ALLOW_PRIVATE_ADDRESSES:-}
+  SIDRA_VAPID_PUBLIC_KEY: ${SIDRA_VAPID_PUBLIC_KEY:?set SIDRA_VAPID_PUBLIC_KEY in .env}
+  SIDRA_VAPID_PRIVATE_KEY: ${SIDRA_VAPID_PRIVATE_KEY:?set SIDRA_VAPID_PRIVATE_KEY in .env}
+  SIDRA_VAPID_EMAIL: ${SIDRA_VAPID_EMAIL:-admin@${SIDRA_DOMAIN}}
+  SIDRA_PASSKEY_RP_ID: ${SIDRA_PASSKEY_RP_ID:-${SIDRA_DOMAIN}}
+  SIDRA_PASSKEY_RP_NAME: ${SIDRA_PASSKEY_RP_NAME:-}
+  SIDRA_PASSKEY_ADDITIONAL_ALLOWED_ORIGINS: ${SIDRA_PASSKEY_ADDITIONAL_ALLOWED_ORIGINS:-${SIDRA_PUBLIC_ORIGIN:-${SIDRA_PUBLIC_SCHEME:-https}://${SIDRA_DOMAIN}}}
+  SIDRA_GATEWAY_RPC_AUTH_TOKEN: ${SIDRA_GATEWAY_RPC_AUTH_TOKEN:?set SIDRA_GATEWAY_RPC_AUTH_TOKEN in .env}
+  SIDRA_MEDIA_PROXY_SECRET_KEY: ${SIDRA_MEDIA_PROXY_SECRET_KEY:?set SIDRA_MEDIA_PROXY_SECRET_KEY in .env}
+  SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SECRET_BASE64: ${SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SECRET_BASE64:?set SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SECRET_BASE64 in .env}
+  SIDRA_MEDIA_PROXY_ATTACHMENT_URL_SECRETS_BASE64: ${SIDRA_MEDIA_PROXY_ATTACHMENT_URL_SECRETS_BASE64:-}
+  SIDRA_ADMIN_SECRET_KEY_BASE: ${SIDRA_ADMIN_SECRET_KEY_BASE:?set SIDRA_ADMIN_SECRET_KEY_BASE in .env}
+  SIDRA_ADMIN_OAUTH_CLIENT_SECRET: ${SIDRA_ADMIN_OAUTH_CLIENT_SECRET:?set SIDRA_ADMIN_OAUTH_CLIENT_SECRET in .env}
+
+  SIDRA_INTERNAL_API_ENDPOINT: http://api:8080
+  SIDRA_INTERNAL_MEDIA_PROXY_ENDPOINT: http://media-proxy:8080
+  SIDRA_MEDIA_PROXY_UPLOAD_RELAY_ENDPOINT: ${SIDRA_MEDIA_PROXY_UPLOAD_RELAY_ENDPOINT:-${SIDRA_PUBLIC_ORIGIN:-${SIDRA_PUBLIC_SCHEME:-https}://${SIDRA_DOMAIN}}/media}
+  SIDRA_MEDIA_PROXY_UPLOAD_RELAY_MAX_BODY_BYTES: ${SIDRA_MEDIA_PROXY_UPLOAD_RELAY_MAX_BODY_BYTES:-}
+  SIDRA_MEDIA_PROXY_UPLOAD_RELAY_TOKEN_TTL_SECS: ${SIDRA_MEDIA_PROXY_UPLOAD_RELAY_TOKEN_TTL_SECS:-}
+  SIDRA_MEDIA_PROXY_UPLOAD_RELAY_KEEP_DIRECT_COUNTRIES: ${SIDRA_MEDIA_PROXY_UPLOAD_RELAY_KEEP_DIRECT_COUNTRIES:-}
+
+x-sidra-service: &sidra-service
+  restart: ${SIDRA_RESTART_POLICY:-unless-stopped}
+  networks: [sidra]
+
+x-sidra-app-healthcheck: &sidra-app-healthcheck
+  interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
+  timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
+  retries: ${SIDRA_APP_HEALTHCHECK_RETRIES:-30}
+  start_period: ${SIDRA_APP_HEALTHCHECK_START_PERIOD:-90s}
+
+x-sidra-svc-healthcheck: &sidra-svc-healthcheck
+  <<: *sidra-app-healthcheck
+  start_period: ${SIDRA_SVC_HEALTHCHECK_START_PERIOD:-60s}
+  test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8090 && printf \"GET /_health HTTP/1.0\\r\\n\\r\\n\" >&3 && head -n 1 <&3 | grep -q \" 200 \"'"]
+
+services:
+  edge:
+    <<: *sidra-service
+    image: ${SIDRA_CADDY_IMAGE:-caddy:2.11-alpine}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_CADDY_MEMORY_LIMIT:-256mb}
+    ports:
+      - "${SIDRA_HTTP_PORT:-80}:80"
+      - "${SIDRA_HTTPS_PORT:-443}:443"
+      - "${SIDRA_HTTPS_PORT:-443}:443/udp"
+    environment:
+      SIDRA_EDGE_SITE_ADDRESS: ${SIDRA_EDGE_SITE_ADDRESS:-${SIDRA_CADDY_SITE_ADDRESS:-${SIDRA_PUBLIC_SCHEME:-https}://${SIDRA_DOMAIN:?set SIDRA_DOMAIN in .env}}}
+      SIDRA_EDGE_TRUSTED_PROXIES: ${SIDRA_EDGE_TRUSTED_PROXIES:-private_ranges}
+      SIDRA_EDGE_ENCODE: ${SIDRA_EDGE_ENCODE:-zstd gzip}
+      SIDRA_EDGE_GLOBAL_OPTIONS: ${SIDRA_EDGE_GLOBAL_OPTIONS:-}
+      SIDRA_ADMIN_BASE_PATH: ${SIDRA_ADMIN_BASE_PATH:-/admin}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - edge-data:/data
+      - edge-config:/config
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
+      timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
+      retries: ${SIDRA_HEALTHCHECK_RETRIES:-10}
+    depends_on:
+      api: {condition: service_started}
+      gateway: {condition: service_healthy}
+      media-proxy: {condition: service_started}
+      static-proxy: {condition: service_started}
+      admin: {condition: service_started}
+
+  postgres:
+    <<: *sidra-service
+    image: ${SIDRA_POSTGRES_IMAGE:-postgres:16-alpine}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_POSTGRES_MEMORY_LIMIT:-5gb}
+        reservations:
+          memory: ${SIDRA_POSTGRES_MEMORY_RESERVATION:-3gb}
+    command: >
+      postgres
+      -c max_connections=${SIDRA_POSTGRES_SERVER_MAX_CONNECTIONS:-150}
+      -c shared_buffers=${SIDRA_POSTGRES_SHARED_BUFFERS:-512MB}
+      -c effective_cache_size=${SIDRA_POSTGRES_EFFECTIVE_CACHE_SIZE:-2GB}
+      -c work_mem=${SIDRA_POSTGRES_WORK_MEM:-8MB}
+      -c maintenance_work_mem=${SIDRA_POSTGRES_MAINTENANCE_WORK_MEM:-256MB}
+      -c autovacuum_work_mem=${SIDRA_POSTGRES_AUTOVACUUM_WORK_MEM:-128MB}
+      -c random_page_cost=${SIDRA_POSTGRES_RANDOM_PAGE_COST:-1.1}
+      -c effective_io_concurrency=${SIDRA_POSTGRES_EFFECTIVE_IO_CONCURRENCY:-200}
+      -c default_statistics_target=${SIDRA_POSTGRES_DEFAULT_STATISTICS_TARGET:-200}
+      -c jit=${SIDRA_POSTGRES_JIT:-off}
+      -c min_wal_size=${SIDRA_POSTGRES_MIN_WAL_SIZE:-512MB}
+      -c max_wal_size=${SIDRA_POSTGRES_MAX_WAL_SIZE:-2GB}
+      -c checkpoint_completion_target=${SIDRA_POSTGRES_CHECKPOINT_COMPLETION_TARGET:-0.9}
+      -c wal_buffers=${SIDRA_POSTGRES_WAL_BUFFERS:-16MB}
+      -c wal_compression=${SIDRA_POSTGRES_WAL_COMPRESSION:-zstd}
+      -c bgwriter_delay=${SIDRA_POSTGRES_BGWRITER_DELAY:-50ms}
+      -c bgwriter_lru_maxpages=${SIDRA_POSTGRES_BGWRITER_LRU_MAXPAGES:-1000}
+      -c autovacuum_vacuum_scale_factor=${SIDRA_POSTGRES_AUTOVACUUM_VACUUM_SCALE_FACTOR:-0.05}
+      -c autovacuum_analyze_scale_factor=${SIDRA_POSTGRES_AUTOVACUUM_ANALYZE_SCALE_FACTOR:-0.02}
+      -c autovacuum_vacuum_cost_limit=${SIDRA_POSTGRES_AUTOVACUUM_VACUUM_COST_LIMIT:-2000}
+      -c track_io_timing=${SIDRA_POSTGRES_TRACK_IO_TIMING:-on}
+      -c shared_preload_libraries=${SIDRA_POSTGRES_SHARED_PRELOAD_LIBRARIES:-pg_stat_statements}
+    shm_size: ${SIDRA_POSTGRES_SHM_SIZE:-1gb}
+    environment:
+      POSTGRES_DB: ${SIDRA_POSTGRES_DATABASE:-sidra}
+      POSTGRES_USER: ${SIDRA_POSTGRES_USERNAME:-sidra}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
+      timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
+      retries: ${SIDRA_HEALTHCHECK_RETRIES:-10}
+
+  valkey:
+    <<: *sidra-service
+    image: ${SIDRA_VALKEY_IMAGE:-valkey/valkey:9.1-alpine}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_VALKEY_MEMORY_LIMIT:-256mb}
+    command: ["valkey-server", "--appendonly", "yes", "--appendfsync", "${SIDRA_VALKEY_APPENDFSYNC:-everysec}", "--dir", "/data",
+              "--maxmemory", "${SIDRA_VALKEY_MAXMEMORY:-192mb}",
+              "--maxmemory-policy", "${SIDRA_VALKEY_MAXMEMORY_POLICY:-noeviction}"]
+    volumes:
+      - valkey-data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
+      timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
+      retries: ${SIDRA_HEALTHCHECK_RETRIES:-10}
+
+  nats:
+    <<: *sidra-service
+    image: ${SIDRA_NATS_IMAGE:-nats:2.14-alpine}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_NATS_MEMORY_LIMIT:-256mb}
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    volumes:
+      - nats-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8222/healthz"]
+      interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
+      timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
+      retries: ${SIDRA_HEALTHCHECK_RETRIES:-10}
+
+  meilisearch:
+    <<: *sidra-service
+    image: ${SIDRA_MEILISEARCH_IMAGE:-getmeili/meilisearch:v1.53}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_MEILISEARCH_MEMORY_LIMIT:-1536mb}
+    environment:
+      MEILI_ENV: ${SIDRA_MEILISEARCH_ENV:-production}
+      MEILI_NO_ANALYTICS: "${SIDRA_MEILISEARCH_NO_ANALYTICS:-true}"
+      MEILI_UPGRADE_DB: "true"
+      MEILI_MAX_INDEXING_MEMORY: ${SIDRA_MEILISEARCH_MAX_INDEXING_MEMORY:-256mb}
+      MEILI_MAX_INDEXING_THREADS: ${SIDRA_MEILISEARCH_MAX_INDEXING_THREADS:-2}
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?set MEILI_MASTER_KEY in .env}
+    volumes:
+      - meilisearch-data:/meili_data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7700/health"]
+      interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
+      timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
+      retries: ${SIDRA_HEALTHCHECK_RETRIES:-10}
+
+  seaweedfs:
+    <<: *sidra-service
+    image: ${SIDRA_SEAWEEDFS_IMAGE:-chrislusf/seaweedfs:4.47}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_SEAWEEDFS_MEMORY_LIMIT:-2gb}
+    environment:
+      GOMEMLIMIT: ${SIDRA_SEAWEEDFS_GOMEMLIMIT:-1536MiB}
+      WEED_MASTER_VOLUME_GROWTH_COPY_1: ${SIDRA_SEAWEEDFS_VOLUME_GROWTH:-1}
+    command: ["server", "-s3", "-dir=/data", "-master.telemetry=${SIDRA_SEAWEEDFS_TELEMETRY:-false}"]
+    volumes:
+      - seaweedfs-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
+      timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
+      retries: ${SIDRA_SEAWEEDFS_HEALTHCHECK_RETRIES:-20}
+      start_period: ${SIDRA_SEAWEEDFS_HEALTHCHECK_START_PERIOD:-60s}
+
+  seaweedfs-init:
+    image: ${SIDRA_SEAWEEDFS_IMAGE:-chrislusf/seaweedfs:4.47}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_SEAWEEDFS_INIT_MEMORY_LIMIT:-128mb}
+    networks: [sidra]
+    depends_on:
+      seaweedfs: {condition: service_healthy}
+    restart: "no"
+    environment:
+      SIDRA_S3_ACCESS_KEY: ${SIDRA_S3_ACCESS_KEY:?set SIDRA_S3_ACCESS_KEY in .env}
+      SIDRA_S3_SECRET_KEY: ${SIDRA_S3_SECRET_KEY:?set SIDRA_S3_SECRET_KEY in .env}
+      SIDRA_S3_BUCKET_CDN: ${SIDRA_S3_BUCKET_CDN:-sidra}
+      SIDRA_S3_BUCKET_UPLOADS: ${SIDRA_S3_BUCKET_UPLOADS:-sidra-uploads}
+      SIDRA_S3_BUCKET_REPORTS: ${SIDRA_S3_BUCKET_REPORTS:-sidra-reports}
+      SIDRA_S3_BUCKET_HARVESTS: ${SIDRA_S3_BUCKET_HARVESTS:-sidra-harvests}
+      SIDRA_SEAWEEDFS_INIT_ATTEMPTS: ${SIDRA_SEAWEEDFS_INIT_ATTEMPTS:-60}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >
+        buckets="$$SIDRA_S3_BUCKET_CDN $$SIDRA_S3_BUCKET_UPLOADS $$SIDRA_S3_BUCKET_REPORTS $$SIDRA_S3_BUCKET_HARVESTS";
+        missing="$$buckets";
+        for attempt in $$(seq 1 $$SIDRA_SEAWEEDFS_INIT_ATTEMPTS); do
+          if ! nc -z seaweedfs 9333 2>/dev/null; then
+            sleep 2;
+            continue;
+          fi;
+          listed=$$(echo "s3.bucket.list" | timeout 10 weed shell -master=seaweedfs:9333 2>&1);
+          missing="";
+          for b in $$buckets; do
+            echo "$$listed" | grep -q "^[[:space:]]*$$b[[:space:]]" || missing="$${missing:+$$missing }$$b";
+          done;
+          if [ -z "$$missing" ]; then
+            if ! echo "s3.configure -user=sidra -access_key=$$SIDRA_S3_ACCESS_KEY -secret_key=$$SIDRA_S3_SECRET_KEY -actions=Admin,Read,Write,List,Tagging -apply" | timeout 10 weed shell -master=seaweedfs:9333 >/dev/null 2>&1; then
+              echo "seaweedfs-init could not configure the S3 identity" >&2;
+              exit 1;
+            fi;
+            echo "buckets ready";
+            exit 0;
+          fi;
+          for b in $$missing; do
+            echo "s3.bucket.create -name $$b" | timeout 10 weed shell -master=seaweedfs:9333 >/dev/null 2>&1;
+          done;
+          sleep 2;
+        done;
+        echo "seaweedfs-init could not verify buckets: $$missing" >&2;
+        exit 1;
+
+  livekit:
+    <<: *sidra-service
+    image: ${SIDRA_LIVEKIT_IMAGE:-livekit/livekit-server:v1.12.0}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_LIVEKIT_MEMORY_LIMIT:-512mb}
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?set LIVEKIT_API_KEY in .env}: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in .env}"
+      LIVEKIT_CONFIG: |
+        port: 7880
+        log_level: ${SIDRA_LIVEKIT_LOG_LEVEL:-info}
+        rtc:
+          tcp_port: ${SIDRA_LIVEKIT_TCP_PORT:-7881}
+          udp_port: ${SIDRA_LIVEKIT_UDP_PORT:-7882}
+          use_external_ip: ${SIDRA_LIVEKIT_USE_EXTERNAL_IP:-true}
+          node_ip: "${SIDRA_LIVEKIT_NODE_IP:-}"
+          stun_servers:
+            - ${SIDRA_LIVEKIT_STUN_PRIMARY:-stun.l.google.com:19302}
+            - ${SIDRA_LIVEKIT_STUN_SECONDARY:-stun1.l.google.com:19302}
+        webhook:
+          api_key: ${LIVEKIT_API_KEY:?set LIVEKIT_API_KEY in .env}
+          urls:
+            - http://api:8080/webhooks/livekit
+    ports:
+      - "${SIDRA_LIVEKIT_TCP_PORT:-7881}:${SIDRA_LIVEKIT_TCP_PORT:-7881}"
+      - "${SIDRA_LIVEKIT_UDP_PORT:-7882}:${SIDRA_LIVEKIT_UDP_PORT:-7882}/udp"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7880/"]
+      interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
+      timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
+      retries: ${SIDRA_HEALTHCHECK_RETRIES:-10}
+
+  api:
+    <<: *sidra-service
+    image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-api:${SIDRA_IMAGE_TAG:-v1}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_API_MEMORY_LIMIT:-2560mb}
+        reservations:
+          memory: ${SIDRA_API_MEMORY_RESERVATION:-1gb}
+    environment:
+      <<: *sidra-env
+      SIDRA_API_PORT: "8080"
+      SIDRA_SETUP_TOKEN: ${SIDRA_SETUP_TOKEN:-}
+      NODE_OPTIONS: --enable-source-maps${SIDRA_API_NODE_HEAP_MB:+ --max-old-space-size=${SIDRA_API_NODE_HEAP_MB:-}}${SIDRA_API_NODE_OPTIONS:+ ${SIDRA_API_NODE_OPTIONS:-}}
+      NODE_EXTRA_CA_CERTS: ${SIDRA_NODE_EXTRA_CA_CERTS:-/etc/ssl/certs/ca-certificates.crt}
+      SIDRA_POSTGRES_MAX_CONNECTIONS: "${SIDRA_API_POSTGRES_MAX_CONNECTIONS:-25}"
+      SIDRA_API_PRESIGNED_ATTACHMENT_UPLOADS_ENABLED: "${SIDRA_API_PRESIGNED_ATTACHMENT_UPLOADS_ENABLED:-true}"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:8080/_health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      <<: *sidra-app-healthcheck
+    depends_on:
+      postgres: {condition: service_healthy}
+      valkey: {condition: service_healthy}
+      nats: {condition: service_healthy}
+      meilisearch: {condition: service_healthy}
+      seaweedfs-init: {condition: service_completed_successfully}
+      gifs: {condition: service_healthy}
+      gifs-shard: {condition: service_healthy}
+      snowflakes: {condition: service_healthy}
+      snowflakes-shard: {condition: service_healthy}
+      messages: {condition: service_healthy}
+      messages-shard: {condition: service_healthy}
+      users: {condition: service_healthy}
+      users-shard: {condition: service_healthy}
+
+  worker:
+    <<: *sidra-service
+    image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-api:${SIDRA_IMAGE_TAG:-v1}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_WORKER_MEMORY_LIMIT:-2560mb}
+        reservations:
+          memory: ${SIDRA_WORKER_MEMORY_RESERVATION:-1gb}
+    command: ["node", "dist/WorkerEntrypoint.js"]
+    environment:
+      <<: *sidra-env
+      NODE_OPTIONS: --enable-source-maps${SIDRA_WORKER_NODE_HEAP_MB:+ --max-old-space-size=${SIDRA_WORKER_NODE_HEAP_MB:-}}${SIDRA_WORKER_NODE_OPTIONS:+ ${SIDRA_WORKER_NODE_OPTIONS:-}}
+      NODE_EXTRA_CA_CERTS: ${SIDRA_NODE_EXTRA_CA_CERTS:-/etc/ssl/certs/ca-certificates.crt}
+      SIDRA_API_WORKER_MODE: all_lanes
+      SIDRA_API_WORKER_ENABLE_CRON_SCHEDULER: "true"
+      SIDRA_POSTGRES_MAX_CONNECTIONS: "${SIDRA_WORKER_POSTGRES_MAX_CONNECTIONS:-25}"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"const age=Date.now()-require('node:fs').statSync('/tmp/sidra-worker-heartbeat').mtimeMs;if(age>30000){console.error('worker heartbeat is '+Math.round(age)+'ms old');process.exit(1)}\""]
+      <<: *sidra-app-healthcheck
+      retries: ${SIDRA_WORKER_HEALTHCHECK_RETRIES:-3}
+    depends_on:
+      postgres: {condition: service_healthy}
+      valkey: {condition: service_healthy}
+      nats: {condition: service_healthy}
+      seaweedfs-init: {condition: service_completed_successfully}
+      snowflakes-shard: {condition: service_healthy}
+      messages-shard: {condition: service_healthy}
+      users-shard: {condition: service_healthy}
+
+  gateway:
+    <<: *sidra-service
+    init: true
+    stop_grace_period: 30s
+    pre_stop:
+      - command:
+          - /bin/sh
+          - -c
+          - "curl -fsS -o /dev/null --max-time 2 http://127.0.0.1:8080/_health/drain; sleep 5"
+    image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-gateway:${SIDRA_IMAGE_TAG:-v1}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_GATEWAY_MEMORY_LIMIT:-1gb}
+        reservations:
+          memory: ${SIDRA_GATEWAY_MEMORY_RESERVATION:-384mb}
+    environment:
+      <<: *sidra-env
+      SIDRA_GATEWAY_PORT: "8080"
+      SIDRA_GATEWAY_MEDIA_PROXY_ENDPOINT: ${SIDRA_GATEWAY_MEDIA_PROXY_ENDPOINT:-${SIDRA_MEDIA_ENDPOINT:-${SIDRA_PUBLIC_ORIGIN:-${SIDRA_PUBLIC_SCHEME:-https}://${SIDRA_DOMAIN}}/media}}
+      SIDRA_GATEWAY_STATIC_CDN_ENDPOINT: ${SIDRA_GATEWAY_STATIC_CDN_ENDPOINT:-${SIDRA_STATIC_CDN_ENDPOINT:-${SIDRA_PUBLIC_ORIGIN:-${SIDRA_PUBLIC_SCHEME:-https}://${SIDRA_DOMAIN}}}}
+      SIDRA_GATEWAY_LOGGER_LEVEL: ${SIDRA_GATEWAY_LOGGER_LEVEL:-}
+      LOGGER_LEVEL: ${LOGGER_LEVEL:-}
+      SIDRA_GATEWAY_PUSH_ENABLED: ${SIDRA_GATEWAY_PUSH_ENABLED:-}
+      SIDRA_GATEWAY_PUSH_ENROLLED_CLEAR_NOTIFICATIONS_ENABLED: ${SIDRA_GATEWAY_PUSH_ENROLLED_CLEAR_NOTIFICATIONS_ENABLED:-}
+      SIDRA_GATEWAY_PUSH_OUTBOX_REQUEST_TIMEOUT_MS: ${SIDRA_GATEWAY_PUSH_OUTBOX_REQUEST_TIMEOUT_MS:-}
+      SIDRA_GATEWAY_PRESENCE_PUSH_BUFFER_MAX_ENTRIES: ${SIDRA_GATEWAY_PRESENCE_PUSH_BUFFER_MAX_ENTRIES:-}
+      SIDRA_GATEWAY_PRESENCE_PUSH_BUFFER_MAX_BYTES: ${SIDRA_GATEWAY_PRESENCE_PUSH_BUFFER_MAX_BYTES:-}
+      SIDRA_GATEWAY_HTTP_RPC_MAX_CONCURRENCY: ${SIDRA_GATEWAY_HTTP_RPC_MAX_CONCURRENCY:-}
+      SIDRA_GATEWAY_NATS_RPC_MAX_HANDLERS: ${SIDRA_GATEWAY_NATS_RPC_MAX_HANDLERS:-}
+      SIDRA_GATEWAY_HTTP_FAILURE_THRESHOLD: ${SIDRA_GATEWAY_HTTP_FAILURE_THRESHOLD:-}
+      SIDRA_GATEWAY_HTTP_RECOVERY_TIMEOUT_MS: ${SIDRA_GATEWAY_HTTP_RECOVERY_TIMEOUT_MS:-}
+      SIDRA_ERLANG_COOKIE: ${SIDRA_ERLANG_COOKIE:?set SIDRA_ERLANG_COOKIE in .env}
+      SIDRA_ERLANG_SCHEDULERS: ${SIDRA_ERLANG_SCHEDULERS:-}
+      SIDRA_ERLANG_SCHEDULERS_MIN: ${SIDRA_ERLANG_SCHEDULERS_MIN:-}
+      SIDRA_ERLANG_SCHEDULERS_MAX: ${SIDRA_ERLANG_SCHEDULERS_MAX:-}
+      SIDRA_ERLANG_DIRTY_CPU_SCHEDULERS: ${SIDRA_ERLANG_DIRTY_CPU_SCHEDULERS:-}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/_health/ready"]
+      interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
+      timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
+      retries: ${SIDRA_APP_HEALTHCHECK_RETRIES:-30}
+      start_period: ${SIDRA_APP_HEALTHCHECK_START_PERIOD:-90s}
+    depends_on:
+      nats: {condition: service_healthy}
+      valkey: {condition: service_healthy}
+
+  media-proxy:
+    <<: *sidra-service
+    image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-media-proxy:${SIDRA_IMAGE_TAG:-v1}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_MEDIA_PROXY_MEMORY_LIMIT:-512mb}
+    environment:
+      <<: *sidra-env
+      SIDRA_MEDIA_PROXY_PORT: "8080"
+      SIDRA_MEDIA_PROXY_MODE: upload
+      SIDRA_MEDIA_PROXY_STORAGE_BACKEND: s3
+      SIDRA_MEDIA_PROXY_CORS_MODE: ${SIDRA_MEDIA_PROXY_CORS_MODE:-}
+      SIDRA_MEDIA_PROXY_CORS_ALLOWED_ORIGINS: ${SIDRA_MEDIA_PROXY_CORS_ALLOWED_ORIGINS:-${SIDRA_PUBLIC_ORIGIN:-${SIDRA_PUBLIC_SCHEME:-https}://${SIDRA_DOMAIN}:${SIDRA_PUBLIC_PORT:-443}}}
+      SIDRA_MEDIA_PROXY_ATTACHMENT_SIGNATURE_MODE: ${SIDRA_MEDIA_PROXY_ATTACHMENT_SIGNATURE_MODE:-}
+      SIDRA_MEDIA_PROXY_READ_ONLY: ${SIDRA_MEDIA_PROXY_READ_ONLY:-}
+      SIDRA_MEDIA_PROXY_NSFW_THRESHOLD: ${SIDRA_MEDIA_PROXY_NSFW_THRESHOLD:-}
+      SIDRA_NSFW_SERVICE_ENDPOINT: ${SIDRA_NSFW_SERVICE_ENDPOINT:-}
+      SIDRA_MEDIA_PROXY_MAX_NATIVE_TRANSFORMS: ${SIDRA_MEDIA_PROXY_MAX_NATIVE_TRANSFORMS:-}
+      SIDRA_MEDIA_PROXY_WORKER_QUEUE_CAPACITY: ${SIDRA_MEDIA_PROXY_WORKER_QUEUE_CAPACITY:-}
+      SIDRA_MEDIA_PROXY_MAX_ENCODE_DURATION_MS: ${SIDRA_MEDIA_PROXY_MAX_ENCODE_DURATION_MS:-}
+      SIDRA_MEDIA_PROXY_MAX_ENCODE_FRAMES: ${SIDRA_MEDIA_PROXY_MAX_ENCODE_FRAMES:-}
+      SIDRA_MEDIA_PROXY_TRANSFORM_TIMEOUT_MS: ${SIDRA_MEDIA_PROXY_TRANSFORM_TIMEOUT_MS:-}
+      SIDRA_MEDIA_PROXY_TRANSFORM_CACHE_BYTES: ${SIDRA_MEDIA_PROXY_TRANSFORM_CACHE_BYTES:-}
+      SIDRA_MEDIA_PROXY_TRANSFORM_CACHE_MAX_ENTRY_BYTES: ${SIDRA_MEDIA_PROXY_TRANSFORM_CACHE_MAX_ENTRY_BYTES:-}
+      SIDRA_MEDIA_PROXY_TRANSFORM_CACHE_TTL_MS: ${SIDRA_MEDIA_PROXY_TRANSFORM_CACHE_TTL_MS:-}
+      SIDRA_MEDIA_PROXY_SOCKET_IO_TIMEOUT_MS: ${SIDRA_MEDIA_PROXY_SOCKET_IO_TIMEOUT_MS:-}
+      SIDRA_MEDIA_PROXY_SHUTDOWN_GRACE_MS: ${SIDRA_MEDIA_PROXY_SHUTDOWN_GRACE_MS:-}
+      SIDRA_MEDIA_PROXY_UPLOAD_RELAY_S3_TIMEOUT_MS: ${SIDRA_MEDIA_PROXY_UPLOAD_RELAY_S3_TIMEOUT_MS:-}
+      SIDRA_MEDIA_PROXY_UPLOAD_RELAY_BUFFERED_RETRY_BYTES: ${SIDRA_MEDIA_PROXY_UPLOAD_RELAY_BUFFERED_RETRY_BYTES:-}
+      SIDRA_MEDIA_PROXY_UPLOAD_RELAY_BUFFERED_RETRY_TOTAL_BYTES: ${SIDRA_MEDIA_PROXY_UPLOAD_RELAY_BUFFERED_RETRY_TOTAL_BYTES:-}
+      SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SPOOL_DIR: ${SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SPOOL_DIR:-}
+      SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SPOOL_CHUNK_BYTES: ${SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SPOOL_CHUNK_BYTES:-}
+      SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SPOOL_MAX_TOTAL_BYTES: ${SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SPOOL_MAX_TOTAL_BYTES:-}
+      SIDRA_S3_SESSION_TOKEN: ${SIDRA_S3_SESSION_TOKEN:-}
+      SIDRA_S3_READ_ENDPOINT: ${SIDRA_S3_READ_ENDPOINT:-}
+      SIDRA_S3_READ_BUCKET: ${SIDRA_S3_READ_BUCKET:-}
+      SIDRA_S3_READ_BUCKET_STYLE: ${SIDRA_S3_READ_BUCKET_STYLE:-}
+      SIDRA_S3_READ_SIGNED: "${SIDRA_S3_READ_SIGNED:-true}"
+    depends_on:
+      seaweedfs-init: {condition: service_completed_successfully}
+      nats: {condition: service_healthy}
+
+  push:
+    <<: *sidra-service
+    image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-push:${SIDRA_IMAGE_TAG:-v1}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_PUSH_MEMORY_LIMIT:-256mb}
+    environment:
+      <<: *sidra-env
+      SIDRA_PUSH_SERVICE_QUEUE_CAPACITY: ${SIDRA_PUSH_SERVICE_QUEUE_CAPACITY:-}
+      SIDRA_PUSH_SERVICE_SEND_CONCURRENCY: ${SIDRA_PUSH_SERVICE_SEND_CONCURRENCY:-}
+      SIDRA_PUSH_SERVICE_APNS_BASE_URL: ${SIDRA_PUSH_SERVICE_APNS_BASE_URL:-}
+      SIDRA_PUSH_SERVICE_FCM_BASE_URL: ${SIDRA_PUSH_SERVICE_FCM_BASE_URL:-}
+      SIDRA_PUSH_SERVICE_MANAGED_RELAY_HOSTS: ${SIDRA_PUSH_SERVICE_MANAGED_RELAY_HOSTS:-}
+      SIDRA_PUSH_SERVICE_OWN_RELAY_HOSTS: ${SIDRA_PUSH_SERVICE_OWN_RELAY_HOSTS:-}
+      SIDRA_PUSH_SERVICE_PRIVATE_HOSTS: ${SIDRA_PUSH_SERVICE_PRIVATE_HOSTS:-}
+      SIDRA_PUSH_SERVICE_RELAY_CONSENT_ACCEPTED: ${SIDRA_PUSH_SERVICE_RELAY_CONSENT_ACCEPTED:-}
+      SIDRA_PUSH_APNS_DEFAULT_ENVIRONMENT: ${SIDRA_PUSH_APNS_DEFAULT_ENVIRONMENT:-}
+      SIDRA_PUSH_FCM_ENABLED: ${SIDRA_PUSH_FCM_ENABLED:-}
+      SIDRA_PUSH_FCM_PROJECT_ID: ${SIDRA_PUSH_FCM_PROJECT_ID:-}
+      SIDRA_PUSH_FCM_CLIENT_EMAIL: ${SIDRA_PUSH_FCM_CLIENT_EMAIL:-}
+      SIDRA_PUSH_FCM_PRIVATE_KEY: ${SIDRA_PUSH_FCM_PRIVATE_KEY:-}
+      SIDRA_PUSH_FCM_PRIVATE_KEY_PATH: ${SIDRA_PUSH_FCM_PRIVATE_KEY_PATH:-}
+      SIDRA_PUSH_FCM_SERVICE_ACCOUNT_JSON_PATH: ${SIDRA_PUSH_FCM_SERVICE_ACCOUNT_JSON_PATH:-}
+      SIDRA_PUSH_FCM_TOKEN_URI: ${SIDRA_PUSH_FCM_TOKEN_URI:-}
+      SIDRA_PUSH_FCM_APPS: ${SIDRA_PUSH_FCM_APPS:-}
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/sidra-push", "healthcheck"]
+      <<: *sidra-app-healthcheck
+      start_period: ${SIDRA_SVC_HEALTHCHECK_START_PERIOD:-60s}
+    depends_on:
+      nats: {condition: service_healthy}
+      api: {condition: service_healthy}
+
+  static-proxy:
+    <<: *sidra-service
+    image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-static:${SIDRA_IMAGE_TAG:-v1}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_STATIC_PROXY_MEMORY_LIMIT:-256mb}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/avatars/0.png"]
+      interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
+      timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
+      retries: ${SIDRA_HEALTHCHECK_RETRIES:-10}
+
+  app-proxy:
+    <<: *sidra-service
+    image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-app-proxy-self-hosted:${SIDRA_IMAGE_TAG:-v1}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_APP_PROXY_MEMORY_LIMIT:-256mb}
+    environment:
+      RUST_LOG: ${RUST_LOG:-}
+      SIDRA_APP_PROXY_PORT: "8080"
+      SIDRA_S3_PUBLIC_ENDPOINT: ${SIDRA_S3_PUBLIC_ENDPOINT:-}
+      SIDRA_S3_BUCKET_UPLOADS: ${SIDRA_S3_BUCKET_UPLOADS:-}
+      SIDRA_STATIC_CDN_ENDPOINT: ${SIDRA_STATIC_CDN_ENDPOINT:-}
+      SIDRA_MEDIA_ENDPOINT: ${SIDRA_MEDIA_ENDPOINT:-}
+      SIDRA_APP_PRODUCT_NAME: ${SIDRA_APP_PRODUCT_NAME:-}
+      SIDRA_APP_ICON_URL: ${SIDRA_APP_ICON_URL:-}
+      SIDRA_APP_SYMBOL_URL: ${SIDRA_APP_SYMBOL_URL:-}
+      SIDRA_APP_LOGO_URL: ${SIDRA_APP_LOGO_URL:-}
+      SIDRA_APP_WORDMARK_URL: ${SIDRA_APP_WORDMARK_URL:-}
+      SIDRA_APP_FAVICON_URL: ${SIDRA_APP_FAVICON_URL:-}
+      SIDRA_APP_THEME_COLOR: ${SIDRA_APP_THEME_COLOR:-}
+      DISCOVERY_UPSTREAM_URL: http://edge:8088/.well-known/sidra
+      DISCOVERY_REFRESH_INTERVAL_MS: ${DISCOVERY_REFRESH_INTERVAL_MS:-}
+      SIDRA_APP_PROXY_INDEX_UPSTREAM_URL: ${SIDRA_APP_PROXY_INDEX_UPSTREAM_URL:-}
+      SIDRA_APP_PROXY_SAME_ORIGIN_HOSTS: ${SIDRA_APP_PROXY_SAME_ORIGIN_HOSTS:-}
+      SIDRA_APP_PROXY_MANIFEST_SCOPE_EXTENSIONS: ${SIDRA_APP_PROXY_MANIFEST_SCOPE_EXTENSIONS:-}
+      SIDRA_CSP_EXTRA_DEFAULT_SRC: ${SIDRA_CSP_EXTRA_DEFAULT_SRC:-}
+      SIDRA_CSP_EXTRA_CONNECT_SRC: ${SIDRA_CSP_EXTRA_CONNECT_SRC:-}
+      SIDRA_CSP_EXTRA_IMG_SRC: ${SIDRA_CSP_EXTRA_IMG_SRC:-}
+      SIDRA_CSP_EXTRA_MEDIA_SRC: ${SIDRA_CSP_EXTRA_MEDIA_SRC:-}
+      SIDRA_CSP_EXTRA_FONT_SRC: ${SIDRA_CSP_EXTRA_FONT_SRC:-}
+      SIDRA_CSP_EXTRA_SCRIPT_SRC: ${SIDRA_CSP_EXTRA_SCRIPT_SRC:-}
+      SIDRA_CSP_EXTRA_STYLE_SRC: ${SIDRA_CSP_EXTRA_STYLE_SRC:-}
+      SIDRA_CSP_EXTRA_FRAME_SRC: ${SIDRA_CSP_EXTRA_FRAME_SRC:-}
+      SIDRA_CSP_EXTRA_WORKER_SRC: ${SIDRA_CSP_EXTRA_WORKER_SRC:-}
+      SIDRA_CSP_EXTRA_MANIFEST_SRC: ${SIDRA_CSP_EXTRA_MANIFEST_SRC:-}
+      SIDRA_CSP_REPORT_URI: ${SIDRA_CSP_REPORT_URI:-}
+    depends_on:
+      api: {condition: service_healthy}
+      edge: {condition: service_healthy}
+
+  snowflakes:
+    <<: *sidra-service
+    image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-snowflakes:${SIDRA_IMAGE_TAG:-v1}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_SNOWFLAKES_MEMORY_LIMIT:-128mb}
+    environment:
+      <<: *sidra-env
+      SIDRA_SVC_NAME: snowflakes
+      SIDRA_SVC_MODE: router
+    healthcheck: *sidra-svc-healthcheck
+    depends_on:
+      nats: {condition: service_healthy}
+
+  snowflakes-shard:
+    <<: *sidra-service
+    image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-snowflakes:${SIDRA_IMAGE_TAG:-v1}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_SNOWFLAKES_SHARD_MEMORY_LIMIT:-256mb}
+    environment:
+      <<: *sidra-env
+      SIDRA_SVC_NAME: snowflakes
+      SIDRA_SVC_MODE: shard
+      SIDRA_SVC_SHARD_ID: "0"
+    healthcheck: *sidra-svc-healthcheck
+    depends_on:
+      nats: {condition: service_healthy}
+
+  users:
+    <<: *sidra-service
+    image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-users:${SIDRA_IMAGE_TAG:-v1}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_USERS_MEMORY_LIMIT:-128mb}
+    environment:
+      <<: *sidra-env
+      SIDRA_SVC_NAME: users
+      SIDRA_SVC_MODE: router
+    healthcheck: *sidra-svc-healthcheck
+    depends_on:
+      nats: {condition: service_healthy}
+
+  users-shard:
+    <<: *sidra-service
+    image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-users:${SIDRA_IMAGE_TAG:-v1}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_USERS_SHARD_MEMORY_LIMIT:-256mb}
+    environment:
+      <<: *sidra-env
+      SIDRA_SVC_NAME: users
+      SIDRA_SVC_MODE: shard
+      SIDRA_SVC_SHARD_ID: "0"
+      SIDRA_POSTGRES_MAX_CONNECTIONS: "${SIDRA_USERS_SHARD_POSTGRES_MAX_CONNECTIONS:-20}"
+    healthcheck: *sidra-svc-healthcheck
+    depends_on:
+      nats: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+
+  gifs:
+    <<: *sidra-service
+    image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-gifs:${SIDRA_IMAGE_TAG:-v1}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_GIFS_MEMORY_LIMIT:-128mb}
+    environment:
+      <<: *sidra-env
+      SIDRA_SVC_NAME: gifs
+      SIDRA_SVC_MODE: router
+    healthcheck: *sidra-svc-healthcheck
+    depends_on:
+      nats: {condition: service_healthy}
+
+  gifs-shard:
+    <<: *sidra-service
+    image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-gifs:${SIDRA_IMAGE_TAG:-v1}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_GIFS_SHARD_MEMORY_LIMIT:-256mb}
+    environment:
+      <<: *sidra-env
+      SIDRA_SVC_NAME: gifs
+      SIDRA_SVC_MODE: shard
+      SIDRA_SVC_SHARD_ID: "0"
+      SIDRA_GIFS_SHARD_CACHE_MAX_BYTES: ${SIDRA_GIFS_SHARD_CACHE_MAX_BYTES:-}
+    healthcheck: *sidra-svc-healthcheck
+    depends_on:
+      nats: {condition: service_healthy}
+
+  messages:
+    <<: *sidra-service
+    image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-messages:${SIDRA_IMAGE_TAG:-v1}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_MESSAGES_MEMORY_LIMIT:-128mb}
+    environment:
+      <<: *sidra-env
+      SIDRA_SVC_NAME: messages
+      SIDRA_SVC_MODE: router
+    healthcheck: *sidra-svc-healthcheck
+    depends_on:
+      nats: {condition: service_healthy}
+
+  messages-shard:
+    <<: *sidra-service
+    image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-messages:${SIDRA_IMAGE_TAG:-v1}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_MESSAGES_SHARD_MEMORY_LIMIT:-256mb}
+    environment:
+      <<: *sidra-env
+      SIDRA_SVC_NAME: messages
+      SIDRA_SVC_MODE: shard
+      SIDRA_SVC_SHARD_ID: "0"
+      SIDRA_POSTGRES_MAX_CONNECTIONS: "${SIDRA_MESSAGES_SHARD_POSTGRES_MAX_CONNECTIONS:-20}"
+    healthcheck: *sidra-svc-healthcheck
+    depends_on:
+      nats: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+
+  unfurl:
+    <<: *sidra-service
+    image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-unfurl:${SIDRA_IMAGE_TAG:-v1}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_UNFURL_MEMORY_LIMIT:-128mb}
+    environment:
+      <<: *sidra-env
+      SIDRA_SVC_NAME: unfurl
+      SIDRA_SVC_MODE: router
+    healthcheck: *sidra-svc-healthcheck
+    depends_on:
+      nats: {condition: service_healthy}
+
+  unfurl-shard:
+    <<: *sidra-service
+    image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-unfurl:${SIDRA_IMAGE_TAG:-v1}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_UNFURL_SHARD_MEMORY_LIMIT:-256mb}
+    environment:
+      <<: *sidra-env
+      SIDRA_SVC_NAME: unfurl
+      SIDRA_SVC_MODE: shard
+      SIDRA_SVC_SHARD_ID: "0"
+      SIDRA_MEDIA_PROXY_ENDPOINT: http://media-proxy:8080
+    healthcheck: *sidra-svc-healthcheck
+    depends_on:
+      nats: {condition: service_healthy}
+
+  admin:
+    <<: *sidra-service
+    image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-admin:${SIDRA_IMAGE_TAG:-v1}
+    deploy:
+      resources:
+        limits:
+          memory: ${SIDRA_ADMIN_MEMORY_LIMIT:-256mb}
+    environment:
+      <<: *sidra-env
+      SIDRA_ADMIN_PORT: "8080"
+      SIDRA_ADMIN_BASE_PATH: ${SIDRA_ADMIN_BASE_PATH:-/admin}
+      SIDRA_API_ENDPOINT: http://api:8080
+      SIDRA_STATIC_CDN_ENDPOINT: ${SIDRA_STATIC_CDN_ENDPOINT:-${SIDRA_PUBLIC_ORIGIN:-${SIDRA_PUBLIC_SCHEME:-https}://${SIDRA_DOMAIN}}}
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /_health HTTP/1.0\\r\\n\\r\\n\" >&3 && head -n 1 <&3 | grep -q \" 200 \"'"]
+      <<: *sidra-app-healthcheck
+      start_period: ${SIDRA_SVC_HEALTHCHECK_START_PERIOD:-60s}
+    depends_on:
+      api: {condition: service_healthy}
+
+networks:
+  sidra:
+    driver: bridge
+
+volumes:
+  edge-data:
+  edge-config:
+  postgres-data:
+  valkey-data:
+  nats-data:
+  meilisearch-data:
+  seaweedfs-data:

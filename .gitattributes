@@ -1,0 +1,12 @@
+* text=auto
+assets/static/** -text -diff
+assets/static/**/*.md text diff
+services/static/*.sh text eol=lf diff
+services/static/*.sha256 text eol=lf diff
+packages/fonts/files/** -text -diff
+apps/web/src/features/voice/utils/noise_suppression/deepfilternet3/*.wasm -text -diff
+apps/web/src/features/voice/utils/noise_suppression/deepfilternet3/*.tar.gz -text -diff
+apps/web/src/features/i18n/locales/** linguist-generated
+**/weblate/locales/** linguist-generated
+services/api/src/api/openapi/openapi.json linguist-generated
+apps/admin/openapi-admin.json linguist-generated

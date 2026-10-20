@@ -1,0 +1,168 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Sidra: compact community card. A short banner strip, the icon overlapping its bottom-left edge with the name
+   beside it, a two-line description and one stats line. */
+
+.card {
+	--discovery-card-surface: var(--background-secondary-alt);
+	--discovery-card-banner-height: 4rem;
+	--discovery-card-icon-size: 2.5rem;
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	background: var(--discovery-card-surface);
+	border: 0.0625rem solid var(--background-modifier-accent);
+	border-radius: 0.625rem;
+	overflow: hidden;
+	transition:
+		background-color 120ms ease-out,
+		border-color 120ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	:global(:where(html.window-focused, html.unfocused-fully-interactive):not(.window-focus-activation-guard))
+		.card:hover {
+		--discovery-card-surface: var(--background-tertiary);
+		border-color: var(--background-modifier-accent-focus);
+	}
+}
+
+.cardButton {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.banner {
+	position: relative;
+	display: block;
+	height: var(--discovery-card-banner-height);
+	flex: 0 0 auto;
+	overflow: hidden;
+	background-color: var(--background-tertiary);
+}
+
+.bannerImage {
+	position: absolute;
+	inset: 0;
+	display: block;
+	background-position: center center;
+	background-repeat: no-repeat;
+	background-size: cover;
+}
+
+.bannerScrim {
+	position: absolute;
+	inset: 0;
+	display: block;
+	background: rgb(0 0 0 / 0.16);
+}
+
+.icon {
+	position: absolute;
+	top: calc(var(--discovery-card-banner-height) - var(--discovery-card-icon-size) / 2);
+	left: var(--spacing-3);
+	z-index: 1;
+	border-radius: 0.625rem;
+	box-shadow: 0 0 0 0.1875rem var(--discovery-card-surface);
+	pointer-events: none;
+	transition: box-shadow 120ms ease-out;
+}
+
+.body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-2);
+	padding: 0.3125rem var(--spacing-3) 0;
+	flex: 1;
+	min-width: 0;
+}
+
+.titleRow {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	height: 1.25rem;
+	min-width: 0;
+	padding-left: calc(var(--discovery-card-icon-size) + var(--spacing-2));
+}
+
+.nameText {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 0.875rem;
+	font-weight: 600;
+	line-height: 1.25rem;
+	color: var(--text-primary);
+}
+
+.description {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+	min-height: 2.25rem;
+	margin-top: 0.125rem;
+	flex: 1;
+	font-size: 0.8125rem;
+	line-height: 1.125rem;
+	color: var(--text-secondary);
+}
+
+.footer {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-3);
+	flex: 0 0 auto;
+	min-width: 0;
+	padding: var(--spacing-2) var(--spacing-3) var(--spacing-3);
+}
+
+.stat {
+	display: flex;
+	align-items: center;
+	gap: 0.3125rem;
+	flex: 0 1 auto;
+	height: 1rem;
+	min-width: 0;
+}
+
+.statDot {
+	height: 0.4375rem;
+	width: 0.4375rem;
+	border-radius: var(--radius-full);
+	flex: 0 0 auto;
+}
+
+.statDotOnline {
+	composes: statDot;
+	background-color: var(--status-online);
+}
+
+.statDotMembers {
+	composes: statDot;
+	background-color: var(--text-tertiary-secondary);
+}
+
+.statText {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-tertiary);
+	font-size: 0.75rem;
+	line-height: 1rem;
+	font-variant-numeric: tabular-nums;
+}

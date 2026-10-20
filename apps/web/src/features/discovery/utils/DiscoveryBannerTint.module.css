@@ -1,0 +1,57 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.bannerTint {
+	position: absolute;
+	inset: 0;
+	display: block;
+}
+
+.bannerTintViolet {
+	composes: bannerTint;
+	background-color: color-mix(in srgb, #a99adf 34%, var(--background-tertiary));
+}
+
+.bannerTintBlue {
+	composes: bannerTint;
+	background-color: color-mix(in srgb, #93b7e0 34%, var(--background-tertiary));
+}
+
+.bannerTintTeal {
+	composes: bannerTint;
+	background-color: color-mix(in srgb, #8fc9c6 34%, var(--background-tertiary));
+}
+
+.bannerTintGreen {
+	composes: bannerTint;
+	background-color: color-mix(in srgb, #9ac9a4 34%, var(--background-tertiary));
+}
+
+.bannerTintLime {
+	composes: bannerTint;
+	background-color: color-mix(in srgb, #bfcb92 34%, var(--background-tertiary));
+}
+
+.bannerTintAmber {
+	composes: bannerTint;
+	background-color: color-mix(in srgb, #dfc194 34%, var(--background-tertiary));
+}
+
+.bannerTintCoral {
+	composes: bannerTint;
+	background-color: color-mix(in srgb, #e0a894 34%, var(--background-tertiary));
+}
+
+.bannerTintRose {
+	composes: bannerTint;
+	background-color: color-mix(in srgb, #dd9caa 34%, var(--background-tertiary));
+}
+
+.bannerTintMagenta {
+	composes: bannerTint;
+	background-color: color-mix(in srgb, #cd9ac9 34%, var(--background-tertiary));
+}
+
+.bannerTintIndigo {
+	composes: bannerTint;
+	background-color: color-mix(in srgb, #9ba4dd 34%, var(--background-tertiary));
+}

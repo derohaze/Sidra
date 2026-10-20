@@ -1,0 +1,25 @@
+{
+	"name": "Sidra",
+	"domain": "onsidra.com",
+	"primaryColor": "#7F49B4",
+	"supportEmail": "support@onsidra.com",
+	"staticPaths": {
+		"avatars": "/avatars",
+		"badges": "/app-badges"
+	},
+	"avatarArtVersion": 1,
+	"defaultAvatarColors": ["#4641D9", "#F0B100", "#00BBA7", "#2B7FFF", "#AD46FF", "#6A7282"],
+	"badgeArtVersion": 3,
+	"badgeIds": [
+		"staff",
+		"og",
+		"developer",
+		"moderator",
+		"partner",
+		"verified",
+		"subscriber",
+		"booster",
+		"early_supporter",
+		"bug_hunter"
+	]
+}

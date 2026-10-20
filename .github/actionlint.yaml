@@ -1,0 +1,6 @@
+self-hosted-runner:
+  labels:
+    - sidra-desktop-macos-arm64
+    - sidra-electron-build
+
+config-variables: null

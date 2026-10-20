@@ -1,0 +1,42 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.container {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--spacing-3);
+	padding: var(--spacing-10) var(--spacing-6);
+	border: 0.0625rem dashed var(--background-modifier-accent);
+	border-radius: 0.625rem;
+	text-align: center;
+}
+
+.icon {
+	width: 2.5rem;
+	height: 2.5rem;
+	color: var(--text-primary-muted);
+}
+
+.text {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--spacing-1);
+	max-width: 26rem;
+}
+
+.heading {
+	margin: 0;
+	font-size: 0.9375rem;
+	font-weight: 600;
+	line-height: 1.25rem;
+	color: var(--text-primary);
+}
+
+.description {
+	margin: 0;
+	font-size: 0.8125rem;
+	line-height: 1.125rem;
+	color: var(--text-tertiary);
+}

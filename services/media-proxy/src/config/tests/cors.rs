@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+use super::{allowed_origins, base_env, env_with};
+use crate::config::{Config, DeploymentMode, PolicyMode};
+use base64::{Engine as _, engine::general_purpose};
+
+const ORIGINS_KEY: &str = "SIDRA_MEDIA_PROXY_CORS_ALLOWED_ORIGINS";
+
+fn enforce_with_origins(raw: &'static str) -> anyhow::Result<Config> {
+    Config::load_from_iter(env_with(&[
+        ("SIDRA_MEDIA_PROXY_CORS_MODE", "enforce"),
+        (ORIGINS_KEY, raw),
+    ]))
+}
+
+#[test]
+fn cors_defaults_to_off_with_an_empty_allowlist() {
+    let cfg = Config::load_from_iter(base_env()).unwrap();
+    assert_eq!(PolicyMode::Off, cfg.cors.mode);
+    assert!(cfg.cors.allowed_origins.is_empty());
+}
+
+#[test]
+fn rejects_an_unknown_cors_mode() {
+    for raw in ["strict", "true", "1"] {
+        let err = Config::load_from_iter(env_with(&[
+            ("SIDRA_MEDIA_PROXY_CORS_MODE", raw),
+            (ORIGINS_KEY, "https://web.onsidra.com"),
+        ]))
+        .unwrap_err();
+        assert_eq!(
+            "SIDRA_MEDIA_PROXY_CORS_MODE must be one of: off, report, enforce",
+            err.to_string(),
+            "{raw:?}"
+        );
+    }
+}
+
+#[test]
+fn allowed_origins_are_normalised_to_their_browser_serialisation() {
+    for (raw, expected) in [
+        ("https://Web.Sidra.App", vec!["https://web.onsidra.com"]),
+        ("https://web.onsidra.com/", vec!["https://web.onsidra.com"]),
+        ("https://web.onsidra.com:443", vec!["https://web.onsidra.com"]),
+        ("http://localhost:8088", vec!["http://localhost:8088"]),
+        ("sidra-app://app", vec!["sidra-app://app"]),
+        (
+            "https://web.onsidra.com,sidra-app://app,sidra-app://app",
+            vec!["https://web.onsidra.com", "sidra-app://app"],
+        ),
+        ("http://127.0.0.1:8088", vec!["http://127.0.0.1:8088"]),
+        ("http://[::1]:8088", vec!["http://[::1]:8088"]),
+        (
+            "https://xn--bcher-kva.example",
+            vec!["https://xn--bcher-kva.example"],
+        ),
+        (
+            " https://a.example , ,https://b.example,",
+            vec!["https://a.example", "https://b.example"],
+        ),
+        (
+            "https://a.example,https://A.example",
+            vec!["https://a.example"],
+        ),
+    ] {
+        let cfg = enforce_with_origins(raw).unwrap();
+        assert_eq!(expected, allowed_origins(&cfg), "{raw:?}");
+    }
+}
+
+#[test]
+fn rejects_an_allowed_origin_that_is_not_a_bare_http_origin() {
+    for entry in [
+        "*",
+        "null",
+        "web.onsidra.com",
+        "ftp://web.onsidra.com",
+        "file:///tmp/x",
+        "sidra-app://app/",
+        "sidra-app://evil",
+        "sidra-app://app:443",
+        "SIDRA-APP://APP",
+        "other-app://app",
+        "https://user@web.onsidra.com",
+        "https://user:pw@web.onsidra.com",
+        "https://web.onsidra.com/app",
+        "https://web.onsidra.com?x=1",
+        "https://web.onsidra.com#f",
+        "https://*.onsidra.com",
+        "https://{web}.onsidra.com",
+        "https://*",
+        "https://web.*.onsidra.com",
+        "https://~",
+        "https://$",
+        "https://a..b",
+        "https://.onsidra.com",
+        "https://web.onsidra.com.",
+        "https://bücher.example",
+        "https://w\u{435}b.onsidra.com",
+    ] {
+        let err = enforce_with_origins(entry).unwrap_err();
+        assert_eq!(
+            format!("{ORIGINS_KEY} contains an invalid origin: {entry}"),
+            err.to_string()
+        );
+    }
+
+    let err = enforce_with_origins("https://{web,canary}.onsidra.com").unwrap_err();
+    assert_eq!(
+        format!("{ORIGINS_KEY} contains an invalid origin: https://{{web"),
+        err.to_string()
+    );
+}
+
+#[test]
+fn an_invalid_entry_fails_even_beside_a_valid_one() {
+    let err =
+        enforce_with_origins("https://web.onsidra.com, https://web.onsidra.com/app").unwrap_err();
+    assert_eq!(
+        format!("{ORIGINS_KEY} contains an invalid origin: https://web.onsidra.com/app"),
+        err.to_string()
+    );
+}
+
+#[test]
+fn report_and_enforce_require_an_allowed_origin() {
+    for mode in ["report", "enforce"] {
+        let unset = Config::load_from_iter(env_with(&[("SIDRA_MEDIA_PROXY_CORS_MODE", mode)]))
+            .unwrap_err();
+        let empty = Config::load_from_iter(env_with(&[
+            ("SIDRA_MEDIA_PROXY_CORS_MODE", mode),
+            (ORIGINS_KEY, ""),
+        ]))
+        .unwrap_err();
+        let separators_only = Config::load_from_iter(env_with(&[
+            ("SIDRA_MEDIA_PROXY_CORS_MODE", mode),
+            (ORIGINS_KEY, " , "),
+        ]))
+        .unwrap_err();
+        for err in [unset, empty, separators_only] {
+            assert_eq!(
+                "SIDRA_MEDIA_PROXY_CORS_ALLOWED_ORIGINS is required when SIDRA_MEDIA_PROXY_CORS_MODE is report or enforce",
+                err.to_string(),
+                "{mode}"
+            );
+        }
+    }
+}
+
+#[test]
+fn off_mode_keeps_a_staged_allowlist_and_still_rejects_an_invalid_one() {
+    let cfg = Config::load_from_iter(env_with(&[
+        ("SIDRA_MEDIA_PROXY_CORS_MODE", "off"),
+        (
+            ORIGINS_KEY,
+            "https://web.onsidra.com,https://web.canary.onsidra.com",
+        ),
+    ]))
+    .unwrap();
+    assert_eq!(PolicyMode::Off, cfg.cors.mode);
+    assert_eq!(
+        vec!["https://web.onsidra.com", "https://web.canary.onsidra.com"],
+        allowed_origins(&cfg)
+    );
+
+    let cfg = Config::load_from_iter(env_with(&[(ORIGINS_KEY, "https://web.onsidra.com")])).unwrap();
+    assert_eq!(PolicyMode::Off, cfg.cors.mode);
+    assert_eq!(vec!["https://web.onsidra.com"], allowed_origins(&cfg));
+
+    let err = Config::load_from_iter(env_with(&[
+        ("SIDRA_MEDIA_PROXY_CORS_MODE", "off"),
+        (ORIGINS_KEY, "not an origin"),
+    ]))
+    .unwrap_err();
+    assert_eq!(
+        format!("{ORIGINS_KEY} contains an invalid origin: not an origin"),
+        err.to_string()
+    );
+}
+
+#[test]
+fn static_mode_ignores_both_cors_keys() {
+    let cfg = Config::load_from_iter(env_with(&[
+        ("SIDRA_MEDIA_PROXY_MODE", "static"),
+        ("SIDRA_MEDIA_PROXY_CORS_MODE", "enforce"),
+        (ORIGINS_KEY, "not an origin"),
+    ]))
+    .unwrap();
+    assert_eq!(DeploymentMode::Static, cfg.mode);
+    assert_eq!(PolicyMode::Off, cfg.cors.mode);
+    assert!(cfg.cors.allowed_origins.is_empty());
+}
+
+#[test]
+fn relay_mode_ignores_both_cors_keys() {
+    let relay_secret = general_purpose::STANDARD.encode([5u8; 32]);
+    for (cors_mode, origins) in [
+        ("enforce", "not an origin"),
+        ("enforce", "https://*.onsidra.com"),
+        ("strict", "https://web.onsidra.com"),
+    ] {
+        let mut env: Vec<(&str, &str)> = env_with(&[
+            ("SIDRA_MEDIA_PROXY_MODE", "relay"),
+            ("SIDRA_MEDIA_PROXY_CORS_MODE", cors_mode),
+            (ORIGINS_KEY, origins),
+        ]);
+        env.push((
+            "SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SECRET_BASE64",
+            relay_secret.as_str(),
+        ));
+        let cfg = Config::load_from_iter(env).unwrap();
+        assert_eq!(DeploymentMode::Relay, cfg.mode);
+        assert_eq!(PolicyMode::Off, cfg.cors.mode, "{cors_mode} {origins}");
+        assert!(cfg.cors.allowed_origins.is_empty(), "{cors_mode} {origins}");
+    }
+}
+
+#[test]
+fn upload_mode_still_applies_the_cors_keys() {
+    let relay_secret = general_purpose::STANDARD.encode([5u8; 32]);
+    let upload_env = |origins: &'static str| {
+        let mut env: Vec<(&str, &str)> = env_with(&[
+            ("SIDRA_MEDIA_PROXY_MODE", "upload"),
+            ("SIDRA_MEDIA_PROXY_CORS_MODE", "enforce"),
+            (ORIGINS_KEY, origins),
+        ]);
+        env.push((
+            "SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SECRET_BASE64",
+            relay_secret.as_str(),
+        ));
+        env
+    };
+
+    let cfg = Config::load_from_iter(upload_env("https://web.onsidra.com")).unwrap();
+    assert_eq!(DeploymentMode::Upload, cfg.mode);
+    assert_eq!(PolicyMode::Enforce, cfg.cors.mode);
+    assert_eq!(vec!["https://web.onsidra.com"], allowed_origins(&cfg));
+
+    let err = Config::load_from_iter(upload_env("not an origin")).unwrap_err();
+    assert_eq!(
+        format!("{ORIGINS_KEY} contains an invalid origin: not an origin"),
+        err.to_string()
+    );
+}

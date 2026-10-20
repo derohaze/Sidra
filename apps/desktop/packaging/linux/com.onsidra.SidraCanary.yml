@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+id: com.onsidra.SidraCanary
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+base: org.electronjs.Electron2.BaseApp
+base-version: '25.08'
+branch: stable
+command: com.onsidra.SidraCanary
+separate-locales: false
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --socket=pcsc
+  - --device=all
+  - --filesystem=xdg-download
+  - --filesystem=xdg-run/pipewire-0:ro
+  - --filesystem=xdg-run/speech-dispatcher:ro
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --talk-name=org.ayatana.indicator.application
+  - --talk-name=com.canonical.indicator.application
+  - --talk-name=org.gnome.Mutter.IdleMonitor
+  - --env=XCURSOR_PATH=/run/host/user-share/icons:/run/host/share/icons
+build-options:
+  strip: false
+  no-debuginfo: true
+cleanup-commands:
+  - rm -f /app/sidra/chrome-sandbox
+modules:
+  - name: sidra
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 com.onsidra.SidraCanary.sh ${FLATPAK_DEST}/bin/${FLATPAK_ID}
+      - mkdir -p ${FLATPAK_DEST}/sidra
+      - cp -a app/. ${FLATPAK_DEST}/sidra/
+      - patch-electron-desktop-filename ${FLATPAK_DEST}/sidra/resources/app.asar
+      - install -Dm644 com.onsidra.SidraCanary.desktop ${FLATPAK_DEST}/share/applications/${FLATPAK_ID}.desktop
+      - install -Dm644 com.onsidra.SidraCanary.metainfo.xml ${FLATPAK_DEST}/share/metainfo/${FLATPAK_ID}.metainfo.xml
+      - install -Dm644 com.onsidra.SidraCanary.svg ${FLATPAK_DEST}/share/icons/hicolor/scalable/apps/${FLATPAK_ID}.svg
+    sources:
+      - type: file
+        path: com.onsidra.SidraCanary.sh
+      - type: file
+        path: com.onsidra.SidraCanary.desktop
+      - type: file
+        path: com.onsidra.SidraCanary.metainfo.xml
+      - type: file
+        path: com.onsidra.SidraCanary.svg

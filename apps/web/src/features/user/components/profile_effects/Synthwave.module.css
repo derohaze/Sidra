@@ -1,0 +1,98 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* The grid rolls toward the viewer: shift the horizontal lines by exactly one gap, then repeat. */
+.gridRoll {
+	animation: grid-roll var(--dur, 1.4s) linear infinite;
+}
+
+@keyframes grid-roll {
+	from {
+		transform: translateY(0);
+	}
+	to {
+		transform: translateY(var(--dy, 0px));
+	}
+}
+
+.sunRise {
+	animation: sun-rise 1100ms cubic-bezier(0.2, 0, 0, 1) 150ms both;
+}
+
+@keyframes sun-rise {
+	from {
+		transform: translateY(var(--dy, 30px));
+		opacity: 0;
+	}
+	to {
+		transform: translateY(0);
+		opacity: 1;
+	}
+}
+
+/* The neon horizon breathes. */
+.glow {
+	animation: glow 3.2s ease-in-out 1s infinite alternate both;
+}
+
+@keyframes glow {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0.55;
+	}
+}
+
+[data-pfx-static] :is(.gridRoll, .sunRise, .glow) {
+	animation: none;
+	opacity: 1;
+	transform: none;
+}
+
+/* Palm fronds stir in a warm breeze. */
+.frond {
+	transform-box: fill-box;
+	transform-origin: 0% 100%;
+	animation: frond var(--dur, 3.4s) ease-in-out var(--delay, 0ms) infinite alternate both;
+}
+
+@keyframes frond {
+	from {
+		transform: rotate(-3deg);
+	}
+	to {
+		transform: rotate(4deg);
+	}
+}
+
+/* A shooting star streaks across the sky now and then. */
+.shoot {
+	animation: shoot var(--dur, 7s) cubic-bezier(0.3, 0, 0.7, 1) var(--delay, 0ms) infinite both;
+}
+
+@keyframes shoot {
+	0% {
+		transform: translate(0, 0);
+		opacity: 0;
+	}
+	2% {
+		opacity: 1;
+	}
+	12% {
+		transform: translate(var(--dx, -120px), var(--dy, 40px));
+		opacity: 0;
+	}
+	100% {
+		transform: translate(var(--dx, -120px), var(--dy, 40px));
+		opacity: 0;
+	}
+}
+
+[data-pfx-static] .frond {
+	animation: none;
+}
+
+[data-pfx-static] .shoot {
+	animation: none;
+	opacity: 0;
+}

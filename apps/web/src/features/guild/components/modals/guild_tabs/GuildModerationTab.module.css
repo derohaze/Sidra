@@ -1,0 +1,34 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.container {
+	display: flex;
+	flex-direction: column;
+	gap: 1.75rem;
+}
+
+.section {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+}
+
+.sectionTitle {
+	margin: 0;
+	padding: 0 0.125rem;
+	font-weight: 600;
+	font-size: 0.9375rem;
+	line-height: 1.25rem;
+	color: var(--text-primary);
+}
+
+.sectionDescription {
+	margin: 0;
+	padding: 0 0.125rem;
+	font-size: 0.8125rem;
+	line-height: 1.125rem;
+	color: var(--text-tertiary);
+}
+
+.card {
+	margin-top: 0.25rem;
+}

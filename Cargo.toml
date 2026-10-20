@@ -1,0 +1,41 @@
+[workspace]
+members = [
+	"apps/admin",
+	"services/app-proxy",
+	"crates/common",
+	"services/media-proxy",
+	"services/gifs",
+	"crates/service-runtime",
+	"services/messages",
+	"services/push",
+	"services/snowflakes",
+	"tools/ci",
+	"tools/dev",
+	"tools/i18n_auto",
+	"services/users",
+	"services/unfurl",
+	"crates/markdown-parser",
+]
+exclude = [
+	"crates/markdown-parser/fuzz",
+]
+resolver = "2"
+
+[workspace.package]
+edition = "2024"
+license = "AGPL-3.0-or-later"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+
+# Keep local development and test artifacts bounded while retaining line tables
+# for useful backtraces. Cargo's default incremental cache grew past 23 GiB here.
+[profile.dev]
+debug = 1
+incremental = false
+
+[profile.test]
+debug = 1
+incremental = false

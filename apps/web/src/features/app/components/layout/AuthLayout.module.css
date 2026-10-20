@@ -1,0 +1,384 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.topDragRegion {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: var(--layout-header-height);
+	z-index: var(--z-index-titlebar);
+	pointer-events: none;
+}
+
+:global(html.platform-native.platform-macos) .topDragRegion {
+	pointer-events: auto;
+}
+
+.nagbarHost {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	z-index: var(--z-index-titlebar);
+}
+
+.scrollerWrapper {
+	position: fixed;
+	inset: 0;
+	display: flex;
+	background-color: var(--background-secondary);
+}
+
+.container {
+	position: relative;
+	min-height: 100svh;
+	width: 100%;
+	background-color: var(--background-secondary);
+}
+
+:global(.auth-page),
+:global(.auth-page *) {
+	user-select: none;
+	-webkit-user-select: none;
+	-moz-user-select: none;
+	-ms-user-select: none;
+}
+
+.characterBackground {
+	min-height: 100svh;
+	overflow: auto;
+	position: relative;
+	width: 100%;
+}
+
+.rightSplit {
+	bottom: 0;
+	inset-inline-end: 0;
+	opacity: 1;
+	pointer-events: none;
+	position: fixed;
+	transition: opacity 0.4s ease;
+	width: auto;
+	z-index: 0;
+}
+
+.leftSplit {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	min-height: 100svh;
+	position: relative;
+	width: 100%;
+}
+
+.leftSplitWrapper {
+	align-items: center;
+	display: flex;
+	justify-content: center;
+	position: relative;
+	width: 100%;
+	flex: 1;
+}
+
+.leftSplitAnimated {
+	width: 100%;
+	display: flex;
+	justify-content: center;
+}
+
+.splashBackdrop {
+	position: fixed;
+	inset: 0;
+	pointer-events: none;
+	overflow: hidden;
+	z-index: 0;
+}
+
+.splashOverlay {
+	pointer-events: none;
+	position: absolute;
+	inset: 0;
+}
+
+.patternHost {
+	display: none;
+	position: fixed;
+	inset: 0;
+	opacity: 0.06;
+	pointer-events: none;
+	z-index: 0;
+	background-repeat: repeat;
+	background-size: 16.25rem 16.25rem;
+	filter: invert(1);
+}
+
+.cardContainer {
+	position: relative;
+	z-index: 10;
+	display: flex;
+	flex: 1;
+	min-height: 100svh;
+	width: 100%;
+	box-sizing: border-box;
+}
+
+/* Sidra: the "card" is a full-bleed split page — brand panel left, form right. */
+.card {
+	margin: 0;
+	display: flex;
+	width: 100%;
+	min-height: 100svh;
+	background-color: var(--background-secondary);
+}
+
+.cardSingle,
+.cardStandard,
+.cardCompact,
+.cardWide {
+	min-height: 100svh;
+}
+
+.logoSide {
+	position: relative;
+	display: flex;
+	flex: 0 0 40%;
+	max-width: 40rem;
+	flex-direction: column;
+	justify-content: space-between;
+	padding: 2.5rem 3rem;
+	box-sizing: border-box;
+	overflow: hidden;
+	border-right: 1px solid var(--background-modifier-accent);
+	background-color: var(--background-primary);
+}
+
+.brandSplash {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+.brandSplashImage {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	opacity: 0.22;
+}
+
+.brandInner {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	justify-content: center;
+	align-items: flex-start;
+	gap: 1rem;
+}
+
+.logo {
+	width: 2.5rem;
+	height: 2.5rem;
+	color: var(--brand-primary);
+}
+
+.wordmark {
+	display: block;
+	height: 2.75rem;
+	width: auto;
+	margin-left: -0.375rem;
+	color: var(--text-primary);
+	font-size: 1.75rem;
+}
+
+.tagline {
+	margin: 0;
+	max-width: 22rem;
+	font-size: 0.9375rem;
+	line-height: 1.5;
+	color: var(--text-secondary);
+}
+
+.brandFooter {
+	position: relative;
+	font-size: 0.75rem;
+	color: var(--text-tertiary);
+}
+
+.formSide {
+	display: flex;
+	flex: 1;
+	min-width: 0;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 3rem 2rem;
+	box-sizing: border-box;
+	background: var(--background-secondary);
+}
+
+.formInner {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	max-width: 23.75rem;
+}
+
+.formSideSingle .formInner {
+	max-width: 36rem;
+}
+
+.formSideWide .formInner {
+	max-width: 28rem;
+}
+
+.formSideStandard .formInner {
+	max-width: 23.75rem;
+}
+
+.formSideCompact .formInner {
+	max-width: 22rem;
+}
+
+@media (max-width: 860px) {
+	.logoSide {
+		flex-basis: 34%;
+		padding: 2rem;
+	}
+}
+
+@media (max-width: 640px) {
+	.card {
+		flex-direction: column;
+	}
+
+	.logoSide {
+		flex: 0 0 auto;
+		max-width: none;
+		padding: 1.25rem 1.5rem;
+		border-right: none;
+		border-bottom: 1px solid var(--background-modifier-accent);
+	}
+
+	.brandInner {
+		gap: 0.5rem;
+	}
+
+	.tagline,
+	.brandFooter {
+		display: none;
+	}
+
+	.wordmark {
+		height: 2rem;
+	}
+
+	.formSide {
+		justify-content: flex-start;
+		padding: 2rem 1.5rem;
+	}
+}
+
+.mobileContainer {
+	min-height: 100dvh;
+	background-color: var(--background-secondary);
+	padding: calc(2rem + env(safe-area-inset-top, 0px)) 1.5rem calc(2.5rem + env(safe-area-inset-bottom, 0px));
+	overflow-y: auto;
+	overflow-x: hidden;
+	-webkit-overflow-scrolling: touch;
+}
+
+.mobileContent {
+	margin-left: auto;
+	margin-right: auto;
+	width: 100%;
+	max-width: 28rem;
+}
+
+.mobileLogoContainer {
+	margin-bottom: 2rem;
+	text-align: center;
+}
+
+.mobileWordmark {
+	margin-left: auto;
+	margin-right: auto;
+	height: 2rem;
+	color: var(--text-primary);
+}
+
+.alignLeft,
+.alignRight {
+}
+
+:global(html:not(.auth-page) body),
+:global(html.auth-page body) {
+	overflow: hidden;
+}
+
+:global(html.auth-page),
+:global(html.auth-page body) {
+	height: 100%;
+	background-color: var(--background-secondary);
+}
+
+@supports (padding: env(safe-area-inset-top)) {
+	:global(.auth-page body.is-standalone) {
+		padding-top: env(safe-area-inset-top);
+		padding-right: env(safe-area-inset-right);
+		padding-bottom: env(safe-area-inset-bottom);
+		padding-left: env(safe-area-inset-left);
+	}
+}
+
+/* Upstream auth transitions adapted to Sidra's full-page split layout. */
+.cardMotionWrap {
+	box-sizing: border-box;
+	display: flex;
+	min-height: 100svh;
+	width: 100%;
+	padding: 0;
+	transform-origin: center;
+}
+
+.fullscreenContent {
+	position: relative;
+	z-index: 10;
+	display: flex;
+	width: 100%;
+	min-height: 100svh;
+	align-items: center;
+	justify-content: center;
+}
+
+.fullscreenPassthrough {
+	display: contents;
+}
+
+.presentationProbe {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	min-height: 100svh;
+	overflow: hidden;
+	pointer-events: none;
+	visibility: hidden;
+}
+
+.cardContainerInMotion {
+	flex: 1;
+	min-height: 100svh;
+	width: 100%;
+	max-width: none;
+	padding: 0;
+}
+
+.mobileFullscreenContent {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	width: 100%;
+	min-height: calc(100dvh - 4.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+	align-items: center;
+	justify-content: center;
+}

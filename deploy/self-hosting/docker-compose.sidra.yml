@@ -1,0 +1,65 @@
+# Sidra: serve our own build of sidra_app (../../apps/web/dist) instead of the one baked into the image.
+services:
+  app-proxy:
+    volumes:
+      - ../../apps/web/dist:/srv/app/static:ro
+  api:
+    environment:
+      # New accounts join the Sidra community automatically.
+      SIDRA_AUTO_JOIN_INVITE_CODE: sidra
+  worker:
+    environment:
+      SIDRA_AUTO_JOIN_INVITE_CODE: sidra
+  # Sidra sidecar (services/profile/service/server.ts): per-user state Sidra's API has no field for, e.g. profile effects.
+  # The edge serves it at /sidra/*.
+  sidra-svc:
+    image: oven/bun:1-alpine
+    restart: ${SIDRA_RESTART_POLICY:-unless-stopped}
+    init: true
+    stop_grace_period: 30s
+    networks: [sidra]
+    working_dir: /app
+    command: ["bun", "run", "/app/server.ts"]
+    environment:
+      PORT: "3000"
+      DATA_DIR: /data
+      SIDRA_API_URL: http://api:8080
+      # Sidra's API checks Origin on browser-style requests; send the public origin.
+      SIDRA_ORIGIN: ${SIDRA_SIDRA_ORIGIN:-${SIDRA_PUBLIC_ORIGIN:-http://localhost:3131}}
+      # User badge grants use the shared public artwork at /app-badges/.
+      SIDRA_ADMIN_USER_IDS: ${SIDRA_ADMIN_USER_IDS:-}
+      # Profile frames: artwork served at /sidra/frame-assets/<frame>/<piece>.webp.
+      SIDRA_FRAME_ASSET_DIR: /frames
+      # Video profile effects (the premium Angelic collection): /sidra/effect-assets/<effect>/loop.mp4|webm, poster.webp.
+      SIDRA_EFFECT_ASSET_DIR: /effects
+    volumes:
+      - ../../services/profile/service:/app:ro
+      - ../../services/profile/frames:/frames:ro
+      - ../../services/profile/effects:/effects:ro
+      - ../../packages/constants/src:/packages/constants/src:ro
+      - ../../config/branding.json:/config/branding.json:ro
+      - sidra-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # Shows "Sidra" instead of the upstream name in the prebuilt admin panel (see services/profile/service/admin-proxy.ts).
+  sidra-admin:
+    image: oven/bun:1-alpine
+    restart: ${SIDRA_RESTART_POLICY:-unless-stopped}
+    networks: [sidra]
+    working_dir: /app
+    command: ["bun", "run", "/app/admin-proxy.ts"]
+    environment:
+      PORT: "3001"
+      SIDRA_ADMIN_UPSTREAM: http://admin:8080
+    volumes:
+      - ../../services/profile/service:/app:ro
+    depends_on:
+      admin: {condition: service_started}
+
+volumes:
+  sidra-data:

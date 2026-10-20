@@ -1,0 +1,177 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.container {
+	position: relative;
+	display: flex;
+	box-sizing: border-box;
+	min-width: 0;
+	min-height: 0;
+	max-width: calc(100dvw - 1rem);
+	max-height: calc(100dvh - 1rem);
+	flex-direction: column;
+	overflow: hidden;
+	border-radius: 0.625rem;
+	border: 0.0625rem solid var(--background-modifier-accent);
+	--form-surface-background: var(--background-secondary-alt);
+	background-color: var(--form-surface-background);
+	box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.45);
+}
+
+/* Compact empty states inside the inbox tabs (the shared preview styles are sized for full pages). */
+.container [data-flx$='-content.h3'],
+.container [data-flx*='unread-channels-content'][data-flx$='.h3'] {
+	font-size: 0.9375rem;
+	line-height: 1.25rem;
+}
+
+.container [data-flx$='-content.p'] {
+	font-size: 0.8125rem;
+}
+
+.header {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: var(--spacing-3);
+	height: 3rem;
+	min-height: 3rem;
+	padding: 0 var(--spacing-2) 0 var(--spacing-4);
+	box-sizing: border-box;
+	border-bottom: 0.0625rem solid var(--background-modifier-accent);
+}
+
+.headerTitle {
+	margin: 0;
+	flex: 0 0 auto;
+	font-size: 0.9375rem;
+	font-weight: 600;
+	line-height: 1.25rem;
+	color: var(--text-primary);
+}
+
+.headerTabList {
+	display: flex;
+	align-items: center;
+	gap: 0.125rem;
+	min-width: 0;
+	flex: 0 1 auto;
+	overflow-x: auto;
+	scrollbar-width: none;
+	padding: 0.125rem;
+	border: 0.0625rem solid var(--background-modifier-accent);
+	border-radius: 0.5rem;
+	background-color: var(--background-secondary);
+}
+
+.headerTab {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	height: 1.75rem;
+	flex: none;
+	padding: 0 0.625rem;
+	border-radius: 0.375rem;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	line-height: 1rem;
+	white-space: nowrap;
+	transition:
+		color 120ms ease,
+		background-color 120ms ease;
+	cursor: pointer;
+}
+
+.headerTabLabel {
+	min-width: 0;
+}
+
+.headerActions {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	margin-left: auto;
+}
+
+.headerActions button {
+	width: 2rem;
+	height: 2rem;
+}
+
+.headerActionButton {
+	display: flex;
+	width: 2rem;
+	height: 2rem;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	border-radius: 0.375rem;
+	padding: 0;
+	color: var(--text-primary-muted);
+	cursor: pointer;
+}
+
+:global(:where(html.window-focused, html.unfocused-fully-interactive):not(.window-focus-activation-guard))
+	.headerActionButton:hover:not(:disabled) {
+	background-color: var(--background-modifier-hover);
+	color: var(--text-primary);
+}
+
+.headerActionButton:disabled {
+	cursor: not-allowed;
+	opacity: 0.4;
+}
+
+.mainPanel {
+	position: relative;
+	display: flex;
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 0;
+	flex-direction: column;
+}
+
+.tabActive {
+	background-color: var(--background-modifier-selected);
+	color: var(--text-primary);
+}
+
+.tabInactive {
+	background-color: transparent;
+	color: var(--text-primary-muted);
+	box-shadow: none;
+}
+
+:global(:where(html.window-focused, html.unfocused-fully-interactive):not(.window-focus-activation-guard))
+	.tabInactive:hover {
+	background-color: var(--background-modifier-hover);
+	color: var(--text-primary);
+}
+
+.content {
+	position: relative;
+	display: flex;
+	min-height: 0;
+	flex: 1 1 0%;
+	overflow: hidden;
+}
+
+.tabContent {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 0%;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.iconSmall {
+	height: 0.9375rem;
+	width: 0.9375rem;
+	flex: none;
+}
+
+:global(html.inbox-popout-resizing),
+:global(html.inbox-popout-resizing) * {
+	cursor: var(--inbox-popout-resize-cursor, nwse-resize) !important;
+	user-select: none !important;
+	-webkit-user-select: none !important;
+}

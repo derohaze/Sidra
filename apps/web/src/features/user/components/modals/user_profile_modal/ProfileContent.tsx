@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import Permission from '@app/features/permissions/state/Permission';
+import userProfileModalStyles from '@app/features/user/components/modals/UserProfileModal.module.css';
+import {UserNoteEditor} from '@app/features/user/components/modals/user_profile_modal/UserNoteEditor';
+import type {ProfileContentProps} from '@app/features/user/components/modals/user_profile_modal/UserProfileModalShared';
+import {
+	UserProfileBio,
+	UserProfileConnections,
+	UserProfileMembershipInfo,
+	UserProfileRoles,
+	UserProfileTimezoneInfo,
+} from '@app/features/user/components/popouts/UserProfileShared';
+import {resolveProfileGuildMembership} from '@app/features/user/utils/ProfileGuildMembership';
+import {Permissions} from '@sidra/constants/src/ChannelConstants';
+import {observer} from 'mobx-react-lite';
+import type React from 'react';
+
+export const ProfileContent: React.FC<ProfileContentProps> = observer(
+	({profile, user, userNote, autoFocusNote, noteRef}) => {
+		const membership = resolveProfileGuildMembership(profile);
+		const canManageRoles = Permission.can(Permissions.MANAGE_ROLES, {guildId: profile?.guild?.id});
+		return (
+			<div className={userProfileModalStyles.profileContent} data-flx="user.user-profile-modal.profile-content.div">
+				<div
+					className={userProfileModalStyles.profileContentHeader}
+					data-profile-sections=""
+					data-flx="user.user-profile-modal.profile-content.div--2"
+				>
+					<UserProfileBio profile={profile} data-flx="user.user-profile-modal.profile-content.user-profile-bio" />
+					<UserProfileTimezoneInfo
+						profile={profile}
+						data-flx="user.user-profile-modal.profile-content.user-profile-timezone-info"
+					/>
+					<UserProfileMembershipInfo
+						profile={profile}
+						user={user}
+						data-flx="user.user-profile-modal.profile-content.user-profile-membership-info"
+					/>
+					<UserProfileRoles
+						profile={profile}
+						user={user}
+						memberRoles={[...membership.roles]}
+						canManageRoles={canManageRoles}
+						data-flx="user.user-profile-modal.profile-content.user-profile-roles"
+					/>
+					<UserProfileConnections
+						profile={profile}
+						variant="cards"
+						data-flx="user.user-profile-modal.profile-content.user-profile-connections"
+					/>
+					<UserNoteEditor
+						userId={user.id}
+						initialNote={userNote}
+						autoFocus={autoFocusNote}
+						noteRef={noteRef}
+						data-flx="user.user-profile-modal.profile-content.user-note-editor"
+					/>
+				</div>
+			</div>
+		);
+	},
+);

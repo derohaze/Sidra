@@ -1,0 +1,6 @@
+**/Cargo.lock
+**/pnpm-lock.yaml
+**/rebar.lock
+
+/assets/static/
+/packages/fonts/files/

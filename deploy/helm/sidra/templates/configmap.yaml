@@ -1,0 +1,20 @@
+{{- include "sidra.validate" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sidra-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "sidra.labels" (dict "root" . "name" "sidra-config" "component" "config") | nindent 4 }}
+data:
+  {{- include "sidra.configData" . | nindent 2 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sidra-app-proxy
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "sidra.labels" (dict "root" . "name" "sidra-app-proxy" "component" "config") | nindent 4 }}
+data:
+  {{- include "onsidra.comProxyConfigData" . | nindent 2 }}

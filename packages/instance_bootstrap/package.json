@@ -1,0 +1,23 @@
+{
+	"name": "@sidra/instance_bootstrap",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./src/*": "./src/*",
+		"./*": "./*"
+	},
+	"scripts": {
+		"test": "node --test 'src/**/*.test.mjs'",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@sidra/constants": "workspace:*",
+		"@sidra/limits": "workspace:*",
+		"@sidra/schema": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "catalog:",
+		"typescript": "catalog:ts7"
+	}
+}

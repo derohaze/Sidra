@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import {Logger} from '@app/features/platform/utils/AppLogger';
+import type {InitOutput} from '@pkgs/sidra_core/sidra_core';
+import initSidraCore, * as wasm from '@pkgs/sidra_core/sidra_core';
+
+const logger = new Logger('sidra_core');
+const MAX_RETAINED_SIDRA_CORE_WASM_MEMORY_BYTES = 64 * 1024 * 1024;
+
+let modulePromise: Promise<void> | null = null;
+let moduleReady = false;
+let moduleExports: InitOutput | null = null;
+let pendingModuleOperations = 0;
+const liveZstdStreamDecoders = new Set<number>();
+const liveZstdStreamEncoders = new Set<number>();
+
+async function loadModule(): Promise<void> {
+	if (!modulePromise) {
+		modulePromise = (async () => {
+			try {
+				if (typeof initSidraCore === 'function') {
+					moduleExports = await initSidraCore();
+				}
+				moduleReady = true;
+			} catch (err) {
+				moduleExports = null;
+				moduleReady = false;
+				modulePromise = null;
+				logger.warn('Failed to load wasm module', err);
+				throw err;
+			}
+		})();
+	}
+	await modulePromise;
+}
+
+function isSidraCoreModulePinned(): boolean {
+	return pendingModuleOperations > 0 || liveZstdStreamDecoders.size > 0 || liveZstdStreamEncoders.size > 0;
+}
+
+async function withPinnedSidraCoreModule<T>(run: () => T): Promise<T> {
+	pendingModuleOperations++;
+	try {
+		await loadModule();
+		return run();
+	} finally {
+		pendingModuleOperations--;
+		releaseSidraCoreMemoryIfIdle();
+	}
+}
+
+function requireLiveZstdStreamHandle(handle: number, live: Set<number>): number {
+	if (!live.has(handle)) {
+		throw new Error('sidra_core zstd stream handle is no longer live');
+	}
+	return handle;
+}
+
+export function isSidraCoreReady(): boolean {
+	return moduleReady;
+}
+
+export async function ensureSidraCoreReady(): Promise<void> {
+	await loadModule();
+}
+
+function releaseSidraCoreMemoryIfIdle(): void {
+	if (isSidraCoreModulePinned()) return;
+	if ((moduleExports?.memory.buffer.byteLength ?? 0) <= MAX_RETAINED_SIDRA_CORE_WASM_MEMORY_BYTES) return;
+	wasm.__resetSidraCoreWasmForMemoryPressure();
+	modulePromise = null;
+	moduleReady = false;
+	moduleExports = null;
+}
+
+export async function detectAnimatedImage(data: Uint8Array): Promise<boolean> {
+	return withPinnedSidraCoreModule(() => Boolean(wasm.is_animated_image(data)));
+}
+
+export async function sniffImageFormat(data: Uint8Array): Promise<number> {
+	return withPinnedSidraCoreModule(() => wasm.sniff_image_format(data));
+}
+
+export async function createZstdStreamDecoder(): Promise<number> {
+	return withPinnedSidraCoreModule(() => {
+		const decoder = wasm.create_zstd_stream_decoder();
+		liveZstdStreamDecoders.add(decoder);
+		return decoder;
+	});
+}
+
+export async function decompressZstdStreamChunk(decoder: number, input: Uint8Array): Promise<Uint8Array> {
+	return withPinnedSidraCoreModule(() => {
+		const result = wasm.decompress_zstd_stream_chunk(
+			requireLiveZstdStreamHandle(decoder, liveZstdStreamDecoders),
+			input,
+		);
+		return result instanceof Uint8Array ? result : new Uint8Array(result);
+	});
+}
+
+export function freeZstdStreamDecoder(decoder: number): void {
+	if (!liveZstdStreamDecoders.delete(decoder)) return;
+	try {
+		wasm.free_zstd_stream_decoder(decoder);
+	} finally {
+		releaseSidraCoreMemoryIfIdle();
+	}
+}
+
+export function createZstdStreamEncoderSync(level: number): number {
+	const encoder = wasm.create_zstd_stream_encoder(level);
+	liveZstdStreamEncoders.add(encoder);
+	return encoder;
+}
+
+export function compressZstdStreamChunk(encoder: number, input: Uint8Array): Uint8Array {
+	const result = wasm.compress_zstd_stream_chunk(requireLiveZstdStreamHandle(encoder, liveZstdStreamEncoders), input);
+	return result instanceof Uint8Array ? result : new Uint8Array(result);
+}
+
+export function freeZstdStreamEncoder(encoder: number): void {
+	if (!liveZstdStreamEncoders.delete(encoder)) return;
+	try {
+		wasm.free_zstd_stream_encoder(encoder);
+	} finally {
+		releaseSidraCoreMemoryIfIdle();
+	}
+}

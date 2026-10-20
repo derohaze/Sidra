@@ -1,0 +1,69 @@
+{
+	"name": "sidra_desktop",
+	"version": "0.0.0",
+	"description": "Instant messaging and VoIP application",
+	"homepage": "https://onsidra.com",
+	"author": "Sidra <support@onsidra.com>",
+	"license": "AGPL-3.0-or-later",
+	"private": true,
+	"type": "module",
+	"main": "dist/main/index.js",
+	"scripts": {
+		"build": "node scripts/build.mjs",
+		"generate:windows-badges": "electron scripts/generate-windows-badges.mjs",
+		"set-channel": "../../tools/ci/run.sh build-desktop --step set_build_channel",
+		"test": "pnpm test:main",
+		"test:main": "pnpm set-channel && node --test 'src/main/*.test.mjs' 'src/preload/*.test.mjs' 'src/common/*.test.mjs'",
+		"test:native": "cargo test --manifest-path native/app-store/Cargo.toml && cargo test --manifest-path native/gateway-socket/Cargo.toml",
+		"typecheck": "pnpm set-channel && tsc --noEmit"
+	},
+	"dependencies": {
+		"@sidra/constants": "workspace:*",
+		"@sidra/desktop_ipc": "workspace:*",
+		"@sidra/instance_bootstrap": "workspace:*",
+		"@sidra/ip_utils": "workspace:*",
+		"@sidra/record_utils": "workspace:*",
+		"@sidra/voice_engine_v2": "workspace:*",
+		"@simplewebauthn/browser": "14.0.0",
+		"franc-min": "6.2.0",
+		"hunspell-asm": "4.0.2",
+		"velopack": "1.2.0"
+	},
+	"devDependencies": {
+		"@types/node": "24.13.5",
+		"electron": "44.4.1",
+		"electron-builder": "27.0.0-alpha.8",
+		"esbuild": "catalog:",
+		"typescript": "catalog:ts7"
+	},
+	"knip": {
+		"ignoreDependencies": [
+			"electron-builder"
+		]
+	},
+	"optionalDependencies": {
+		"@sidra/app-store": "file:./native/app-store",
+		"@sidra/gateway-socket": "file:./native/gateway-socket",
+		"@sidra/hardware-encoder": "file:./native/hardware-encoder",
+		"@sidra/linux-audio-capture": "file:./native/linux-audio-capture",
+		"@sidra/linux-evdev": "file:./native/linux-evdev",
+		"@sidra/linux-input-hook": "file:./native/linux-input-hook",
+		"@sidra/linux-notifications": "file:./native/linux-notifications",
+		"@sidra/linux-portals": "file:./native/linux-portals",
+		"@sidra/mac-app-audio": "file:./native/mac-app-audio",
+		"@sidra/mac-clipboard": "file:./native/mac-clipboard",
+		"@sidra/mac-screen-capture": "file:./native/mac-screen-capture",
+		"@sidra/mac-sysctl": "file:./native/mac-sysctl",
+		"@sidra/mac-tcc": "file:./native/mac-tcc",
+		"@sidra/macos-input-hook": "file:./native/macos-input-hook",
+		"@sidra/platform-info": "file:./native/platform-info",
+		"@sidra/system-hunspell": "file:./native/system-hunspell",
+		"@sidra/webauthn": "file:./native/webauthn",
+		"@sidra/win-clipboard": "file:./native/win-clipboard",
+		"@sidra/win-shell": "file:./native/win-shell",
+		"@sidra/win-game-capture": "file:./native/win-game-capture",
+		"@sidra/win-process-loopback": "file:./native/win-process-loopback",
+		"@sidra/windows-input-hook": "file:./native/windows-input-hook",
+		"electron-log": "5.4.4"
+	}
+}
