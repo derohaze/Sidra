@@ -18,8 +18,10 @@ import {
 	getUserRepository,
 } from '@app/api/middleware/ServiceSingletons';
 import {type ApiTestHarness, createApiTestHarness} from '@app/api/test/ApiTestHarness';
+import {grantPremium as grantTestPremium} from '@app/api/user/tests/UserTestUtils';
 import {VoiceService} from '@app/api/voice/VoiceService';
 import {ChannelTypes} from '@sidra/constants/src/ChannelConstants';
+import {UserPremiumTypes} from '@sidra/constants/src/UserConstants';
 import {DEFAULT_VOICE_P2P_CONFIG, type VoiceP2pConfig} from '@sidra/schema/src/domains/admin/VoiceP2pSchemas';
 import {afterEach, beforeEach, describe, expect, test} from 'vitest';
 
@@ -55,6 +57,9 @@ describe('VoiceService peer-to-peer grant', () => {
 		const account = await createTestAccount(harness);
 		const guild = await createGuild(harness, account.token, 'P2P Guild');
 		const channel = await createChannel(harness, account.token, guild.id, 'voice', ChannelTypes.GUILD_VOICE);
+		// P2P is reserved for accounts entitled to uncapped video quality, because
+		// peer media never crosses the SFU and cannot be ceiling-checked there.
+		await grantTestPremium(harness, account.userId, UserPremiumTypes.SUBSCRIPTION);
 		params = {
 			guildId: createGuildID(BigInt(guild.id)),
 			channelId: createChannelID(BigInt(channel.id)),
@@ -157,6 +162,17 @@ describe('VoiceService peer-to-peer grant', () => {
 		await expect(voiceService.getVoiceToken({...params, p2p: true, p2pInitiator: false})).rejects.toThrow(
 			SFU_PATH_REACHED,
 		);
+	});
+
+	test('declines peer-to-peer for an account without premium entitlement', async () => {
+		await setConfig({enabled: true, included_user_ids: [params.userId.toString()]});
+		await grantTestPremium(harness, params.userId.toString(), UserPremiumTypes.NONE);
+		await expect(
+			voiceService.getVoiceToken({...params, p2p: true, p2pInitiator: true, p2pParticipantCount: 1}),
+		).rejects.toThrow(SFU_PATH_REACHED);
+		await expect(
+			voiceService.getVoiceToken({...params, p2p: true, p2pInitiator: false, p2pParticipantCount: 1}),
+		).rejects.toThrow(SFU_PATH_REACHED);
 	});
 
 	test('takes the ordinary path when the gateway does not ask for peer-to-peer', async () => {

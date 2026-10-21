@@ -2,7 +2,12 @@
 
 import type {InstancePremiumMode} from '@app/api/instance/InstanceConfigRepository';
 
-let cachedPremiumMode: InstancePremiumMode = 'everyone';
+/**
+ * Fail closed. The persisted policy is only read asynchronously during
+ * LimitConfigService initialization, so until that first refresh lands this cache
+ * must not be able to grant every user premium features.
+ */
+let cachedPremiumMode: InstancePremiumMode = 'mirror';
 
 export function getCachedInstancePremiumMode(): InstancePremiumMode {
 	return cachedPremiumMode;

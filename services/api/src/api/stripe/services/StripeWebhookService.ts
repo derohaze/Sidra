@@ -24,6 +24,7 @@ import {StripePaymentFraudService} from '@app/api/stripe/services/StripePaymentF
 import type {StripePremiumService} from '@app/api/stripe/services/StripePremiumService';
 import type {StripeRefundService} from '@app/api/stripe/services/StripeRefundService';
 import {StripeSubscriptionReconciler} from '@app/api/stripe/services/StripeSubscriptionReconciler';
+import type {StripeSubscriptionService} from '@app/api/stripe/services/StripeSubscriptionService';
 import {StripeSubscriptionWebhookHandler} from '@app/api/stripe/services/StripeSubscriptionWebhookHandler';
 import type {UserRepository} from '@app/api/user/repositories/UserRepository';
 import {StripeError} from '@sidra/errors/src/domains/payment/StripeError';
@@ -64,6 +65,7 @@ export class StripeWebhookService {
 		private refundService: StripeRefundService,
 		enforcementService: EnforcementDecisionService,
 		storeEntitlementService: StoreEntitlementService | null = null,
+		subscriptionService: StripeSubscriptionService | null = null,
 	) {
 		this.checkoutHandler = new StripeCheckoutWebhookHandler(
 			stripe,
@@ -113,6 +115,8 @@ export class StripeWebhookService {
 			giftReversalHandler,
 			this.paymentFraudService,
 			enforcementService,
+			stripe,
+			subscriptionService,
 		);
 	}
 

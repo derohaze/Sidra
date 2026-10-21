@@ -288,6 +288,13 @@ export class VoiceService {
 		if (!config.enabled) {
 			return {kind: 'declined'};
 		}
+		// P2P media never reaches the SFU, so no server-side video ceiling can be
+		// applied to it. Only accounts entitled to uncapped video keep P2P; every
+		// other account is relayed through the SFU, where the publish-time ceiling
+		// check runs. Voice and video calls still work, just relayed.
+		if (!user.isPremium()) {
+			return {kind: 'declined'};
+		}
 		if (params.p2pParticipantCount !== undefined && params.p2pParticipantCount > config.max_participants) {
 			return {kind: 'channel_full'};
 		}

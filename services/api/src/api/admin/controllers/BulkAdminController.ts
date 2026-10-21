@@ -97,7 +97,8 @@ export function BulkAdminController(app: HonoApp) {
 	app.post(
 		'/admin/bulk-jobs',
 		RateLimitMiddleware(RateLimitConfigs.ADMIN_BULK_OPERATION),
-		Validator('json', AdminBulkJobCreateRequest),
+		// Authorize before validating the body so an unauthenticated caller cannot
+		// probe the request schema, and every admin route answers 401/403 first.
 		requireAnyAdminACL([
 			AdminACLs.BULK_UPDATE_USER_FLAGS,
 			AdminACLs.BULK_UPDATE_GUILD_FEATURES,
@@ -105,6 +106,7 @@ export function BulkAdminController(app: HonoApp) {
 			AdminACLs.BULK_DELETE_USERS,
 			AdminACLs.BULK_DELETE_USER_MESSAGES,
 		]),
+		Validator('json', AdminBulkJobCreateRequest),
 		OpenAPI({
 			operationId: 'create_admin_bulk_job',
 			summary: 'Queue a bulk job',

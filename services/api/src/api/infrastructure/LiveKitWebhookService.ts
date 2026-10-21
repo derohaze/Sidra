@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type {ChannelID, GuildID} from '@app/api/BrandedTypes';
+import type {ChannelID, GuildID, UserID} from '@app/api/BrandedTypes';
 import type {IGatewayService} from '@app/api/infrastructure/IGatewayService';
 import type {ILiveKitService} from '@app/api/infrastructure/ILiveKitService';
 import type {IVoiceRoomStore} from '@app/api/infrastructure/IVoiceRoomStore';
@@ -8,6 +8,10 @@ import {SERVER_MUTE_ATTRIBUTE} from '@app/api/infrastructure/LiveKitService';
 import {isDMRoom, parseParticipantMetadataWithRaw, parseRoomName} from '@app/api/infrastructure/VoiceRoomContext';
 import {Logger} from '@app/api/Logger';
 import type {VoiceTopology} from '@app/api/voice/VoiceTopology';
+import {
+	FREE_TIER_SCREEN_SHARE_MAX_HEIGHT,
+	FREE_TIER_SCREEN_SHARE_MAX_WIDTH,
+} from '@sidra/constants/src/LimitConstants';
 import type {WebhookEvent} from 'livekit-server-sdk';
 import {TrackSource, WebhookReceiver} from 'livekit-server-sdk';
 
@@ -32,6 +36,7 @@ export class LiveKitWebhookService {
 		private gatewayService: IGatewayService,
 		private liveKitService: ILiveKitService,
 		private voiceTopology: VoiceTopology,
+		private resolveIsPremium: (userId: UserID) => Promise<boolean>,
 	) {
 		this.receivers = new Map();
 		this.serverMap = new Map();
@@ -446,7 +451,14 @@ export class LiveKitWebhookService {
 			return;
 		}
 		const {participant, track} = event;
-		if (!participant?.metadata || track?.source !== TrackSource.MICROPHONE || !track.sid) {
+		if (!track?.sid) {
+			return;
+		}
+		if (track.source === TrackSource.SCREEN_SHARE || track.source === TrackSource.CAMERA) {
+			await this.enforceFreeVideoCeiling(event);
+			return;
+		}
+		if (participant === undefined || track.source !== TrackSource.MICROPHONE || !participant.metadata) {
 			return;
 		}
 		if (participant.attributes[SERVER_MUTE_ATTRIBUTE] !== 'true') {
@@ -469,7 +481,7 @@ export class LiveKitWebhookService {
 			{participantIdentity: participant.identity, trackSid: track.sid},
 			'Muting microphone published while server muted',
 		);
-		await this.liveKitService.muteMicrophoneTrack({
+		await this.liveKitService.mutePublishedTrack({
 			guildId: context.type === 'guild' ? context.guildId : undefined,
 			channelId: context.channelId,
 			userId: context.userId,
@@ -478,6 +490,96 @@ export class LiveKitWebhookService {
 			serverId: raw.server_id,
 			trackSid: track.sid,
 		});
+	}
+
+	/**
+	 * The Free tier is capped at 720p for every published video track. The web
+	 * client clamps captures, but a modified client can publish anything, so the
+	 * geometry reported at publish time is checked here as a server-side ceiling.
+	 *
+	 * This is best-effort, not a media-level guarantee: LiveKit takes `width` and
+	 * `height` from the publisher's `AddTrack` request, so a modified client can
+	 * understate them, and `TrackInfo` carries no frame rate at all. Entitlement and
+	 * geometry therefore fail closed here, but strict enforcement needs a trusted
+	 * media pipeline (see `SECURITY-FINDINGS.md` SIDRA-004).
+	 */
+	private async enforceFreeVideoCeiling(event: WebhookEvent): Promise<void> {
+		const {participant, track} = event;
+		if (!participant?.metadata || !track?.sid) {
+			return;
+		}
+		const parsed = parseParticipantMetadataWithRaw(participant.metadata);
+		if (!parsed) {
+			Logger.warn({metadata: participant.metadata}, 'Failed to parse participant metadata');
+			return;
+		}
+		const {context, raw} = parsed;
+		if (!raw.region_id || !raw.server_id) {
+			Logger.warn(
+				{participantIdentity: participant.identity, trackSid: track.sid},
+				'Cannot enforce the free video ceiling without a region and server',
+			);
+			return;
+		}
+		const isPremium = await this.resolvePremiumForCeiling(context.userId, participant.identity, track.sid);
+		if (isPremium === true) {
+			return;
+		}
+		const {width, height} = track;
+		const geometryKnown = Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0;
+		if (geometryKnown && width <= FREE_TIER_SCREEN_SHARE_MAX_WIDTH && height <= FREE_TIER_SCREEN_SHARE_MAX_HEIGHT) {
+			return;
+		}
+		Logger.warn(
+			{
+				participantIdentity: participant.identity,
+				trackSid: track.sid,
+				width,
+				height,
+				geometryKnown,
+				entitlementUnknown: isPremium === null,
+				maxWidth: FREE_TIER_SCREEN_SHARE_MAX_WIDTH,
+				maxHeight: FREE_TIER_SCREEN_SHARE_MAX_HEIGHT,
+			},
+			geometryKnown
+				? 'Muting video published above the free-tier ceiling'
+				: 'Muting video with unknown geometry for a free-tier account',
+		);
+		await this.liveKitService.mutePublishedTrack({
+			guildId: context.type === 'guild' ? context.guildId : undefined,
+			channelId: context.channelId,
+			userId: context.userId,
+			connectionId: context.connectionId,
+			regionId: raw.region_id,
+			serverId: raw.server_id,
+			trackSid: track.sid,
+		});
+	}
+
+	/**
+	 * Fail closed: an unreadable entitlement is treated as Free, so the track is
+	 * muted rather than trusted. A bounded retry absorbs a single transient read
+	 * failure without leaving media flowing.
+	 */
+	private async resolvePremiumForCeiling(
+		userId: UserID,
+		participantIdentity: string,
+		trackSid: string,
+	): Promise<boolean | null> {
+		for (let attempt = 0; attempt < 2; attempt++) {
+			try {
+				return await this.resolveIsPremium(userId);
+			} catch (error) {
+				Logger.warn(
+					{error, attempt: attempt + 1, participantIdentity, trackSid},
+					'Failed to resolve premium state for a published video track',
+				);
+			}
+		}
+		Logger.error(
+			{participantIdentity, trackSid, userId: userId.toString()},				'Premium state could not be resolved after a retry; failing closed and muting the video track',
+		);
+		return null;
 	}
 
 	async processEvent(data: {event: WebhookEvent; apiKey: string}): Promise<void> {

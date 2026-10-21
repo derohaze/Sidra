@@ -47,7 +47,7 @@ interface DisconnectParticipantParams {
 	serverId: string;
 }
 
-interface MuteMicrophoneTrackParams {
+interface MutePublishedTrackParams {
 	userId: UserID;
 	guildId?: GuildID;
 	channelId: ChannelID;
@@ -308,7 +308,7 @@ export class LiveKitService extends ILiveKitService {
 		}
 	}
 
-	async muteMicrophoneTrack(params: MuteMicrophoneTrackParams): Promise<void> {
+	async mutePublishedTrack(params: MutePublishedTrackParams): Promise<void> {
 		const {userId, guildId, channelId, connectionId, regionId, serverId, trackSid} = params;
 		const roomName = this.getRoomName(guildId, channelId);
 		const participantIdentity = this.getParticipantIdentity(userId, connectionId);
@@ -320,7 +320,7 @@ export class LiveKitService extends ILiveKitService {
 		try {
 			await server.roomServiceClient.mutePublishedTrack(roomName, participantIdentity, trackSid, true);
 		} catch (error) {
-			Logger.error({error, participantIdentity, roomName, trackSid}, 'Error muting LiveKit microphone track');
+			Logger.error({error, participantIdentity, roomName, trackSid}, 'Error muting LiveKit track');
 		}
 	}
 

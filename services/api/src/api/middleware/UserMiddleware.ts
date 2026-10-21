@@ -165,10 +165,14 @@ export const UserMiddleware = createMiddleware<HonoEnv>(async (ctx, next) => {
 		const apiKey = await adminApiKeyService.validateApiKey(token);
 		if (apiKey) {
 			const user = await ctx.get('apiContext').services.users.findUnique(apiKey.createdById);
-			if (user) {
+			// A key must stop working when its owner is closed or temporarily
+			// banned, exactly like the owner's sessions and bearer tokens.
+			if (user && !isSignInRefused(user)) {
 				ctx.set('authTokenType', 'admin_api_key');
 				ctx.set('adminApiKeyAcls', apiKey.acls);
 				setUserInContext(ctx, user, false);
+			} else {
+				recordAuthFailure(resolvedClientIp, tokenHash);
 			}
 		} else {
 			recordAuthFailure(resolvedClientIp, tokenHash);

@@ -89,44 +89,77 @@ export function getEffectivePremiumUntil(
 	return new Date(effectiveMs);
 }
 
-export function checkHasActivePaidPremium(
+type PaidPremiumEntitlementReason = 'active-paid-premium' | 'grace-period' | 'free';
+
+interface PaidPremiumEntitlement {
+	isPremium: boolean;
+	reason: PaidPremiumEntitlementReason;
+}
+
+function evaluatePaidPremiumEntitlement(
 	user: Pick<PremiumCheckable, 'premiumType' | 'premiumUntil' | 'premiumGiftExtensionEndsAt' | 'premiumGraceEndsAt'>,
-): boolean {
+): PaidPremiumEntitlement {
 	if (user.premiumType == null || user.premiumType <= 0) {
-		return false;
+		return {isPremium: false, reason: 'free'};
 	}
 	const effective = getEffectivePremiumUntil(user);
 	if (effective == null) {
-		return true;
+		// Only a lifetime entitlement is open-ended. A subscription with no recorded end
+		// (partial write, legacy row, malformed Stripe period) must not become perpetual.
+		return user.premiumType === UserPremiumTypes.LIFETIME
+			? {isPremium: true, reason: 'active-paid-premium'}
+			: {isPremium: false, reason: 'free'};
 	}
 	const nowMs = Date.now();
 	const untilMs = effective.getTime();
 	if (nowMs <= untilMs) {
-		return true;
+		return {isPremium: true, reason: 'active-paid-premium'};
 	}
-	if (user.premiumGraceEndsAt != null) {
-		return nowMs <= user.premiumGraceEndsAt.getTime();
+	const graceEndsAtMs = user.premiumGraceEndsAt?.getTime() ?? untilMs + PREMIUM_GRACE_PERIOD_MS;
+	return nowMs <= graceEndsAtMs ? {isPremium: true, reason: 'grace-period'} : {isPremium: false, reason: 'free'};
+}
+
+export function checkHasActivePaidPremium(
+	user: Pick<PremiumCheckable, 'premiumType' | 'premiumUntil' | 'premiumGiftExtensionEndsAt' | 'premiumGraceEndsAt'>,
+): boolean {
+	return evaluatePaidPremiumEntitlement(user).isPremium;
+}
+
+export type PremiumEntitlementReason =
+	| 'self-hosted-everyone'
+	| 'bot'
+	| 'perks-disabled'
+	| 'override'
+	| PaidPremiumEntitlementReason;
+
+export interface PremiumEntitlementDecision {
+	isPremium: boolean;
+	reason: PremiumEntitlementReason;
+}
+
+/**
+ * Single decision point for premium entitlement. The reason is diagnostic: it lets a
+ * surprise entitlement be attributed to the policy that granted it. Callers that only
+ * need the boolean must still use checkIsPremium().
+ */
+export function evaluatePremiumEntitlement(user: PremiumCheckable): PremiumEntitlementDecision {
+	if (Config.instance.selfHosted && getCachedInstancePremiumMode() === 'everyone') {
+		return {isPremium: true, reason: 'self-hosted-everyone'};
 	}
-	return nowMs <= untilMs + PREMIUM_GRACE_PERIOD_MS;
+	if (user.isBot) {
+		return {isPremium: true, reason: 'bot'};
+	}
+	if ((user.premiumFlags & PremiumFlags.PERKS_DISABLED) !== 0) {
+		return {isPremium: false, reason: 'perks-disabled'};
+	}
+	if ((user.premiumFlags & PremiumFlags.ENABLED_OVERRIDE) !== 0) {
+		return {isPremium: true, reason: 'override'};
+	}
+	return evaluatePaidPremiumEntitlement(user);
 }
 
 export function checkIsPremium(user: PremiumCheckable): boolean {
-	if (Config.instance.selfHosted && getCachedInstancePremiumMode() === 'everyone') {
-		return true;
-	}
-	if (user.isBot) {
-		return true;
-	}
-	if ((user.premiumFlags & PremiumFlags.PERKS_DISABLED) !== 0) {
-		return false;
-	}
-	if ((user.premiumFlags & PremiumFlags.ENABLED_OVERRIDE) !== 0) {
-		return true;
-	}
-	if (checkHasActivePaidPremium(user)) {
-		return true;
-	}
-	return false;
+	return evaluatePremiumEntitlement(user).isPremium;
 }
 
 export function getBadgePremiumType(

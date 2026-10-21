@@ -12,9 +12,11 @@ import {getBillingRepository} from '@app/api/middleware/ServiceRegistry';
 import type {GiftCode} from '@app/api/models/GiftCode';
 import type {User} from '@app/api/models/User';
 import {extractId} from '@app/api/stripe/StripeUtils';
+import {evaluateRefundEntitlementAction} from '@app/api/stripe/services/RefundRevocationPolicy';
 import {shouldBlockFurtherPurchases} from '@app/api/stripe/services/RefundAllowance';
 import type {StripeGiftReversalHandler} from '@app/api/stripe/services/StripeGiftReversalHandler';
 import type {StripePaymentFraudService} from '@app/api/stripe/services/StripePaymentFraudService';
+import type {StripeSubscriptionService} from '@app/api/stripe/services/StripeSubscriptionService';
 import type {UserRepository} from '@app/api/user/repositories/UserRepository';
 import {clearPendingDeletion} from '@app/api/user/services/PendingDeletionCoordinator';
 import {dispatchUserUpdate} from '@app/api/user/UserMappers';
@@ -23,6 +25,17 @@ import {PremiumFlags, UserFlags} from '@sidra/constants/src/UserConstants';
 import {StripeError} from '@sidra/errors/src/domains/payment/StripeError';
 import type {IEmailService} from '@pkgs/email/src/IEmailService';
 import type Stripe from 'stripe';
+
+type StripeInvoiceWithPayments = Stripe.Invoice & {
+	payments?: {
+		data?: Array<{
+			payment?: {
+				charge?: string | Stripe.Charge | null;
+				payment_intent?: string | Stripe.PaymentIntent | null;
+			} | null;
+		}>;
+	} | null;
+};
 
 export const REFUND_ALLOWANCE_CLAIM_PREFIX = 'refund-allowance';
 
@@ -37,6 +50,8 @@ export class StripeDisputeWebhookHandler {
 		private giftReversalHandler: StripeGiftReversalHandler,
 		private paymentFraudService: StripePaymentFraudService,
 		private enforcement: EnforcementDecisionService,
+		private stripe: Stripe | null = null,
+		private subscriptionService: StripeSubscriptionService | null = null,
 	) {}
 
 	async handleChargebackCreated(dispute: Stripe.Dispute): Promise<void> {
@@ -185,10 +200,17 @@ export class StripeDisputeWebhookHandler {
 				Logger.error({userId: payment.userId, chargeId: charge.id}, 'User not found for refund');
 				throw new StripeError('User not found for refund');
 			}
-			await this.userRepository.updatePayment({
-				...payment.toRow(),
-				status: 'refunded',
-			});
+			if (this.isFullRefund(charge)) {
+				await this.userRepository.updatePayment({
+					...payment.toRow(),
+					status: 'refunded',
+				});
+			} else {
+				Logger.info(
+					{chargeId: charge.id, paymentIntentId, amount: charge.amount, amountRefunded: charge.amount_refunded},
+					'Partial refund did not mark the payment fully refunded',
+				);
+			}
 			user = foundUser;
 		} else {
 			const customerId = extractId(charge.customer);
@@ -215,6 +237,7 @@ export class StripeDisputeWebhookHandler {
 			);
 			user = foundUser;
 		}
+		user = (await this.revokePremiumForFullRefund(charge, user)) ?? user;
 		const claimKeys = await this.resolveRefundAllowanceClaimKeys(charge);
 		if (claimKeys.length === 0) {
 			Logger.debug(
@@ -282,6 +305,132 @@ export class StripeDisputeWebhookHandler {
 				? 'First refund recorded - 30 day self-serve refund cooldown applied'
 				: 'Second refund recorded - permanent purchase block applied',
 		);
+	}
+
+	private isFullRefund(charge: Stripe.Charge): boolean {
+		if (charge.refunded === true) {
+			return true;
+		}
+		if (typeof charge.amount !== 'number' || charge.amount <= 0 || typeof charge.amount_refunded !== 'number') {
+			// Without both amounts a partial refund cannot be proven, so keep the
+			// historical behaviour and treat the charge as fully refunded.
+			return true;
+		}
+		return charge.amount_refunded >= charge.amount;
+	}
+
+	/**
+	 * A verified full refund revokes Premium only when it covers the current
+	 * paid period of the subscription the user still holds. Partial refunds,
+	 * refunds for older periods and refunds for a replaced subscription never
+	 * touch the current entitlement.
+	 */
+	private async revokePremiumForFullRefund(charge: Stripe.Charge, user: User): Promise<User | null> {
+		const stripe = this.stripe;
+		const subscriptionService = this.subscriptionService;
+		if (!stripe || !subscriptionService) {
+			Logger.warn({chargeId: charge.id}, 'Full refund cannot be evaluated because Stripe is unavailable');
+			return null;
+		}
+		const invoice = await this.resolveRefundedInvoice(stripe, charge);
+		if (!invoice?.id) {
+			Logger.warn(
+				{chargeId: charge.id, userId: user.id.toString()},
+				'Refund cannot be attributed to an invoice; leaving the entitlement untouched',
+			);
+			return null;
+		}
+		const decision = evaluateRefundEntitlementAction({
+			isFullRefund: this.isFullRefund(charge),
+			refundedSubscriptionId: extractId(invoice.parent?.subscription_details?.subscription ?? null),
+			currentSubscriptionId: user.stripeSubscriptionId,
+			refundedPeriodStartSeconds: invoice.period_start ?? null,
+			refundedPeriodEndSeconds: invoice.period_end ?? null,
+			nowMs: Date.now(),
+		});
+		if (!decision.revoke) {
+			Logger.info(
+				{
+					chargeId: charge.id,
+					invoiceId: invoice.id,
+					userId: user.id.toString(),
+					reason: decision.reason,
+					currentSubscriptionId: user.stripeSubscriptionId,
+				},
+				'Refund does not revoke premium',
+			);
+			return null;
+		}
+		const refundedSubscriptionId = user.stripeSubscriptionId;
+		if (!refundedSubscriptionId) {
+			return null;
+		}
+		const claimKey = `refund-entitlement-revocation:${charge.id}`;
+		const claim = await getBillingRepository().webhookEvents.tryClaim(claimKey);
+		if (claim !== 'claimed') {
+			Logger.debug({chargeId: charge.id, claim}, 'Refund entitlement revocation already handled');
+			return null;
+		}
+		try {
+			await subscriptionService.cancelSubscriptionImmediately(
+				user.id,
+				'full_refund_current_period',
+				refundedSubscriptionId,
+			);
+			await getBillingRepository().webhookEvents.markProcessed(claimKey);
+		} catch (error) {
+			await getBillingRepository().webhookEvents.releaseClaim(claimKey);
+			throw error;
+		}
+		Logger.info(
+			{chargeId: charge.id, invoiceId: invoice.id, userId: user.id.toString(), subscriptionId: refundedSubscriptionId},
+			'Revoked premium after a full refund of the current billing period',
+		);
+		return this.userRepository.findUnique(user.id);
+	}
+
+	/**
+	 * Resolves which invoice a refunded charge paid for. Charge and PaymentIntent
+	 * no longer expose their invoice, so the charge is matched against the
+	 * payment rows of the customer's invoices. A refund that cannot be matched
+	 * is never used to revoke an entitlement (fail closed).
+	 */
+	private async resolveRefundedInvoice(stripe: Stripe, charge: Stripe.Charge): Promise<Stripe.Invoice | null> {
+		const customerId = extractId(charge.customer);
+		if (!customerId) {
+			return null;
+		}
+		const paymentIntentId = extractId(charge.payment_intent);
+		const paymentChargeId = charge.id;
+		let invoices: Stripe.ApiList<Stripe.Invoice>;
+		try {
+			invoices = await stripe.invoices.list({
+				customer: customerId,
+				limit: 100,
+				expand: ['data.payments.data.payment'],
+			});
+		} catch (error) {
+			Logger.error(
+				{error, chargeId: charge.id, customerId},
+				'Failed to load invoices for a refund; entitlement is left untouched',
+			);
+			return null;
+		}
+		for (const invoice of invoices.data) {
+			const payments = (invoice as StripeInvoiceWithPayments).payments?.data ?? [];
+			const matched = payments.some((entry) => {
+				const entryPaymentIntentId = extractId(entry.payment?.payment_intent ?? null);
+				const entryChargeId = extractId(entry.payment?.charge ?? null);
+				return (
+					(paymentIntentId != null && entryPaymentIntentId === paymentIntentId) ||
+					entryChargeId === paymentChargeId
+				);
+			});
+			if (matched) {
+				return invoice;
+			}
+		}
+		return null;
 	}
 
 	private async resolveRefundAllowanceClaimKeys(charge: Stripe.Charge): Promise<Array<string>> {
