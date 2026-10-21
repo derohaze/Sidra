@@ -63,6 +63,7 @@ const processStripeWebhook: WorkerTaskHandler = async (payload, helpers) => {
 		stripeService.refunds,
 		createWorkerEnforcementServices(deps).enforcementService,
 		deps.storeEntitlementService,
+		stripeService.subscriptions,
 	);
 	await webhookService.handleWebhook({body, signature});
 };

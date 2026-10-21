@@ -272,7 +272,11 @@ mod tests {
         );
     }
 
-    async fn action_status(admin_endpoint: &str, origin: &str) -> StatusCode {
+    async fn action_status_with_submitted_token(
+        admin_endpoint: &str,
+        origin: &str,
+        submitted: Option<&str>,
+    ) -> StatusCode {
         let state = state_with_admin_endpoint(admin_endpoint);
         let app = Router::new()
             .route("/", get(|| async { "ok" }).post(|| async { "ok" }))
@@ -291,7 +295,45 @@ mod tests {
             .find(|pair| pair.contains("csrf_token=") && !pair.ends_with('='))
             .expect("a csrf cookie is issued")
             .to_owned();
+        let _token = cookie.split_once('=').expect("a cookie value").1.to_owned();
+        let mut builder = Request::builder()
+            .method(Method::POST)
+            .uri("/")
+            .header(header::COOKIE, cookie.as_str())
+            .header(header::ORIGIN, origin);
+        if let Some(submitted) = submitted {
+            builder = builder.header(CSRF_HEADER_NAME, submitted);
+        }
+        let response = app
+            .oneshot(builder.body(Body::empty()).unwrap())
+            .await
+            .expect("router responds");
+        response.status()
+    }
+
+    async fn action_status(admin_endpoint: &str, origin: &str) -> StatusCode {
+        let state = state_with_admin_endpoint(admin_endpoint);
+        let app = Router::new()
+            .route("/", get(|| async { "ok" }).post(|| async { "ok" }))
+            .layer(from_fn_with_state(state, csrf_protection));
+        let issued = app
+            .oneshot(Request::builder().uri("/").body(Body::empty()).unwrap())
+            .await
+            .expect("router responds");
+        let cookie = issued
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .filter_map(|value| value.split(';').next())
+            .find(|pair| pair.contains("csrf_token=") && !pair.ends_with('='))
+            .expect("a csrf cookie is issued")
+            .to_owned();
         let token = cookie.split_once('=').expect("a cookie value").1.to_owned();
+        let state = state_with_admin_endpoint(admin_endpoint);
+        let app = Router::new()
+            .route("/", get(|| async { "ok" }).post(|| async { "ok" }))
+            .layer(from_fn_with_state(state, csrf_protection));
         let response = app
             .oneshot(
                 Request::builder()
@@ -306,6 +348,55 @@ mod tests {
             .await
             .expect("router responds");
         response.status()
+    }
+
+    #[tokio::test]
+    async fn a_post_without_a_csrf_token_is_rejected() {
+        let status = action_status_with_submitted_token(
+            "https://admin.example.test/admin",
+            "https://admin.example.test",
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn a_post_with_a_foreign_csrf_token_is_rejected() {
+        let status = action_status_with_submitted_token(
+            "https://admin.example.test/admin",
+            "https://admin.example.test",
+            Some("not-the-issued-token"),
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn a_get_does_not_require_a_csrf_token() {
+        let state = state_with_admin_endpoint("https://admin.example.test/admin");
+        let app = Router::new()
+            .route("/", get(|| async { "ok" }))
+            .layer(from_fn_with_state(state, csrf_protection));
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .uri("/")
+                    .header(header::ORIGIN, "https://admin.example.test")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .expect("router responds");
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    #[test]
+    fn a_csrf_token_is_bound_to_one_user() {
+        let token = create_csrf_token("100", "test-secret");
+        assert!(verify_csrf_token(&token, "100", "test-secret"));
+        assert!(!verify_csrf_token(&token, "200", "test-secret"));
+        assert!(!verify_csrf_token(&token, "100", "other-secret"));
     }
 
     #[tokio::test]

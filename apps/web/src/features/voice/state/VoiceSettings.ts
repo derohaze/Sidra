@@ -25,6 +25,7 @@ import {
 	type VoiceProcessingMode,
 } from '@app/features/voice/utils/VoiceProcessingProfile';
 import {clampVoiceVolumePercent} from '@app/features/voice/utils/VoiceVolumeUtils';
+import {FREE_TIER_MAX_VIDEO_FRAME_RATE} from '@sidra/constants/src/LimitConstants';
 import {isRecord} from '@sidra/record_utils/src/RecordGuards';
 import {makeAutoObservable} from 'mobx';
 
@@ -48,7 +49,6 @@ const MAX_VOICE_PROCESSING_DEVICE_OVERRIDES = 16;
 const VIDEO_FRAME_RATE_MIN = 15;
 const VIDEO_FRAME_RATE_MAX = 120;
 const VIDEO_FRAME_RATE_DEFAULT = 30;
-const FREE_VIDEO_FRAME_RATE_MAX = 30;
 const RETIRED_SCREENSHARE_RESOLUTION_REPLACEMENT: ScreenshareResolution = 'low_480p';
 const PREMIUM_SCREENSHARE_RESOLUTIONS: ReadonlySet<ScreenshareResolution> = new Set(['high', 'ultra', 'source']);
 export const CAMERA_EFFECT_STRENGTH_MIN = 0;
@@ -805,8 +805,8 @@ class VoiceSettings {
 	}
 
 	getVideoFrameRate(): number {
-		if (this.videoFrameRate > FREE_VIDEO_FRAME_RATE_MAX && !hasHigherVideoQuality()) {
-			return FREE_VIDEO_FRAME_RATE_MAX;
+		if (this.videoFrameRate > FREE_TIER_MAX_VIDEO_FRAME_RATE && !hasHigherVideoQuality()) {
+			return FREE_TIER_MAX_VIDEO_FRAME_RATE;
 		}
 		return this.videoFrameRate;
 	}

@@ -91,6 +91,9 @@ describe('instance config billing on a self-hosted instance', () => {
 
 	it('rejects enabling billing while the premium mode is everyone', async () => {
 		const admin = await createAdmin(context.harness);
+		// A self-hosted instance starts in mirror mode, so an operator can opt into
+		// everyone mode freely before any billing configuration exists.
+		await patchConfig(context.harness, admin, {policy: {premium_mode: 'everyone'}}).execute();
 		await patchConfig(context.harness, admin, {billing: {enabled: true}})
 			.expect(HTTP_STATUS.BAD_REQUEST, APIErrorCodes.INVALID_FORM_BODY)
 			.execute();
@@ -219,7 +222,9 @@ describe('instance config billing on a self-hosted instance', () => {
 		const current = await createBuilder<InstanceConfigResponse>(context.harness, admin.token)
 			.get('/admin/instance/config')
 			.execute();
-		expect(current.policy.premium_mode).toBe('everyone');
+		// Self-hosted instances default to mirror mode; the failed transition must
+		// leave that policy untouched and store no billing configuration.
+		expect(current.policy.premium_mode).toBe('mirror');
 		expect(current.billing.enabled).toBeNull();
 	});
 
@@ -227,7 +232,11 @@ describe('instance config billing on a self-hosted instance', () => {
 		const admin = await createAdmin(context.harness);
 		const repository = getInstanceConfigRepository();
 		const stored = await repository.getInstancePolicyConfig();
-		const spy = vi.spyOn(repository, 'getInstancePolicyConfig').mockResolvedValue({...stored, premium_mode: 'mirror'});
+		// Simulate a policy that changed after the request was authorized: the
+		// pre-write re-read must see everyone mode and refuse the billing write.
+		const spy = vi
+			.spyOn(repository, 'readStoredInstancePolicyConfig')
+			.mockResolvedValue({...stored, premium_mode: 'everyone'});
 		try {
 			await patchConfig(context.harness, admin, {billing: {enabled: true}})
 				.expect(HTTP_STATUS.BAD_REQUEST, APIErrorCodes.INVALID_FORM_BODY)

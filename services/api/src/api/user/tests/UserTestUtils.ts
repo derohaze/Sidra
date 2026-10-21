@@ -250,9 +250,15 @@ export async function updateBanner(
 }
 
 export async function grantPremium(harness: ApiTestHarness, userId: string, premiumType: number): Promise<void> {
+	// A non-lifetime premium always carries a paid period end; a subscription
+	// without one is not a valid entitlement and is denied by the API.
+	const body: {premium_type: number; premium_until?: string} = {premium_type: premiumType};
+	if (premiumType > 0 && premiumType !== 2) {
+		body.premium_until = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+	}
 	await createBuilderWithoutAuth(harness)
 		.post(`/test/users/${userId}/premium`)
-		.body({premium_type: premiumType})
+		.body(body)
 		.execute();
 }
 

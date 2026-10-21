@@ -6,7 +6,12 @@ import type {
 	ScreenShareScalabilityModePreference,
 } from '@app/features/voice/utils/CodecCapabilityDetector';
 import {getH264HardwareProfilesSync} from '@app/features/voice/utils/GpuEncoderCapabilities';
-import {MAX_SCREEN_SHARE_BITRATE} from '@sidra/constants/src/LimitConstants';
+import {
+	FREE_TIER_MAX_VIDEO_FRAME_RATE,
+	FREE_TIER_SCREEN_SHARE_MAX_HEIGHT,
+	FREE_TIER_SCREEN_SHARE_MAX_WIDTH,
+	MAX_SCREEN_SHARE_BITRATE,
+} from '@sidra/constants/src/LimitConstants';
 import type {ScreenShareCaptureOptions, TrackPublishOptions, VideoCodec} from 'livekit-client';
 
 const DIMENSIONS: Record<
@@ -18,7 +23,7 @@ const DIMENSIONS: Record<
 > = {
 	low_240p: {width: 426, height: 240},
 	low_480p: {width: 854, height: 480},
-	medium: {width: 1280, height: 720},
+	medium: {width: FREE_TIER_SCREEN_SHARE_MAX_WIDTH, height: FREE_TIER_SCREEN_SHARE_MAX_HEIGHT},
 	high: {width: 1920, height: 1080},
 	ultra: {width: 2560, height: 1440},
 	source: {width: 3840, height: 2160},
@@ -218,7 +223,7 @@ export function buildScreenShareOptions(config: ScreenShareBuildConfig): BuiltSc
 
 const FREE_TIER_FALLBACK_RESOLUTION: ScreenshareResolution = 'medium';
 const FREE_TIER_RESOLUTIONS: ReadonlyArray<ScreenshareResolution> = ['low_480p', 'medium'];
-const FREE_TIER_MAX_FRAME_RATE: SupportedScreenShareFrameRate = 30;
+const FREE_TIER_MAX_FRAME_RATE: SupportedScreenShareFrameRate = FREE_TIER_MAX_VIDEO_FRAME_RATE;
 
 function isFreeTierResolution(resolution: ScreenshareResolution): boolean {
 	return FREE_TIER_RESOLUTIONS.includes(resolution);

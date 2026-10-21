@@ -32,7 +32,7 @@ interface UpdateParticipantParams {
 	canVideo?: boolean;
 }
 
-interface MuteMicrophoneTrackParams {
+interface MutePublishedTrackParams {
 	userId: UserID;
 	guildId?: GuildID;
 	channelId: ChannelID;
@@ -97,7 +97,7 @@ export abstract class ILiveKitService {
 
 	abstract updateParticipantPermissions(params: UpdateParticipantPermissionsParams): Promise<void>;
 
-	abstract muteMicrophoneTrack(params: MuteMicrophoneTrackParams): Promise<void>;
+	abstract mutePublishedTrack(params: MutePublishedTrackParams): Promise<void>;
 
 	abstract disconnectParticipant(params: DisconnectParticipantParams): Promise<void>;
 

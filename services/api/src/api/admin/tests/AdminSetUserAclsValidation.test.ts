@@ -96,4 +96,67 @@ describe('Admin set user ACLs validation', () => {
 		expect(me.user.acls).toHaveLength(Object.values(AdminACLs).length);
 		expect(me.user.acls).not.toContain(RETIRED_ACL);
 	});
+	test('refuses to strip permissions the acting admin does not hold', async () => {
+		const admin = await setUserACLs(harness, await createTestAccount(harness), [
+			AdminACLs.AUTHENTICATE,
+			AdminACLs.ACL_SET_USER,
+			AdminACLs.USER_LOOKUP,
+		]);
+		const target = await setUserACLs(harness, await createTestAccount(harness), [
+			AdminACLs.AUTHENTICATE,
+			AdminACLs.USER_VIEW_EMAIL,
+		]);
+		await createBuilder(harness, `${admin.token}`)
+			.put(`/admin/users/${target.userId}/acls`)
+			.body({acls: [AdminACLs.USER_LOOKUP]})
+			.expect(HTTP_STATUS.FORBIDDEN, 'MISSING_ACL')
+			.execute();
+		const lookup = await createBuilder<AdminUserLookupResponse>(harness, `${admin.token}`)
+			.get(`/admin/users/${target.userId}`)
+			.expect(HTTP_STATUS.OK)
+			.execute();
+		expect(lookup.users[0]!.acls.sort()).toEqual(
+			[AdminACLs.AUTHENTICATE, AdminACLs.USER_VIEW_EMAIL].sort(),
+		);
+	});
+	test('refuses to grant permissions the acting admin does not hold', async () => {
+		const admin = await setUserACLs(harness, await createTestAccount(harness), [
+			AdminACLs.AUTHENTICATE,
+			AdminACLs.ACL_SET_USER,
+		]);
+		const target = await createTestAccount(harness);
+		await createBuilder(harness, `${admin.token}`)
+			.put(`/admin/users/${target.userId}/acls`)
+			.body({acls: [AdminACLs.AUTHENTICATE, AdminACLs.USER_DELETE]})
+			.expect(HTTP_STATUS.FORBIDDEN, 'MISSING_ACL')
+			.execute();
+	});
+	test('allows rewriting a target whose active permissions are a subset of the actor', async () => {
+		const admin = await setUserACLs(harness, await createTestAccount(harness), [
+			AdminACLs.AUTHENTICATE,
+			AdminACLs.ACL_SET_USER,
+			AdminACLs.USER_LOOKUP,
+			AdminACLs.USER_VIEW_EMAIL,
+		]);
+		const target = await setUserACLs(harness, await createTestAccount(harness), [AdminACLs.USER_LOOKUP]);
+		const result = await createBuilder<AdminUserMutationResponse>(harness, `${admin.token}`)
+			.put(`/admin/users/${target.userId}/acls`)
+			.body({acls: [AdminACLs.USER_LOOKUP, AdminACLs.USER_VIEW_EMAIL]})
+			.expect(HTTP_STATUS.OK)
+			.execute();
+		expect(result.user.acls.sort()).toEqual([AdminACLs.USER_LOOKUP, AdminACLs.USER_VIEW_EMAIL].sort());
+	});
+	test('allows a wildcard admin to rewrite a more privileged account', async () => {
+		const admin = await setUserACLs(harness, await createTestAccount(harness), [AdminACLs.WILDCARD]);
+		const target = await setUserACLs(harness, await createTestAccount(harness), [
+			AdminACLs.AUTHENTICATE,
+			AdminACLs.USER_VIEW_EMAIL,
+		]);
+		const result = await createBuilder<AdminUserMutationResponse>(harness, `${admin.token}`)
+			.put(`/admin/users/${target.userId}/acls`)
+			.body({acls: [AdminACLs.USER_LOOKUP]})
+			.expect(HTTP_STATUS.OK)
+			.execute();
+		expect(result.user.acls).toEqual([AdminACLs.USER_LOOKUP]);
+	});
 });

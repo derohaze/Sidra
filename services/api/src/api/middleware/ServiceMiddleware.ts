@@ -195,6 +195,7 @@ function getLiveKitWebhookService(): LiveKitWebhookService | null {
 				getGatewayService(),
 				liveKitService,
 				voiceTopology,
+				async (userId) => (await getUserRepository().findUnique(userId))?.isPremium() ?? false,
 			);
 		}
 	}

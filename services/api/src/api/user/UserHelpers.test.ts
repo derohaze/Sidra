@@ -3,14 +3,18 @@
 import {
 	canOwnerRunBots,
 	checkIsPremium,
+	evaluatePremiumEntitlement,
 	getBadgePremiumType,
 	getEffectivePremiumUntil,
 	getPremiumPaymentRecoveryGraceMs,
+	PREMIUM_GRACE_PERIOD_MS,
 	isSignInRefused,
 	isTemporarilyBanned,
 } from '@app/api/user/UserHelpers';
+import {getConfig} from '@app/api/Config';
+import {setCachedInstancePremiumMode} from '@app/api/limits/InstancePremiumModeCache';
 import {PremiumFlags, UserFlags, UserPremiumTypes} from '@sidra/constants/src/UserConstants';
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it} from 'vitest';
 
 describe('checkIsPremium', () => {
 	it('uses the later gift extension as the effective premium end', () => {
@@ -126,5 +130,156 @@ describe('premium grace lengths', () => {
 		expect(getPremiumPaymentRecoveryGraceMs('yearly')).toBe(14 * day);
 		expect(getPremiumPaymentRecoveryGraceMs(null)).toBe(7 * day);
 		expect(getPremiumPaymentRecoveryGraceMs(undefined)).toBe(7 * day);
+	});
+});
+
+describe('evaluatePremiumEntitlement', () => {
+	const day = 24 * 60 * 60 * 1000;
+	const originalSelfHosted = getConfig().instance.selfHosted;
+
+	type UserOptions = {
+		isBot: boolean;
+		premiumType: number | null;
+		premiumUntil: Date | null;
+		premiumGiftExtensionEndsAt: Date | null;
+		premiumGraceEndsAt: Date | null;
+		premiumFlags: number;
+	};
+
+	function premiumUser(overrides: Partial<UserOptions> = {}): UserOptions & {flags: bigint} {
+		return {
+			isBot: false,
+			premiumType: UserPremiumTypes.NONE,
+			premiumUntil: null,
+			premiumGiftExtensionEndsAt: null,
+			premiumGraceEndsAt: null,
+			premiumFlags: 0,
+			flags: 0n,
+			...overrides,
+		};
+	}
+
+	afterEach(() => {
+		getConfig().instance.selfHosted = originalSelfHosted;
+		setCachedInstancePremiumMode('mirror');
+	});
+
+	it('reports the instance-wide policy on a self-hosted instance', () => {
+		getConfig().instance.selfHosted = true;
+		setCachedInstancePremiumMode('everyone');
+		expect(evaluatePremiumEntitlement(premiumUser())).toEqual({isPremium: true, reason: 'self-hosted-everyone'});
+	});
+
+	it('does not treat a self-hosted instance in mirror mode as premium', () => {
+		getConfig().instance.selfHosted = true;
+		setCachedInstancePremiumMode('mirror');
+		expect(evaluatePremiumEntitlement(premiumUser())).toEqual({isPremium: false, reason: 'free'});
+	});
+
+	it('ignores the instance policy cache on a hosted instance', () => {
+		getConfig().instance.selfHosted = false;
+		setCachedInstancePremiumMode('everyone');
+		expect(evaluatePremiumEntitlement(premiumUser())).toEqual({isPremium: false, reason: 'free'});
+	});
+
+	it('reports bot accounts', () => {
+		expect(evaluatePremiumEntitlement(premiumUser({isBot: true}))).toEqual({isPremium: true, reason: 'bot'});
+	});
+
+	it('reports an explicit backend override', () => {
+		expect(evaluatePremiumEntitlement(premiumUser({premiumFlags: PremiumFlags.ENABLED_OVERRIDE}))).toEqual({
+			isPremium: true,
+			reason: 'override',
+		});
+	});
+
+	it('lets the perks-disabled flag win over every grant', () => {
+		const user = premiumUser({
+			premiumType: UserPremiumTypes.LIFETIME,
+			premiumFlags: PremiumFlags.ENABLED_OVERRIDE | PremiumFlags.PERKS_DISABLED,
+		});
+		expect(evaluatePremiumEntitlement(user)).toEqual({isPremium: false, reason: 'perks-disabled'});
+	});
+
+	it('reports an active subscription', () => {
+		expect(
+			evaluatePremiumEntitlement(
+				premiumUser({premiumType: UserPremiumTypes.SUBSCRIPTION, premiumUntil: new Date(Date.now() + day)}),
+			),
+		).toEqual({isPremium: true, reason: 'active-paid-premium'});
+	});
+
+	it('reports a lifetime entitlement with no end date', () => {
+		expect(evaluatePremiumEntitlement(premiumUser({premiumType: UserPremiumTypes.LIFETIME}))).toEqual({
+			isPremium: true,
+			reason: 'active-paid-premium',
+		});
+	});
+
+	it('keeps a gift extension active after the paid period ends', () => {
+		expect(
+			evaluatePremiumEntitlement(
+				premiumUser({
+					premiumType: UserPremiumTypes.SUBSCRIPTION,
+					premiumUntil: new Date(Date.now() - day),
+					premiumGiftExtensionEndsAt: new Date(Date.now() + day),
+				}),
+			),
+		).toEqual({isPremium: true, reason: 'active-paid-premium'});
+	});
+
+	it('reports an explicit grace period', () => {
+		expect(
+			evaluatePremiumEntitlement(
+				premiumUser({
+					premiumType: UserPremiumTypes.SUBSCRIPTION,
+					premiumUntil: new Date(Date.now() - day),
+					premiumGraceEndsAt: new Date(Date.now() + day),
+				}),
+			),
+		).toEqual({isPremium: true, reason: 'grace-period'});
+	});
+
+	it('applies the implicit grace period when no grace end is recorded', () => {
+		expect(
+			evaluatePremiumEntitlement(
+				premiumUser({premiumType: UserPremiumTypes.SUBSCRIPTION, premiumUntil: new Date(Date.now() - day)}),
+			),
+		).toEqual({isPremium: true, reason: 'grace-period'});
+	});
+
+	it('treats an expired subscription exactly like a free account once grace has ended', () => {
+		const expired = evaluatePremiumEntitlement(
+			premiumUser({
+				premiumType: UserPremiumTypes.SUBSCRIPTION,
+				premiumUntil: new Date(Date.now() - PREMIUM_GRACE_PERIOD_MS - day),
+				premiumGraceEndsAt: new Date(Date.now() - day),
+			}),
+		);
+		const free = evaluatePremiumEntitlement(premiumUser());
+		expect(expired).toEqual({isPremium: false, reason: 'free'});
+		expect(expired).toEqual(free);
+	});
+
+	it('does not treat a subscription with no recorded end as perpetual premium', () => {
+		const decision = evaluatePremiumEntitlement(
+			premiumUser({premiumType: UserPremiumTypes.SUBSCRIPTION}),
+		);
+		expect(decision).toEqual({isPremium: false, reason: 'free'});
+	});
+
+	it('keeps a gift-only subscription entitled until its gift extension ends', () => {
+		const user = premiumUser({
+			premiumType: UserPremiumTypes.SUBSCRIPTION,
+			premiumGiftExtensionEndsAt: new Date(Date.now() + day),
+		});
+		expect(evaluatePremiumEntitlement(user)).toEqual({isPremium: true, reason: 'active-paid-premium'});
+	});
+
+	it('keeps an open-ended lifetime entitlement premium', () => {
+		expect(evaluatePremiumEntitlement(premiumUser({premiumType: UserPremiumTypes.LIFETIME}))).toEqual({
+			isPremium: true,
+			reason: 'active-paid-premium',
+		});
 	});
 });

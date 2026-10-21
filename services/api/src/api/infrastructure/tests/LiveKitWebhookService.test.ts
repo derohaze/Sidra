@@ -34,6 +34,7 @@ function harness(pinnedServerId: string | null) {
 		gatewayService,
 		liveKitService,
 		new VoiceTopology({} as unknown as VoiceRepository, null),
+		async () => false,
 	);
 	return {service, deleteRoomServer};
 }
@@ -64,7 +65,11 @@ describe('LiveKitWebhookService room_finished', () => {
 	});
 });
 
-function trackPublished(source: TrackSource, attributes: Record<string, string>): WebhookEvent {
+function trackPublished(
+	source: TrackSource,
+	attributes: Record<string, string>,
+	geometry: {width?: number; height?: number} = {},
+): WebhookEvent {
 	return {
 		event: 'track_published',
 		room: {name: `guild_${GUILD_ID}_channel_${CHANNEL_ID}`},
@@ -82,31 +87,32 @@ function trackPublished(source: TrackSource, attributes: Record<string, string>)
 				issued_at: '0',
 			}),
 		},
-		track: {sid: 'TR_new', source},
+		track: {sid: 'TR_new', source, ...geometry},
 	} as unknown as WebhookEvent;
 }
 
-function trackHarness() {
-	const muteMicrophoneTrack = vi.fn(async () => {});
+function trackHarness(isPremium: () => Promise<boolean> = async () => false) {
+	const mutePublishedTrack = vi.fn(async () => {});
 	const service = new LiveKitWebhookService(
 		{} as unknown as IVoiceRoomStore,
 		{} as unknown as IGatewayService,
-		{muteMicrophoneTrack} as unknown as ILiveKitService,
+		{mutePublishedTrack} as unknown as ILiveKitService,
 		new VoiceTopology({} as unknown as VoiceRepository, null),
+		isPremium,
 	);
-	return {service, muteMicrophoneTrack};
+	return {service, mutePublishedTrack};
 }
 
 describe('LiveKitWebhookService track_published', () => {
 	it('mutes a microphone published by a participant the guild has muted', async () => {
-		const {service, muteMicrophoneTrack} = trackHarness();
+		const {service, mutePublishedTrack} = trackHarness();
 
 		await service.processEvent({
 			event: trackPublished(TrackSource.MICROPHONE, {[SERVER_MUTE_ATTRIBUTE]: 'true'}),
 			apiKey: 'key',
 		});
 
-		expect(muteMicrophoneTrack).toHaveBeenCalledWith({
+		expect(mutePublishedTrack).toHaveBeenCalledWith({
 			guildId: GUILD_ID,
 			channelId: CHANNEL_ID,
 			userId: 3n,
@@ -118,21 +124,144 @@ describe('LiveKitWebhookService track_published', () => {
 	});
 
 	it('leaves a microphone alone when the participant is not muted by the guild', async () => {
-		const {service, muteMicrophoneTrack} = trackHarness();
+		const {service, mutePublishedTrack} = trackHarness();
 
 		await service.processEvent({event: trackPublished(TrackSource.MICROPHONE, {}), apiKey: 'key'});
 
-		expect(muteMicrophoneTrack).not.toHaveBeenCalled();
+		expect(mutePublishedTrack).not.toHaveBeenCalled();
 	});
 
-	it('leaves other track sources alone', async () => {
-		const {service, muteMicrophoneTrack} = trackHarness();
+	it('leaves non-video track sources alone', async () => {
+		const {service, mutePublishedTrack} = trackHarness();
 
 		await service.processEvent({
-			event: trackPublished(TrackSource.CAMERA, {[SERVER_MUTE_ATTRIBUTE]: 'true'}),
+			event: trackPublished(TrackSource.SCREEN_SHARE_AUDIO, {[SERVER_MUTE_ATTRIBUTE]: 'true'}),
 			apiKey: 'key',
 		});
 
-		expect(muteMicrophoneTrack).not.toHaveBeenCalled();
+		expect(mutePublishedTrack).not.toHaveBeenCalled();
+	});
+});
+
+describe('LiveKitWebhookService free video ceiling', () => {
+	const ceiling = {width: 1280, height: 720};
+
+	it('mutes an over-ceiling screen share published by a free account', async () => {
+		const {service, mutePublishedTrack} = trackHarness(async () => false);
+
+		await service.processEvent({
+			event: trackPublished(TrackSource.SCREEN_SHARE, {}, {width: 1920, height: 1080}),
+			apiKey: 'key',
+		});
+
+		expect(mutePublishedTrack).toHaveBeenCalledWith({
+			guildId: GUILD_ID,
+			channelId: CHANNEL_ID,
+			userId: 3n,
+			connectionId: 'conn-1',
+			regionId: 'eu',
+			serverId: 'eu-1',
+			trackSid: 'TR_new',
+		});
+	});
+
+	it('leaves a screen share at the ceiling alone for a free account', async () => {
+		const {service, mutePublishedTrack} = trackHarness(async () => false);
+
+		await service.processEvent({
+			event: trackPublished(TrackSource.SCREEN_SHARE, {}, ceiling),
+			apiKey: 'key',
+		});
+
+		expect(mutePublishedTrack).not.toHaveBeenCalled();
+	});
+
+	it('leaves an over-ceiling screen share alone for a premium account', async () => {
+		const {service, mutePublishedTrack} = trackHarness(async () => true);
+
+		await service.processEvent({
+			event: trackPublished(TrackSource.SCREEN_SHARE, {}, {width: 2560, height: 1440}),
+			apiKey: 'key',
+		});
+
+		expect(mutePublishedTrack).not.toHaveBeenCalled();
+	});
+
+	it('mutes an over-ceiling camera track for a free account', async () => {
+		const {service, mutePublishedTrack} = trackHarness(async () => false);
+
+		await service.processEvent({
+			event: trackPublished(TrackSource.CAMERA, {}, {width: 1920, height: 1080}),
+			apiKey: 'key',
+		});
+
+		expect(mutePublishedTrack).toHaveBeenCalledTimes(1);
+	});
+
+	it('leaves an at-ceiling camera track alone for a free account', async () => {
+		const {service, mutePublishedTrack} = trackHarness(async () => false);
+
+		await service.processEvent({
+			event: trackPublished(TrackSource.CAMERA, {}, ceiling),
+			apiKey: 'key',
+		});
+
+		expect(mutePublishedTrack).not.toHaveBeenCalled();
+	});
+
+	it('mutes a screen share with unknown geometry for a free account', async () => {
+		const {service, mutePublishedTrack} = trackHarness(async () => false);
+
+		await service.processEvent({
+			event: trackPublished(TrackSource.SCREEN_SHARE, {}),
+			apiKey: 'key',
+		});
+
+		expect(mutePublishedTrack).toHaveBeenCalledTimes(1);
+	});
+
+	it('leaves unknown geometry alone for a premium account', async () => {
+		const {service, mutePublishedTrack} = trackHarness(async () => true);
+
+		await service.processEvent({
+			event: trackPublished(TrackSource.SCREEN_SHARE, {}),
+			apiKey: 'key',
+		});
+
+		expect(mutePublishedTrack).not.toHaveBeenCalled();
+	});
+
+	it('fails closed and mutes when premium state cannot be resolved', async () => {
+		const isPremium = vi.fn(async () => {
+			throw new Error('database unavailable');
+		});
+		const {service, mutePublishedTrack} = trackHarness(isPremium);
+
+		await service.processEvent({
+			event: trackPublished(TrackSource.SCREEN_SHARE, {}, {width: 1920, height: 1080}),
+			apiKey: 'key',
+		});
+
+		expect(isPremium).toHaveBeenCalledTimes(2);
+		expect(mutePublishedTrack).toHaveBeenCalledTimes(1);
+	});
+
+	it('recovers when a retried premium lookup succeeds', async () => {
+		let attempts = 0;
+		const {service, mutePublishedTrack} = trackHarness(async () => {
+			attempts += 1;
+			if (attempts === 1) {
+				throw new Error('transient read failure');
+			}
+			return true;
+		});
+
+		await service.processEvent({
+			event: trackPublished(TrackSource.SCREEN_SHARE, {}, {width: 2560, height: 1440}),
+			apiKey: 'key',
+		});
+
+		expect(attempts).toBe(2);
+		expect(mutePublishedTrack).not.toHaveBeenCalled();
 	});
 });

@@ -38,7 +38,7 @@ interface DisconnectParticipantParams {
 	serverId: string;
 }
 
-interface MuteMicrophoneTrackParams {
+interface MutePublishedTrackParams {
 	userId: UserID;
 	guildId?: GuildID;
 	channelId: ChannelID;
@@ -73,7 +73,7 @@ export class DisabledLiveKitService implements ILiveKitService {
 
 	async updateParticipantPermissions(_params: UpdateParticipantPermissionsParams): Promise<void> {}
 
-	async muteMicrophoneTrack(_params: MuteMicrophoneTrackParams): Promise<void> {}
+	async mutePublishedTrack(_params: MutePublishedTrackParams): Promise<void> {}
 
 	async disconnectParticipant(_params: DisconnectParticipantParams): Promise<void> {}
 

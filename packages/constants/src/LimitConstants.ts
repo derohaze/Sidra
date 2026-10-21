@@ -75,6 +75,15 @@ export const MAX_VOICE_MESSAGE_DURATION = 1200;
 export const MAX_SCREEN_SHARE_BITRATE = 9_000_000;
 export const MIN_SCREEN_SHARE_BITRATE_CEILING = 1_000_000;
 export const MAX_SCREEN_SHARE_BITRATE_CEILING = 50_000_000;
+
+/**
+ * Free-tier video ceiling. This is the single source of truth for the paid boundary:
+ * the web client clamps captures to it and the API enforces it on published tracks.
+ * Premium users are not limited by these values.
+ */
+export const FREE_TIER_SCREEN_SHARE_MAX_WIDTH = 1280;
+export const FREE_TIER_SCREEN_SHARE_MAX_HEIGHT = 720;
+export const FREE_TIER_MAX_VIDEO_FRAME_RATE = 30;
 export const MAX_MEDIA_DURATION_SECONDS = 86400;
 export const EMOJI_MAX_SIZE = ASSET_FORMAT_POLICY.emoji.maxBytes;
 export const STICKER_MAX_SIZE = ASSET_FORMAT_POLICY.sticker.maxBytes;

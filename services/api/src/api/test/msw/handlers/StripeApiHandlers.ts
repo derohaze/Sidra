@@ -289,6 +289,8 @@ interface MockStripeInvoice {
 		url: string;
 	};
 	status: 'draft' | 'open' | 'paid' | 'uncollectible' | 'void' | null;
+	period_start: number;
+	period_end: number;
 	parent: {
 		type: 'subscription_details';
 		subscription_details: {subscription: string};
@@ -721,6 +723,8 @@ export function createStripeApiHandlers(config: StripeApiMockConfig = {}): Strip
 				url: `/v1/invoices/${id}/payments`,
 			},
 			status: 'paid',
+			period_start: Math.floor(Date.now() / 1000) - 1800,
+			period_end: Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60,
 			parent:
 				subscriptionId === null
 					? null

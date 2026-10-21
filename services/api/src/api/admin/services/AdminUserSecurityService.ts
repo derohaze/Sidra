@@ -32,7 +32,7 @@ import {resolveAssignedTraits} from '@app/api/user/UserTraits';
 import {getIpAddressReverse, getLocationLabelFromIp} from '@app/api/utils/IpUtils';
 import * as RandomUtils from '@app/api/utils/RandomUtils';
 import {resolveSessionClientInfo} from '@app/api/utils/SessionClientIdentity';
-import {AdminACLs} from '@sidra/constants/src/AdminACLs';
+import {AdminACLs, filterKnownAdminACLs} from '@sidra/constants/src/AdminACLs';
 import {APIErrorCodes} from '@sidra/constants/src/ApiErrorCodes';
 import type {EnforcementLimit} from '@sidra/constants/src/EnforcementReasons';
 import {PremiumFlags, UserFlags} from '@sidra/constants/src/UserConstants';
@@ -471,6 +471,11 @@ export class AdminUserSecurityService {
 		if (!user) {
 			throw new UnknownUserError();
 		}
+		// Removing a permission is a grant-equivalent action: an admin may only
+		// rewrite the permissions of an account whose active ACLs they already
+		// hold, so a lower-privileged admin cannot strip a superadmin. Retired
+		// ACL strings are not authority and are ignored here.
+		requireGrantedAdminACLs(acls, filterKnownAdminACLs(user.acls));
 		requireGrantedAdminACLs(acls, data.acls);
 		const updatedUser = await userRepository.patchUpsert(
 			userId,

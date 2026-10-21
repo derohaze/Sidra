@@ -13,6 +13,11 @@ const DECLARATION_PATTERN = /^#?([A-Z][A-Z0-9_]*)=/gm;
 const ACTIVE_DECLARATION_PATTERN = /^([A-Z][A-Z0-9_]*)=/gm;
 const LINE_DECLARATION_PATTERN = /^#?([A-Z][A-Z0-9_]*)=(.*)$/u;
 const LINE_REFERENCE_PATTERN = /\$\{?([A-Z][A-Z0-9_]*)/gu;
+const REQUIRED_INTERPOLATION_PATTERN = /\$\{([A-Z][A-Z0-9_]*):\?/g;
+const ACTIVE_ASSIGNMENT_PATTERN = /^([A-Z][A-Z0-9_]*)=(.*)$/gm;
+
+// Required values whose default is not a secret: a hostname and two access-key ids.
+const NON_SECRET_REQUIRED_DEFAULTS = new Set(['SIDRA_DOMAIN', 'SIDRA_S3_ACCESS_KEY', 'LIVEKIT_API_KEY']);
 
 const read = (name: string) => readFileSync(path.join(SELF_HOSTING, name), 'utf8');
 
@@ -53,6 +58,26 @@ describe('.env.example covers every name the compose files interpolate', () => {
 			seen.add(name);
 		}
 		expect([...repeated].sort()).toEqual([]);
+	});
+
+	test('no required value ships a literal that a copy of the example would run with', () => {
+		const required = new Set<string>();
+		for (const file of composeFiles) {
+			for (const [, name] of read(file).matchAll(REQUIRED_INTERPOLATION_PATTERN)) {
+				required.add(name);
+			}
+		}
+		const assignments = new Map<string, string>();
+		for (const [, name, value] of example.matchAll(ACTIVE_ASSIGNMENT_PATTERN)) {
+			if (!assignments.has(name)) {
+				assignments.set(name, value);
+			}
+		}
+		const unsafe = [...required]
+			.filter((name) => !NON_SECRET_REQUIRED_DEFAULTS.has(name))
+			.filter((name) => (assignments.get(name) ?? '').trim() !== '')
+			.sort();
+		expect(unsafe).toEqual([]);
 	});
 
 	test('every name a .env.example line reads is declared above it', () => {
