@@ -82,10 +82,10 @@ COPY --from=builder /usr/local/bin/sidra-admin /usr/local/bin/sidra-admin
 
 ENV BUILD_VERSION="${BUILD_VERSION}"
 ENV SIDRA_ADMIN_HOST="0.0.0.0"
-ENV SIDRA_ADMIN_PORT="8080"
+ENV SIDRA_ADMIN_PORT="3020"
 
 USER 65532:65532
 
-EXPOSE 8080
+EXPOSE 3020
 
 CMD ["/usr/local/bin/sidra-admin"]

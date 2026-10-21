@@ -20,7 +20,7 @@ We are grateful to everyone supporting the project through [Sidra Plutonium](htt
 
 Sidra runs behind any proxy that terminates TLS and forwards WebSocket upgrades.
 
-The stack ships Caddy and runs it by default on `80` and `443`. One extra Compose file stops that and publishes a single plain HTTP port. That port routes every path to the right internal service. The proxy in front forwards everything to it unchanged.
+The stack ships Caddy and runs it by default on `80` and `443`. One extra Compose file stops that and publishes the platform edge on a single plain HTTP port. The edge serves the web app hostname and routes the separate admin hostname to the admin service on port `3020`. The proxy in front forwards both hostnames to the edge unchanged.
 
 ## Enable the overlay
 
@@ -368,7 +368,7 @@ Cloudflare appends the visitor address to any `X-Forwarded-For` the visitor sent
 
 Cloudflare caps a request body at 100 MB on Free and Pro, 200 MB on Business, and 500 MB on Enterprise, and answers 413 above the cap. The cap applies to tunnel traffic, and no `cloudflared` setting raises it. Keep the [`max_attachment_file_size`](/http-api/instance/#limit-keys) limit below the cap for your plan, in the admin dashboard under limit configuration. It defaults to 26214400 bytes for a non-premium account and 524288000 bytes for a premium one, which is above every cap below Enterprise.
 
-A tunnel has the web app, API, Gateway, admin dashboard, media routes, and LiveKit signalling, but no LiveKit media.
+A development tunnel has the web app, API, Gateway, media routes, and LiveKit signalling. The admin dashboard stays on `http://localhost:3020` and is not published through the platform tunnel.
 
 ## Nginx Proxy Manager
 
@@ -392,11 +392,15 @@ proxy_read_timeout 3600s;
 proxy_send_timeout 3600s;
 ```
 
+Add a second proxy host for `admin.chat.example.com` and send it to the same edge upstream on port `8080`, preserving the Host header. The edge then routes that hostname to the admin service on port `3020`. If the admin service runs on another server, route the hostname directly to that server on port `3020` instead. The admin hostname serves the console at `/`; `/admin` on the web hostname does not.
+
 Nginx Proxy Manager appends to `X-Forwarded-For`, so the visitor's own value arrives in front of the real address. The edge takes the rightmost entry that is not in `SIDRA_EDGE_TRUSTED_PROXIES`, which is the one Nginx Proxy Manager appended. Users on a LAN or a VPN inside the default `private_ranges` are the exception and resolve to the forged entry, so narrow `SIDRA_EDGE_TRUSTED_PROXIES` to the proxy's address in that layout.
 
-## What the single port routes
+## What the platform edge routes
 
 Forward every path and query string unchanged. The edge handles routing:
+
+On `admin.<SIDRA_DOMAIN>`, the edge sends every path to the admin service on port `3020`; the dashboard opens at `/`. The paths below describe the main platform hostname.
 
 | Public path | Purpose |
 | --- | --- |
@@ -405,7 +409,6 @@ Forward every path and query string unchanged. The edge handles routing:
 | `/api/*` | HTTP API |
 | `/media/*` | Media and attachment delivery |
 | `/livekit/*` | Voice signalling |
-| `/admin`, `/admin/*` | Admin dashboard |
 | `/web/*`, `/emoji/*`, `/libs/*`, `/avatars/*`, `/app-badges/*`, `/desktop/*` | Static assets |
 | `/.well-known/sidra` | Instance discovery |
 | `/.well-known/apple-app-site-association`, `/apple-app-site-association` | Apple app association |
@@ -413,7 +416,7 @@ Forward every path and query string unchanged. The edge handles routing:
 | `/version.json` | Client version metadata |
 | `/_geoip` | Client location lookup |
 
-All other paths serve the web app. The admin path follows `SIDRA_ADMIN_BASE_PATH`, `/admin` by default.
+All other paths serve the web app. The admin dashboard is on the separate hostname `admin.<SIDRA_DOMAIN>` and uses the root path there. It listens on port `3020`; the edge routes that hostname to the admin service. The main hostname does not route `/admin` to the dashboard.
 
 Pass the query string on `/gateway` through untouched. Clients always send `?v=`, `?encoding=`, `?compress=` and `?stream=`, and `1` is the only version the Gateway accepts.
 

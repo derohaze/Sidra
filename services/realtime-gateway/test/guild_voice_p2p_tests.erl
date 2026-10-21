@@ -104,14 +104,35 @@ mesh_fills_up_to_the_configured_cap_test() ->
         ?assertEqual({error, permission_denied, voice_channel_full}, Reply)
     end).
 
-declined_grant_into_a_live_mesh_is_rejected_test() ->
+declined_joiner_grant_converts_a_live_mesh_to_sfu_test() ->
     with_stubs(grant, fun(State0) ->
         {Mesh, State1} = join_mesh([10, 11], State0),
         erlang:put(p2p_stub_mode, decline),
         {Reply, State2} = join(12, true, State1),
         ?assertMatch(#{<<"p2p">> := true, <<"p2p_initiator">> := false}, last_token_request()),
-        ?assertEqual({error, voice_error, voice_p2p_unavailable}, Reply),
-        assert_untouched(Mesh, State1, State2)
+        ?assertMatch(#{success := true, token := _, endpoint := _}, Reply),
+        ?assertEqual([false, false], [p2p_flag(ConnectionId, State2) || ConnectionId <- Mesh]),
+        ?assertEqual(
+            [maps:get(connection_id, Reply)],
+            maps:keys(maps:get(pending_voice_connections, State2))
+        ),
+        assert_converted(Mesh, State2)
+    end).
+
+pinned_channel_sfu_fallback_converts_the_current_mesh_test() ->
+    with_stubs(grant, fun(State0) ->
+        {Mesh, State1} = join_mesh([10, 11], ?PINNED_CHANNEL_ID, State0),
+        erlang:put(p2p_stub_mode, decline),
+        {reply, Reply, State2} = guild_voice_connection:voice_state_update(
+            (request(12, true))#{channel_id => ?PINNED_CHANNEL_ID}, State1
+        ),
+        ?assertMatch(#{success := true, token := _, endpoint := _}, Reply),
+        ?assertEqual([false, false], [p2p_flag(ConnectionId, State2) || ConnectionId <- Mesh]),
+        ?assertEqual(
+            lists:sort(Mesh),
+            lists:sort(served_voice_server_updates(State2, ?PINNED_CHANNEL_ID, length(Mesh)))
+        ),
+        assert_marked_sfu(Mesh, State2)
     end).
 
 declined_grant_on_an_empty_channel_joins_sfu_test() ->
@@ -336,6 +357,24 @@ client_move_into_a_mesh_joins_it_test() ->
         ?assertEqual(#{}, maps:get(pending_voice_connections, State3))
     end).
 
+client_move_into_a_mesh_with_sfu_fallback_converts_the_mesh_test() ->
+    with_stubs(grant, fun(State0) ->
+        {Mesh, State1} = join_mesh([10], State0),
+        State2 = with_sfu_voice_state(<<"moved">>, 12, ?OTHER_CHANNEL_ID, State1),
+        erlang:put(p2p_stub_mode, decline),
+        {reply, Reply, State3} = guild_voice_connection:voice_state_update(
+            (request(12, true))#{connection_id => <<"moved">>}, State2
+        ),
+        ?assertMatch(#{success := true, needs_token := true}, Reply),
+        ?assertEqual([false], [p2p_flag(ConnectionId, State3) || ConnectionId <- Mesh]),
+        ?assertNot(maps:is_key(<<"moved">>, maps:get(voice_states, State3))),
+        ?assertEqual(
+            [maps:get(connection_id, Reply)],
+            maps:keys(maps:get(pending_voice_connections, State3))
+        ),
+        assert_converted(Mesh, State3)
+    end).
+
 client_move_into_a_mesh_without_agreement_is_rejected_test() ->
     with_stubs(grant, fun(State0) ->
         {Mesh, State1} = join_mesh([10], State0),
@@ -439,17 +478,26 @@ assert_untouched(Mesh, Before, After) ->
     ),
     Broadcasts = drain_voice_state_updates(),
     [?assertNot(lists:member({ConnectionId, false}, Broadcasts)) || ConnectionId <- Mesh],
-    ?assertEqual([], served_voice_server_updates(After, 0)).
+    assert_no_voice_server_updates(After).
+
+assert_no_voice_server_updates(State) ->
+    maps:get(guild_pid, State) ! {serve, State},
+    ?assertEqual([], drain_voice_server_updates(0)).
 
 served_voice_server_updates(State) ->
-    served_voice_server_updates(
-        State,
-        maps:size(
-            voice_state_utils:channel_voice_states(?CHANNEL_ID, maps:get(voice_states, State))
-        )
-    ).
+    ChannelId = ?CHANNEL_ID,
+    Expected = maps:size(
+        voice_state_utils:channel_voice_states(ChannelId, maps:get(voice_states, State))
+    ),
+    served_voice_server_updates(State, ChannelId, Expected).
 
-served_voice_server_updates(State, Expected) ->
+served_voice_server_updates(State, ChannelId, Expected) ->
+    ?assertEqual(
+        Expected,
+        maps:size(
+            voice_state_utils:channel_voice_states(ChannelId, maps:get(voice_states, State))
+        )
+    ),
     maps:get(guild_pid, State) ! {serve, State},
     drain_voice_server_updates(Expected).
 

@@ -185,8 +185,12 @@
 		"publicOrigin": {
 			"type": "string"
 		},
-		"adminBasePath": {
+		"adminDomain": {
 			"type": "string"
+		},
+		"adminUpstream": {
+			"type": "string",
+			"minLength": 1
 		},
 		"email": {
 			"type": "string"

@@ -2,10 +2,13 @@
 
 import {createAdminApiKey} from '@app/api/admin/tests/AdminTestUtils';
 import {createTestAccount, setUserACLs} from '@app/api/auth/tests/AuthTestUtils';
+import {createUserID} from '@app/api/BrandedTypes';
+import {getUserRepository} from '@app/api/middleware/ServiceSingletons';
 import {type ApiTestHarness, createApiTestHarness} from '@app/api/test/ApiTestHarness';
 import {HTTP_STATUS} from '@app/api/test/TestConstants';
 import {createBuilder} from '@app/api/test/TestRequestBuilder';
-import {beforeEach, describe, test} from 'vitest';
+import {AdminACLs} from '@sidra/constants/src/AdminACLs';
+import {beforeEach, describe, expect, test} from 'vitest';
 
 describe('Admin API Key Authorization', () => {
 	let harness: ApiTestHarness;
@@ -31,6 +34,27 @@ describe('Admin API Key Authorization', () => {
 			.get(`/admin/users/${admin.userId}`)
 			.expect(HTTP_STATUS.FORBIDDEN, 'MISSING_ACL')
 			.execute();
+	});
+	test('a stale wildcard key cannot grant ACLs the owner no longer holds', async () => {
+		const admin = await createTestAccount(harness);
+		await setUserACLs(harness, admin, [
+			AdminACLs.AUTHENTICATE,
+			AdminACLs.ACL_SET_USER,
+			AdminACLs.USER_LOOKUP,
+			AdminACLs.WILDCARD,
+		]);
+		const apiKey = await createAdminApiKey(harness, admin, 'Stale Wildcard', [AdminACLs.WILDCARD], null);
+		const target = await setUserACLs(harness, await createTestAccount(harness), [AdminACLs.USER_DELETE]);
+		await setUserACLs(harness, admin, [AdminACLs.AUTHENTICATE, AdminACLs.ACL_SET_USER, AdminACLs.USER_LOOKUP]);
+
+		await createBuilder(harness, apiKey.token)
+			.put(`/admin/users/${target.userId}/acls`)
+			.body({acls: [AdminACLs.USER_LOOKUP]})
+			.expect(HTTP_STATUS.FORBIDDEN, 'MISSING_ACL')
+			.execute();
+
+		const currentTarget = await getUserRepository().findUnique(createUserID(BigInt(target.userId)));
+		expect(currentTarget?.acls).toEqual(new Set([AdminACLs.USER_DELETE]));
 	});
 	test('key cannot access endpoints without required ACLs', async () => {
 		const admin = await createTestAccount(harness);

@@ -23,7 +23,7 @@
 {{- $_ := set $c "SIDRA_MEDIA_PROXY_PUBLIC_ENDPOINT" $media }}
 {{- $_ := set $c "SIDRA_MEDIA_PROXY_UPLOAD_RELAY_ENDPOINT" $media }}
 {{- $_ := set $c "SIDRA_GATEWAY_MEDIA_PROXY_ENDPOINT" $media }}
-{{- $_ := set $c "SIDRA_ADMIN_ENDPOINT" (printf "%s%s" $o $v.adminBasePath) }}
+{{- $_ := set $c "SIDRA_ADMIN_ENDPOINT" (include "sidra.adminOrigin" .) }}
 {{- $_ := set $c "SIDRA_GATEWAY_STATIC_CDN_ENDPOINT" $o }}
 {{- $_ := set $c "SIDRA_MEDIA_PROXY_CORS_ALLOWED_ORIGINS" $hostOrigin }}
 {{- $_ := set $c "SIDRA_PASSKEY_RP_ID" $v.domain }}

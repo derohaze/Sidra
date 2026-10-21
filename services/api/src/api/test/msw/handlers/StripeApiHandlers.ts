@@ -291,6 +291,11 @@ interface MockStripeInvoice {
 	status: 'draft' | 'open' | 'paid' | 'uncollectible' | 'void' | null;
 	period_start: number;
 	period_end: number;
+	lines?: {
+		data: Array<{period?: {start: number; end: number}}>;
+		has_more: boolean;
+		url: string;
+	};
 	parent: {
 		type: 'subscription_details';
 		subscription_details: {subscription: string};

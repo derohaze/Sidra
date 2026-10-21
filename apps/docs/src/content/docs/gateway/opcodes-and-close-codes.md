@@ -104,7 +104,7 @@ Opcode `12` reports a refused [Voice State Update](/gateway/commands/#voice-stat
 Sidra sends three codes.
 
 - `VOICE_P2P_CONSENT_REQUIRED` means the channel or call is peer-to-peer and the join did not send `p2p: true`. Ask the user, then send the join again with `p2p: true`.
-- `VOICE_P2P_UNAVAILABLE` means Sidra declined peer-to-peer for a join into a peer-to-peer channel or call. Abort the join and tell the user.
+- `VOICE_P2P_UNAVAILABLE` means Sidra declined peer-to-peer and could not provide a usable LiveKit grant for a join into a peer-to-peer channel or call. Abort the join and tell the user. When Sidra provides a LiveKit grant, it converts the existing mesh and admits the join instead.
 - `VOICE_CHANNEL_FULL` means the channel is at its `user_limit`, or the peer-to-peer mesh is at its participant cap. Abort the join and tell the user.
 
 Every other voice refusal sends no payload. [Peer-to-peer voice](/gateway/events/#peer-to-peer-voice) states when each of the first two codes is produced.

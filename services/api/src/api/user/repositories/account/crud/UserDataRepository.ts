@@ -13,11 +13,11 @@ import {User} from '@app/api/models/User';
 import {Users} from '@app/api/Tables';
 import {shiftGiftExtensionPastPremiumUntil} from '@app/api/user/GiftExtensionShift';
 import {isPendingDeletionBlocked} from '@app/api/user/services/PendingDeletionCoordinator';
+import {BACKGROUND_READ_TIMEOUT_MS} from '@pkgs/cassandra/src/Client';
 import {APIErrorCodes} from '@sidra/constants/src/ApiErrorCodes';
 import {DELETED_USER_ID, UserFlags} from '@sidra/constants/src/UserConstants';
 import {ConflictError} from '@sidra/errors/src/domains/core/ConflictError';
 import {UnknownUserError} from '@sidra/errors/src/domains/user/UnknownUserError';
-import {BACKGROUND_READ_TIMEOUT_MS} from '@pkgs/cassandra/src/Client';
 
 const SIDRA_BOT_USER_ID = 0n;
 const FETCH_USERS_BY_IDS_CQL = Users.selectCql({
@@ -168,6 +168,26 @@ export class UserDataRepository {
 		};
 		await emitAccountChangedIfRelevant(previousData, updatedData);
 		return {finalVersion: result.finalVersion, previousData, updatedData};
+	}
+
+	async compareAndSetAcls(
+		user: User,
+		acls: Set<string>,
+	): Promise<{previousData: UserRow; updatedData: UserRow} | null> {
+		assertWritableUserId(user.id);
+		const previousData = user.toRow();
+		const version = nextVersion(user.version);
+		const applied = await executeConditional(
+			Users.conditionalPatchByPk(
+				{user_id: user.id},
+				{acls: Db.set(acls), version: Db.set(version)},
+				{version: user.version},
+			),
+		);
+		if (!applied) return null;
+		const updatedData = {...previousData, acls, version};
+		await emitAccountChangedIfRelevant(previousData, updatedData);
+		return {previousData, updatedData};
 	}
 
 	async patchDeletion(

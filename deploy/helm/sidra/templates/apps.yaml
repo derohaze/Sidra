@@ -77,8 +77,8 @@ spec:
   "waitFor" (include "onsidra.comWaitFor" (dict "root" . "usesNats" true) | fromJsonArray)
   "probes" (dict "startup" (merge (deepCopy $pushCheck) (dict "periodSeconds" 10 "timeoutSeconds" 5 "failureThreshold" 12)) "liveness" (merge (deepCopy $pushCheck) $check) "readiness" (merge (deepCopy $pushCheck) $check))) }}
 
-{{- include "onsidra.com" (dict "root" . "name" "admin" "component" "admin" "w" $v.admin "image" "sidra-admin" "port" 8080
-  "env" (list (dict "name" "SIDRA_ADMIN_PORT" "value" "8080") (dict "name" "SIDRA_ADMIN_BASE_PATH" "value" $v.adminBasePath) (dict "name" "SIDRA_API_ENDPOINT" "value" "http://api:8080") (dict "name" "SIDRA_STATIC_CDN_ENDPOINT" "value" $o))
+{{- include "onsidra.com" (dict "root" . "name" "admin" "component" "admin" "w" $v.admin "image" "sidra-admin" "port" 3020
+  "env" (list (dict "name" "SIDRA_ADMIN_PORT" "value" "3020") (dict "name" "SIDRA_API_ENDPOINT" "value" "http://api:8080") (dict "name" "SIDRA_STATIC_CDN_ENDPOINT" "value" $o))
   "probes" $healthProbes) }}
 
 {{- $ready := merge (dict "path" "/_ready") $http }}

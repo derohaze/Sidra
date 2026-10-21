@@ -13,9 +13,12 @@ port: 443
 # It wins over those three in every derived URL.
 publicOrigin: ""
 
-# The path the admin panel is served under, with a leading slash and no
-# trailing slash.
-adminBasePath: /admin
+# The admin console's separate public hostname. Empty uses admin.<domain>.
+adminDomain: ""
+
+# Address the edge uses to reach the admin service. Change it to a reachable
+# host:port when the admin service runs outside the cluster.
+adminUpstream: admin:3020
 
 # A contact address. It becomes SIDRA_VAPID_EMAIL for web push and the ACME
 # account email. Empty uses admin@<domain> for web push and no ACME email.

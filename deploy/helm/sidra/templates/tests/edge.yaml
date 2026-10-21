@@ -25,17 +25,19 @@ spec:
         - -c
         - |
           for i in $(seq 1 30); do
-            if wget -q -O /dev/null http://edge:8080/_health && wget -q -O - --header "Host: $DOMAIN" http://edge:8080/.well-known/sidra > /tmp/discovery && grep -q "$DOMAIN" /tmp/discovery; then
-              echo "edge and discovery answer for $DOMAIN"
+            if wget -q -O /dev/null http://edge:8080/_health && wget -q -O - --header "Host: $DOMAIN" http://edge:8080/.well-known/sidra > /tmp/discovery && grep -q "$DOMAIN" /tmp/discovery && wget -q -O /tmp/admin-health --header "Host: $ADMIN_DOMAIN" http://edge:8080/_health && grep -q '"status":"ok"' /tmp/admin-health; then
+              echo "edge and discovery answer for $DOMAIN; admin answers for $ADMIN_DOMAIN"
               exit 0
             fi
             sleep 2
           done
-          echo "edge or discovery did not answer for $DOMAIN within 60 seconds" >&2
+          echo "edge, discovery or admin did not answer for $DOMAIN and $ADMIN_DOMAIN within 60 seconds" >&2
           exit 1
       env:
         - name: DOMAIN
           value: {{ .Values.domain | quote }}
+        - name: ADMIN_DOMAIN
+          value: {{ include "sidra.adminDomain" . | quote }}
       resources:
         requests:
           cpu: 10m

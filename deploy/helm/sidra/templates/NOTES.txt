@@ -1,13 +1,15 @@
 {{- include "sidra.validate" . }}
 {{- $v := .Values }}
 {{- $o := include "sidra.origin" . }}
+{{- $adminOrigin := include "sidra.adminOrigin" . }}
+{{- $adminDomain := include "sidra.adminDomain" . }}
 Sidra is installing in namespace {{ .Release.Namespace }}. Run one release per namespace.
 
 Open {{ $o }} once every pod is ready:
 
   kubectl -n {{ .Release.Namespace }} get pods
 
-The admin panel is at {{ $o }}{{ $v.adminBasePath }}.
+The admin panel is at {{ $adminOrigin }}.
 
 The setup wizard asks for the setup token before it creates the admin account:
 
@@ -18,16 +20,16 @@ A Secret with no SIDRA_SETUP_TOKEN has a token the API wrote to its log once:
   kubectl -n {{ .Release.Namespace }} logs deployment/api | grep -i 'setup token'
 {{- if eq $v.edge.expose "loadBalancer" }}
 
-Point DNS for {{ $v.domain }} at the external address of the edge-public Service:
+Point DNS for {{ $v.domain }} and {{ $adminDomain }} at the external address of the edge-public Service:
 
   kubectl -n {{ .Release.Namespace }} get service edge-public
 {{- else if eq $v.edge.expose "none" }}
 
 Nothing exposes the instance yet. Send your proxy or tunnel to the Service edge
-on port 8080, with the Host header {{ $v.domain }}.
+on port 8080, with the Host header {{ $v.domain }} for the web app and {{ $adminDomain }} for admin.
 {{- else }}
 
-Point DNS for {{ $v.domain }} at your {{ ternary "ingress controller" "gateway" (eq $v.edge.expose "ingress") }}. Its Service needs
+Point DNS for {{ $v.domain }} and {{ $adminDomain }} at your {{ ternary "ingress controller" "gateway" (eq $v.edge.expose "ingress") }}. Its Service needs
 externalTrafficPolicy Local or the PROXY protocol, or every client shares one IP
 and registration hits its per-IP limit.
 {{- end }}

@@ -8,10 +8,7 @@ import {SERVER_MUTE_ATTRIBUTE} from '@app/api/infrastructure/LiveKitService';
 import {isDMRoom, parseParticipantMetadataWithRaw, parseRoomName} from '@app/api/infrastructure/VoiceRoomContext';
 import {Logger} from '@app/api/Logger';
 import type {VoiceTopology} from '@app/api/voice/VoiceTopology';
-import {
-	FREE_TIER_SCREEN_SHARE_MAX_HEIGHT,
-	FREE_TIER_SCREEN_SHARE_MAX_WIDTH,
-} from '@sidra/constants/src/LimitConstants';
+import {FREE_TIER_SCREEN_SHARE_MAX_HEIGHT, FREE_TIER_SCREEN_SHARE_MAX_WIDTH} from '@sidra/constants/src/LimitConstants';
 import type {WebhookEvent} from 'livekit-server-sdk';
 import {TrackSource, WebhookReceiver} from 'livekit-server-sdk';
 
@@ -527,7 +524,8 @@ export class LiveKitWebhookService {
 		}
 		const {width, height} = track;
 		const geometryKnown = Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0;
-		if (geometryKnown && width <= FREE_TIER_SCREEN_SHARE_MAX_WIDTH && height <= FREE_TIER_SCREEN_SHARE_MAX_HEIGHT) {
+		const pixelBudget = FREE_TIER_SCREEN_SHARE_MAX_WIDTH * FREE_TIER_SCREEN_SHARE_MAX_HEIGHT;
+		if (geometryKnown && width * height <= pixelBudget) {
 			return;
 		}
 		Logger.warn(
@@ -538,8 +536,7 @@ export class LiveKitWebhookService {
 				height,
 				geometryKnown,
 				entitlementUnknown: isPremium === null,
-				maxWidth: FREE_TIER_SCREEN_SHARE_MAX_WIDTH,
-				maxHeight: FREE_TIER_SCREEN_SHARE_MAX_HEIGHT,
+				maxPixels: pixelBudget,
 			},
 			geometryKnown
 				? 'Muting video published above the free-tier ceiling'
@@ -577,7 +574,8 @@ export class LiveKitWebhookService {
 			}
 		}
 		Logger.error(
-			{participantIdentity, trackSid, userId: userId.toString()},				'Premium state could not be resolved after a retry; failing closed and muting the video track',
+			{participantIdentity, trackSid, userId: userId.toString()},
+			'Premium state could not be resolved after a retry; failing closed and muting the video track',
 		);
 		return null;
 	}

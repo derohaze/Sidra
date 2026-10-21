@@ -33,6 +33,8 @@ interface InvoicePeriod {
 	subscriptionId: string;
 	periodStart: number;
 	periodEnd: number;
+	headerPeriodStart?: number;
+	headerPeriodEnd?: number;
 }
 
 function stripeInvoiceHandlers(invoices: Record<string, InvoicePeriod>) {
@@ -43,8 +45,13 @@ function stripeInvoiceHandlers(invoices: Record<string, InvoicePeriod>) {
 				{
 					customer: CUSTOMER_ID,
 					subscriptionId: period.subscriptionId,
-					period_start: period.periodStart,
-					period_end: period.periodEnd,
+					period_start: period.headerPeriodStart ?? period.periodStart,
+					period_end: period.headerPeriodEnd ?? period.periodEnd,
+					lines: {
+						data: [{period: {start: period.periodStart, end: period.periodEnd}}],
+						has_more: false,
+						url: `/v1/invoices/${invoiceId}/lines`,
+					},
 					amount_paid: 2500,
 					amount_due: 2500,
 					status: 'paid' as const,
@@ -197,6 +204,42 @@ describe('Stripe refund entitlement policy', () => {
 		expect(user!.premiumUntil!.getTime()).toBeLessThanOrEqual(Date.now());
 		const payment = await paymentRepository.getPaymentByPaymentIntent(CURRENT_PAYMENT_INTENT_ID);
 		expect(payment!.status).toBe('refunded');
+	});
+
+	test('uses the paid subscription line period when invoice header dates differ', async () => {
+		const periodStart = nowSeconds() - 5 * SECONDS_PER_DAY;
+		const periodEnd = new Date(Date.now() + 25 * SECONDS_PER_DAY * 1000);
+		const stripe = stripeInvoiceHandlers({
+			[CURRENT_INVOICE_ID]: {
+				subscriptionId: CURRENT_SUBSCRIPTION_ID,
+				periodStart,
+				periodEnd: Math.floor(periodEnd.getTime() / 1000),
+				headerPeriodStart: nowSeconds() - 45 * SECONDS_PER_DAY,
+				headerPeriodEnd: nowSeconds() - 15 * SECONDS_PER_DAY,
+			},
+		});
+		server.use(...stripe.handlers);
+		const {userId} = await createSubscriber({premiumUntil: periodEnd});
+		await createSubscriptionPayment({
+			userId,
+			checkoutSessionId: 'cs_refund_policy_line_period',
+			paymentIntentId: CURRENT_PAYMENT_INTENT_ID,
+			invoiceId: CURRENT_INVOICE_ID,
+			subscriptionId: CURRENT_SUBSCRIPTION_ID,
+		});
+
+		await sendStripeWebhook(
+			harness,
+			chargeRefundedEvent({
+				eventId: 'evt_refund_policy_line_period',
+				chargeId: CURRENT_CHARGE_ID,
+				paymentIntentId: CURRENT_PAYMENT_INTENT_ID,
+			}),
+		);
+
+		expect(stripe.spies.cancelledSubscriptions).toEqual([CURRENT_SUBSCRIPTION_ID]);
+		const user = await new UserRepository().findUnique(userId);
+		expect(user!.premiumType).toBe(UserPremiumTypes.NONE);
 	});
 
 	test('keeps premium after a partial refund and does not cancel the subscription', async () => {

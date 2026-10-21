@@ -26,6 +26,27 @@ handle_join_internal(
     UserId, VoiceState, SessionId, SessionPid, ConnectionId, MaxParticipants, State
 ) ->
     case join_violation(UserId, VoiceState, MaxParticipants, State) of
+        {error, voice_p2p_consent_required} = Error ->
+            case voice_p2p:is_p2p(VoiceState) of
+                true ->
+                    {reply, Error, State};
+                false ->
+                    ConvertedState = convert_to_sfu([], State),
+                    case join_violation(UserId, VoiceState, MaxParticipants, ConvertedState) of
+                        ok ->
+                            NewState = admit_join(
+                                UserId,
+                                VoiceState,
+                                SessionId,
+                                SessionPid,
+                                pending_connection_id(ConnectionId, VoiceState),
+                                ConvertedState
+                            ),
+                            {reply, ok, NewState};
+                        {error, ErrorAtom} ->
+                            {reply, {error, ErrorAtom}, ConvertedState}
+                    end
+            end;
         {error, ErrorAtom} ->
             {reply, {error, ErrorAtom}, State};
         ok ->

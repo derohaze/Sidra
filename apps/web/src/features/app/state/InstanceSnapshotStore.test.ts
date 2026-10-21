@@ -236,7 +236,7 @@ describe('runtimeSnapshotFromDiscovery', () => {
 			},
 			setup: {
 				configured: false,
-				admin_url: 'https://q.test/admin',
+				admin_url: 'https://admin.q.test',
 				account_identity_locked: true,
 				setup_token_required: true,
 			},

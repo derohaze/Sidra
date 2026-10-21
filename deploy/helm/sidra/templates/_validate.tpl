@@ -11,8 +11,12 @@
 {{- if and $v.publicOrigin (not (regexMatch "^https?://[^/]+$" (trimSuffix "/" $v.publicOrigin))) }}
 {{- fail "publicOrigin must be a scheme, host and optional port, for example https://chat.example.com" }}
 {{- end }}
-{{- if not (regexMatch "^/[^/].*[^/]$|^/[^/]$" $v.adminBasePath) }}
-{{- fail "adminBasePath must start with a slash and must not end with one, for example /admin" }}
+{{- $adminDomain := include "sidra.adminDomain" . }}
+{{- if not (regexMatch "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$" $adminDomain) }}
+{{- fail "adminDomain must be a lowercase public hostname, for example admin.chat.example.com" }}
+{{- end }}
+{{- if eq $adminDomain $v.domain }}
+{{- fail "adminDomain must be different from domain so the admin console stays separate" }}
 {{- end }}
 {{- $extra := $v.secrets.extra | default dict }}
 {{- if and (not $v.postgres.enabled) (not $v.postgres.external.host) (not (get $extra "SIDRA_POSTGRES_URL")) (not $v.secrets.existingSecret) }}

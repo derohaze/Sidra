@@ -11,19 +11,20 @@ import {Logger} from '@app/api/Logger';
 import {getBillingRepository} from '@app/api/middleware/ServiceRegistry';
 import type {GiftCode} from '@app/api/models/GiftCode';
 import type {User} from '@app/api/models/User';
+import {getInvoiceLatestLinePeriodEnd, getInvoiceLatestLinePeriodStart} from '@app/api/stripe/StripeSubscriptionPeriod';
 import {extractId} from '@app/api/stripe/StripeUtils';
-import {evaluateRefundEntitlementAction} from '@app/api/stripe/services/RefundRevocationPolicy';
 import {shouldBlockFurtherPurchases} from '@app/api/stripe/services/RefundAllowance';
+import {evaluateRefundEntitlementAction} from '@app/api/stripe/services/RefundRevocationPolicy';
 import type {StripeGiftReversalHandler} from '@app/api/stripe/services/StripeGiftReversalHandler';
 import type {StripePaymentFraudService} from '@app/api/stripe/services/StripePaymentFraudService';
 import type {StripeSubscriptionService} from '@app/api/stripe/services/StripeSubscriptionService';
 import type {UserRepository} from '@app/api/user/repositories/UserRepository';
 import {clearPendingDeletion} from '@app/api/user/services/PendingDeletionCoordinator';
 import {dispatchUserUpdate} from '@app/api/user/UserMappers';
+import type {IEmailService} from '@pkgs/email/src/IEmailService';
 import {DeletionReasons} from '@sidra/constants/src/Core';
 import {PremiumFlags, UserFlags} from '@sidra/constants/src/UserConstants';
 import {StripeError} from '@sidra/errors/src/domains/payment/StripeError';
-import type {IEmailService} from '@pkgs/email/src/IEmailService';
 import type Stripe from 'stripe';
 
 type StripeInvoiceWithPayments = Stripe.Invoice & {
@@ -340,12 +341,14 @@ export class StripeDisputeWebhookHandler {
 			);
 			return null;
 		}
+		const refundedPeriodStart = getInvoiceLatestLinePeriodStart(invoice);
+		const refundedPeriodEnd = getInvoiceLatestLinePeriodEnd(invoice);
 		const decision = evaluateRefundEntitlementAction({
 			isFullRefund: this.isFullRefund(charge),
 			refundedSubscriptionId: extractId(invoice.parent?.subscription_details?.subscription ?? null),
 			currentSubscriptionId: user.stripeSubscriptionId,
-			refundedPeriodStartSeconds: invoice.period_start ?? null,
-			refundedPeriodEndSeconds: invoice.period_end ?? null,
+			refundedPeriodStartSeconds: refundedPeriodStart ? Math.floor(refundedPeriodStart.getTime() / 1000) : null,
+			refundedPeriodEndSeconds: refundedPeriodEnd ? Math.floor(refundedPeriodEnd.getTime() / 1000) : null,
 			nowMs: Date.now(),
 		});
 		if (!decision.revoke) {
@@ -422,8 +425,7 @@ export class StripeDisputeWebhookHandler {
 				const entryPaymentIntentId = extractId(entry.payment?.payment_intent ?? null);
 				const entryChargeId = extractId(entry.payment?.charge ?? null);
 				return (
-					(paymentIntentId != null && entryPaymentIntentId === paymentIntentId) ||
-					entryChargeId === paymentChargeId
+					(paymentIntentId != null && entryPaymentIntentId === paymentIntentId) || entryChargeId === paymentChargeId
 				);
 			});
 			if (matched) {

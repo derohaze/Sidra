@@ -176,6 +176,34 @@ describe('LiveKitWebhookService free video ceiling', () => {
 		expect(mutePublishedTrack).not.toHaveBeenCalled();
 	});
 
+	it.each([
+		{width: 1024, height: 768},
+		{width: 768, height: 1024},
+	])(
+		'leaves an aspect-ratio-fitted screen share within the pixel budget alone ($width x $height)',
+		async (dimensions) => {
+			const {service, mutePublishedTrack} = trackHarness(async () => false);
+
+			await service.processEvent({
+				event: trackPublished(TrackSource.SCREEN_SHARE, {}, dimensions),
+				apiKey: 'key',
+			});
+
+			expect(mutePublishedTrack).not.toHaveBeenCalled();
+		},
+	);
+
+	it('mutes a screen share that exceeds the free pixel budget', async () => {
+		const {service, mutePublishedTrack} = trackHarness(async () => false);
+
+		await service.processEvent({
+			event: trackPublished(TrackSource.SCREEN_SHARE, {}, {width: 1080, height: 1080}),
+			apiKey: 'key',
+		});
+
+		expect(mutePublishedTrack).toHaveBeenCalledTimes(1);
+	});
+
 	it('leaves an over-ceiling screen share alone for a premium account', async () => {
 		const {service, mutePublishedTrack} = trackHarness(async () => true);
 

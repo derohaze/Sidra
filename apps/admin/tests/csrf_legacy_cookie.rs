@@ -28,6 +28,35 @@ struct TestApp {
 }
 
 #[tokio::test]
+async fn admin_dashboard_is_at_root_and_not_under_the_platform_prefix() {
+    let router = build_router(production_config("http://127.0.0.1:1".to_owned()));
+
+    let root = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(root.status(), StatusCode::SEE_OTHER);
+    assert_eq!(root.headers().get(header::LOCATION).unwrap(), "/auth/start");
+
+    let old_prefix = router
+        .oneshot(
+            Request::builder()
+                .uri("/admin")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(old_prefix.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
 async fn clean_browser_can_submit_an_action() {
     let app = setup().await;
     let cookie = app.session_cookie.clone();
