@@ -46,20 +46,5 @@ services:
       retries: 10
       start_period: 10s
 
-  # Shows "Sidra" instead of the upstream name in the prebuilt admin panel (see services/profile/service/admin-proxy.ts).
-  sidra-admin:
-    image: oven/bun:1-alpine
-    restart: ${SIDRA_RESTART_POLICY:-unless-stopped}
-    networks: [sidra]
-    working_dir: /app
-    command: ["bun", "run", "/app/admin-proxy.ts"]
-    environment:
-      PORT: "3001"
-      SIDRA_ADMIN_UPSTREAM: http://admin:8080
-    volumes:
-      - ../../services/profile/service:/app:ro
-    depends_on:
-      admin: {condition: service_started}
-
 volumes:
   sidra-data:

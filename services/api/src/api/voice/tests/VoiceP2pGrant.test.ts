@@ -10,7 +10,7 @@ import {
 	type UserID,
 } from '@app/api/BrandedTypes';
 import {Config} from '@app/api/Config';
-import {createChannel, createGuild} from '@app/api/guild/tests/GuildTestUtils';
+import {acceptInvite, createChannel, createChannelInvite, createGuild} from '@app/api/guild/tests/GuildTestUtils';
 import {
 	getChannelRepository,
 	getGuildRepository,
@@ -47,14 +47,76 @@ function createVoiceService(): VoiceService {
 	);
 }
 
+function createVoiceServiceWithSfuFallback(): VoiceService {
+	const restrictions = {
+		vipOnly: false,
+		requiredGuildFeatures: new Set<string>(),
+		allowedGuildIds: new Set<GuildID>(),
+		allowedUserIds: new Set<UserID>(),
+	};
+	const region = {
+		id: 'us-east',
+		name: 'US East',
+		emoji: '🌎',
+		latitude: 0,
+		longitude: 0,
+		isDefault: true,
+		vipOnly: false,
+		requiredGuildFeatures: [],
+		restrictions,
+		isAccessible: true,
+		serverCount: 1,
+		activeServerCount: 1,
+	};
+	const server = {
+		regionId: region.id,
+		serverId: 'us-east-server-1',
+		endpoint: 'wss://voice.example',
+		apiKey: 'test-key',
+		apiSecret: 'test-secret',
+		latitude: null,
+		longitude: null,
+		isActive: true,
+		softConnectionLimit: null,
+		restrictions,
+	};
+	const liveKitService = {
+		getDefaultRegionId: () => region.id,
+		getServer: () => server,
+		createToken: async () => ({token: 'sfu-token', endpoint: server.endpoint}),
+	};
+	const voiceAvailabilityService = {
+		getAvailableRegions: () => [region],
+		getAccessibleServersForRegion: () => [server],
+		getServerConnectionCounts: () => new Map<string, number>(),
+		selectServer: () => server,
+		isServerAccessible: () => true,
+	};
+	const voiceRoomStore = {
+		getPinnedRoomServer: async () => null,
+		pinRoomServer: async () => undefined,
+	};
+	return new VoiceService(
+		liveKitService as never,
+		getGuildRepository(),
+		getUserRepository(),
+		getChannelRepository(),
+		voiceRoomStore as never,
+		voiceAvailabilityService as never,
+		getInstanceConfigRepository(),
+	);
+}
+
 describe('VoiceService peer-to-peer grant', () => {
 	let harness: ApiTestHarness;
 	let voiceService: VoiceService;
+	let ownerToken: string;
 	let params: {guildId: GuildID; channelId: ChannelID; userId: UserID};
 	beforeEach(async () => {
 		harness = await createApiTestHarness();
 		voiceService = createVoiceService();
 		const account = await createTestAccount(harness);
+		ownerToken = account.token;
 		const guild = await createGuild(harness, account.token, 'P2P Guild');
 		const channel = await createChannel(harness, account.token, guild.id, 'voice', ChannelTypes.GUILD_VOICE);
 		// P2P is reserved for accounts entitled to uncapped video quality, because
@@ -173,6 +235,29 @@ describe('VoiceService peer-to-peer grant', () => {
 		await expect(
 			voiceService.getVoiceToken({...params, p2p: true, p2pInitiator: false, p2pParticipantCount: 1}),
 		).rejects.toThrow(SFU_PATH_REACHED);
+	});
+
+	test('returns an SFU grant when a free user joins after a premium P2P initiator', async () => {
+		await setConfig({enabled: true, included_user_ids: [params.userId.toString()]});
+		const service = createVoiceServiceWithSfuFallback();
+		const initiatorGrant = await service.getVoiceToken({...params, p2p: true, p2pInitiator: true});
+		expect(initiatorGrant).toMatchObject({p2p: true});
+
+		const freeAccount = await createTestAccount(harness);
+		const invite = await createChannelInvite(harness, ownerToken, params.channelId.toString());
+		await acceptInvite(harness, freeAccount.token, invite.code);
+		const joinerGrant = await service.getVoiceToken({
+			...params,
+			userId: createUserID(BigInt(freeAccount.userId)),
+			p2p: true,
+			p2pInitiator: false,
+			p2pParticipantCount: 2,
+		});
+		expect(joinerGrant).toMatchObject({
+			token: 'sfu-token',
+			endpoint: 'wss://voice.example',
+		});
+		expect(joinerGrant).not.toHaveProperty('p2p');
 	});
 
 	test('takes the ordinary path when the gateway does not ask for peer-to-peer', async () => {

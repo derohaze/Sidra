@@ -15,12 +15,12 @@ import {
 } from '@app/api/user/repositories/account/crud/UserEmailOwnershipRepository';
 import {UserIndexRepository} from '@app/api/user/repositories/account/crud/UserIndexRepository';
 import {UserSearchRepository} from '@app/api/user/repositories/account/crud/UserSearchRepository';
+import type {IKVProvider} from '@pkgs/kv_client/src/IKVProvider';
 import {
 	extractPremiumFlagsFromLegacyUserFlags,
 	LEGACY_DEAD_USER_FLAGS_MASK,
 	LEGACY_PREMIUM_FLAGS_MASK,
 } from '@sidra/constants/src/UserConstants';
-import type {IKVProvider} from '@pkgs/kv_client/src/IKVProvider';
 
 export interface UserDeletionScheduleUpdate {
 	pending_deletion_at: Date | null;
@@ -117,6 +117,14 @@ export class UserAccountRepository {
 
 	async patchUpsert(userId: UserID, patchData: Partial<UserRow>, oldData?: UserRow | null): Promise<User> {
 		return this.patchAccount(userId, patchData, oldData);
+	}
+
+	async compareAndSetAcls(user: User, acls: Set<string>): Promise<User | null> {
+		const result = await this.dataRepo.compareAndSetAcls(user, acls);
+		if (!result) return null;
+		const updatedUser = new User(result.updatedData);
+		await this.searchRepo.updateUser(updatedUser);
+		return updatedUser;
 	}
 
 	async compareAndSetFlags(user: User, flags: bigint): Promise<User | null> {

@@ -32,7 +32,7 @@ const endpointScenarios: Array<EndpointScenario> = [
 			gateway: 'ws://localhost:8088/gateway',
 			media: 'http://localhost:8088/media',
 			static_cdn: 'https://cdn.example.com',
-			admin: 'http://localhost:8088/admin',
+			admin: 'http://admin.localhost:8088',
 			marketing: 'http://localhost:8088/marketing',
 			invite: 'http://localhost:8088/invite',
 			gift: 'http://localhost:8088/gift',

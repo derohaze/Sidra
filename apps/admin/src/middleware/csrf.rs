@@ -247,7 +247,7 @@ mod tests {
 
     #[tokio::test]
     async fn https_admin_endpoint_sets_a_host_prefixed_secure_cookie() {
-        let cookies = csrf_cookies("https://example.com/admin").await;
+        let cookies = csrf_cookies("https://example.com").await;
         assert!(
             cookies
                 .iter()
@@ -259,7 +259,7 @@ mod tests {
 
     #[tokio::test]
     async fn http_admin_endpoint_sets_a_plain_cookie_without_secure() {
-        let cookies = csrf_cookies("http://example.com/admin").await;
+        let cookies = csrf_cookies("http://example.com").await;
         assert!(
             cookies
                 .iter()
@@ -353,7 +353,7 @@ mod tests {
     #[tokio::test]
     async fn a_post_without_a_csrf_token_is_rejected() {
         let status = action_status_with_submitted_token(
-            "https://admin.example.test/admin",
+            "https://admin.example.test",
             "https://admin.example.test",
             None,
         )
@@ -364,7 +364,7 @@ mod tests {
     #[tokio::test]
     async fn a_post_with_a_foreign_csrf_token_is_rejected() {
         let status = action_status_with_submitted_token(
-            "https://admin.example.test/admin",
+            "https://admin.example.test",
             "https://admin.example.test",
             Some("not-the-issued-token"),
         )
@@ -374,7 +374,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_get_does_not_require_a_csrf_token() {
-        let state = state_with_admin_endpoint("https://admin.example.test/admin");
+        let state = state_with_admin_endpoint("https://admin.example.test");
         let app = Router::new()
             .route("/", get(|| async { "ok" }))
             .layer(from_fn_with_state(state, csrf_protection));
@@ -402,7 +402,7 @@ mod tests {
     #[tokio::test]
     async fn a_matching_origin_passes_the_same_site_check() {
         let status = action_status(
-            "https://admin.example.test/admin",
+            "https://admin.example.test",
             "https://admin.example.test",
         )
         .await;
@@ -412,7 +412,7 @@ mod tests {
     #[tokio::test]
     async fn a_matching_origin_on_a_non_default_port_passes_the_same_site_check() {
         let status = action_status(
-            "https://admin.example.test:19080/admin",
+            "https://admin.example.test:19080",
             "https://admin.example.test:19080",
         )
         .await;
@@ -422,7 +422,7 @@ mod tests {
     #[tokio::test]
     async fn a_foreign_origin_fails_the_same_site_check() {
         let status = action_status(
-            "https://admin.example.test:19080/admin",
+            "https://admin.example.test:19080",
             "https://evil.example.test:19080",
         )
         .await;
@@ -432,7 +432,7 @@ mod tests {
     #[tokio::test]
     async fn another_port_on_the_admin_host_fails_the_same_site_check() {
         let status = action_status(
-            "https://admin.example.test:19080/admin",
+            "https://admin.example.test:19080",
             "https://admin.example.test",
         )
         .await;
@@ -448,7 +448,7 @@ mod tests {
     #[tokio::test]
     async fn an_explicit_default_port_matches_a_portless_origin() {
         let status = action_status(
-            "https://admin.example.test:443/admin",
+            "https://admin.example.test:443",
             "https://admin.example.test",
         )
         .await;
@@ -459,7 +459,7 @@ mod tests {
     fn oauth2_callback_is_exempt() {
         let exempt = IGNORED_PATH_SUFFIXES
             .iter()
-            .any(|s| "/admin/oauth2_callback".ends_with(s));
+            .any(|s| "/oauth2_callback".ends_with(s));
         assert!(exempt, "oauth2_callback must be exempt");
     }
 
@@ -467,7 +467,7 @@ mod tests {
     fn auth_start_is_exempt() {
         let exempt = IGNORED_PATH_SUFFIXES
             .iter()
-            .any(|s| "/admin/auth/start".ends_with(s));
+            .any(|s| "/auth/start".ends_with(s));
         assert!(exempt, "auth/start must be exempt");
     }
 
@@ -475,7 +475,7 @@ mod tests {
     fn normal_path_not_exempt() {
         let exempt = IGNORED_PATH_SUFFIXES
             .iter()
-            .any(|s| "/admin/users".ends_with(s));
+            .any(|s| "/users".ends_with(s));
         assert!(!exempt, "normal path must not be exempt");
     }
 }

@@ -11,61 +11,59 @@
 :{$PORT:8080} {
 	encode zstd gzip
 
-	handle /_health {
-		respond "OK" 200
-	}
-
-	handle_path /api/* {
-		reverse_proxy api:8080
-	}
-
-	handle /gateway {
-		rewrite * /
-		reverse_proxy gateway:8080
-	}
-
-	handle_path /gateway/* {
-		reverse_proxy gateway:8080
-	}
-
-	handle_path /media/* {
-		reverse_proxy media-proxy:8080
-	}
-
-	handle_path /livekit/* {
-		reverse_proxy livekit:7880
-	}
-
-	handle_path /sidra/* {
-		reverse_proxy sidra:3000
-	}
-
-	handle /admin {
-		rewrite * /
-		reverse_proxy sidra:3001
-	}
-
-	handle_path /admin/* {
-		reverse_proxy sidra:3001
-	}
-
-	@staticAssets path /web/* /emoji/* /libs/* /avatars/* /app-badges/* /desktop/*
-	handle @staticAssets {
-		root * /srv/sidra-static
-		header {
-			X-Content-Type-Options nosniff
-			Access-Control-Allow-Origin *
-			Cache-Control "public, max-age=3600, must-revalidate"
+	route {
+		@admin host {$SIDRA_ADMIN_DOMAIN:admin.onsidra.com}
+		handle @admin {
+			reverse_proxy {$SIDRA_ADMIN_UPSTREAM:admin:3020}
 		}
-		file_server
-	}
 
-	handle /.well-known/sidra {
-		reverse_proxy api:8080
-	}
+		handle /_health {
+			respond "OK" 200
+		}
 
-	handle {
-		reverse_proxy app-proxy:8080
+		handle_path /api/* {
+			reverse_proxy api:8080
+		}
+
+		handle /gateway {
+			rewrite * /
+			reverse_proxy gateway:8080
+		}
+
+		handle_path /gateway/* {
+			reverse_proxy gateway:8080
+		}
+
+		handle_path /media/* {
+			reverse_proxy media-proxy:8080
+		}
+
+		handle_path /livekit/* {
+			reverse_proxy livekit:7880
+		}
+
+		handle_path /sidra/* {
+			reverse_proxy sidra:3000
+		}
+
+		@staticAssets path /web/* /emoji/* /libs/* /avatars/* /app-badges/* /desktop/*
+		handle @staticAssets {
+			root * /srv/sidra-static
+			header {
+				X-Content-Type-Options nosniff
+				Access-Control-Allow-Origin *
+				Cache-Control "public, max-age=3600, must-revalidate"
+			}
+			file_server
+		}
+
+		handle /.well-known/sidra {
+			reverse_proxy api:8080
+		}
+
+		handle {
+			reverse_proxy app-proxy:8080
+		}
 	}
 }
 

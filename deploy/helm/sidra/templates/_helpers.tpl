@@ -53,6 +53,21 @@ helm.sh/chart: {{ include "sidra.chart" .root }}
 {{- end }}
 {{- end }}
 
+{{- define "sidra.adminDomain" -}}
+{{- .Values.adminDomain | default (printf "admin.%s" .Values.domain) -}}
+{{- end }}
+
+{{- define "sidra.adminOrigin" -}}
+{{- $v := .Values }}
+{{- $adminDomain := include "sidra.adminDomain" . }}
+{{- $defaultPort := ternary 443 80 (eq $v.scheme "https") }}
+{{- if eq (int $v.port) $defaultPort }}
+{{- printf "%s://%s" $v.scheme $adminDomain }}
+{{- else }}
+{{- printf "%s://%s:%d" $v.scheme $adminDomain (int $v.port) }}
+{{- end }}
+{{- end }}
+
 {{- define "sidra.secretName" -}}
 {{- .Values.secrets.existingSecret | default "sidra-env" }}
 {{- end }}

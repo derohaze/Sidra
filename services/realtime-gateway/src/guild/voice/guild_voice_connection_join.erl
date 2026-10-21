@@ -205,8 +205,21 @@ build_join_reply(Decision, {ok, TokenData}, #{state := State} = Build) ->
                 State
             );
         sfu ->
-            build_new_voice_state(Build#{token_data => TokenData})
+            build_new_voice_state(
+                (maybe_convert_declined_joiner_to_sfu(Decision, Build))#{
+                    token_data => TokenData
+                }
+            )
     end.
+
+-spec maybe_convert_declined_joiner_to_sfu(voice_p2p:join_decision(), map()) -> map().
+maybe_convert_declined_joiner_to_sfu(
+    {p2p, joiner, _Count}, #{context := Context, state := State} = Build
+) ->
+    ChannelId = maps:get(channel_id, Context),
+    Build#{state => guild_voice_region:switch_to_sfu_for_join_fallback(ChannelId, State)};
+maybe_convert_declined_joiner_to_sfu(_Decision, Build) ->
+    Build.
 
 -spec activate_p2p_voice_state(voice_state(), [map()], guild_state()) ->
     {reply, map(), guild_state()}.

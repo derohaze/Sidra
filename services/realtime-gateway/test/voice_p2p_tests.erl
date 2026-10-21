@@ -79,6 +79,18 @@ admit_test() ->
     ?assertEqual(Grant, voice_p2p:admit({p2p, joiner, 3}, Grant)),
     ?assertEqual(sfu, voice_p2p:admit({p2p, initiator, 1}, Token)),
     ?assertEqual({reject, voice_p2p_unavailable}, voice_p2p:admit({p2p, joiner, 3}, Token)),
+    ?assertEqual(sfu, voice_p2p:admit({p2p, joiner, 3}, sfu)),
+    ?assertEqual(
+        sfu,
+        voice_p2p:admit(
+            {p2p, joiner, 3},
+            #{
+                token => <<"tok">>,
+                endpoint => <<"wss://voice.example">>,
+                connection_id => <<"conn">>
+            }
+        )
+    ),
     ?assertEqual(sfu, voice_p2p:admit(sfu, Token)),
     ?assertEqual({reject, voice_token_failed}, voice_p2p:admit(sfu, Grant)).
 

@@ -100,6 +100,15 @@ admit({p2p, _Role, _Count}, {p2p, _ConnectionId, _IceServers, _MaxParticipants} 
     Grant;
 admit({p2p, _Role, _Count}, {declined, ErrorAtom}) ->
     {reject, ErrorAtom};
+admit({p2p, joiner, _Count}, sfu) ->
+    sfu;
+admit(
+    {p2p, joiner, _Count},
+    #{token := Token, endpoint := Endpoint, connection_id := ConnectionId}
+) when
+    is_binary(Token), is_binary(Endpoint), is_binary(ConnectionId)
+->
+    sfu;
 admit({p2p, initiator, _Count}, _Token) ->
     sfu;
 admit({p2p, joiner, _Count}, _Token) ->

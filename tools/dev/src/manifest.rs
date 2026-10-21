@@ -88,13 +88,6 @@ pub const PROXY_ROUTES: &[ProxyRoute] = &[
         alternate_ports: &[],
     },
     ProxyRoute {
-        prefix: "/admin",
-        host: LOOPBACK_HOST,
-        port: ADMIN_PORT,
-        strip_prefix: true,
-        alternate_ports: &[],
-    },
-    ProxyRoute {
         prefix: "/assets",
         host: LOOPBACK_HOST,
         port: APP_PORT,

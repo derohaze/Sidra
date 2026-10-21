@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use sidra_common::config::{
-    env_value, normalize_base_path, normalize_public_endpoint_from_env, read_bool_env, read_env,
-    read_first_env, trim_trailing_slash,
+    env_value, normalize_public_endpoint_from_env, read_bool_env, read_env, read_first_env,
+    trim_trailing_slash,
 };
 
 const DEFAULT_ADMIN_OAUTH_CLIENT_ID: &str = "1234567890123456789";
@@ -36,7 +36,6 @@ pub struct ProxyConfig {
 
 impl AdminConfig {
     pub fn from_env() -> anyhow::Result<Self> {
-        let base_path = normalize_base_path(&read_env("SIDRA_ADMIN_BASE_PATH", ""));
         let admin_endpoint = normalize_public_endpoint_from_env(&trim_trailing_slash(&read_env(
             "SIDRA_ADMIN_ENDPOINT",
             "https://admin.onsidra.com",
@@ -57,7 +56,7 @@ impl AdminConfig {
                 .parse()
                 .unwrap_or(3020),
             secret_key_base,
-            base_path,
+            base_path: String::new(),
             api_endpoint: trim_trailing_slash(&read_env(
                 "SIDRA_API_ENDPOINT",
                 "https://api.onsidra.com",
@@ -220,17 +219,18 @@ mod tests {
         let config = config_from_env(&[
             ("SIDRA_BASE_DOMAIN", "sidra.example"),
             ("SIDRA_PUBLIC_PORT", "19080"),
-            ("SIDRA_ADMIN_ENDPOINT", "http://sidra.example/admin"),
+            ("SIDRA_ADMIN_BASE_PATH", "/admin"),
+            ("SIDRA_ADMIN_ENDPOINT", "http://sidra.example"),
             ("SIDRA_APP_ENDPOINT", "http://sidra.example"),
             ("SIDRA_MEDIA_ENDPOINT", "http://sidra.example/media"),
             ("SIDRA_STATIC_CDN_ENDPOINT", "https://cdn.example.net"),
             (
                 "SIDRA_ADMIN_OAUTH_REDIRECT_URI",
-                "http://sidra.example/admin/oauth2_callback",
+                "http://sidra.example/oauth2_callback",
             ),
         ]);
 
-        assert_eq!(config.admin_endpoint, "http://sidra.example:19080/admin");
+        assert_eq!(config.admin_endpoint, "http://sidra.example:19080");
         assert_eq!(config.media_endpoint, "http://sidra.example:19080/media");
         assert_eq!(config.web_app_endpoint, "http://sidra.example:19080");
         assert_eq!(config.static_cdn_endpoint, "https://cdn.example.net");
@@ -238,6 +238,8 @@ mod tests {
             config.oauth_redirect_uri,
             format!("{}/oauth2_callback", config.admin_endpoint)
         );
+        assert!(config.base_path.is_empty());
+        assert_eq!(config.port, 3020);
     }
 
     #[test]
@@ -245,23 +247,23 @@ mod tests {
         let config = config_from_env(&[
             ("SIDRA_BASE_DOMAIN", "sidra.example"),
             ("SIDRA_PUBLIC_PORT", "443"),
-            ("SIDRA_ADMIN_ENDPOINT", "https://sidra.example/admin"),
+            ("SIDRA_ADMIN_ENDPOINT", "https://sidra.example"),
             ("SIDRA_APP_ENDPOINT", "https://sidra.example"),
             ("SIDRA_MEDIA_ENDPOINT", "https://sidra.example/media"),
             ("SIDRA_STATIC_CDN_ENDPOINT", "https://sidra.example"),
             (
                 "SIDRA_ADMIN_OAUTH_REDIRECT_URI",
-                "https://sidra.example/admin/oauth2_callback",
+                "https://sidra.example/oauth2_callback",
             ),
         ]);
 
-        assert_eq!(config.admin_endpoint, "https://sidra.example/admin");
+        assert_eq!(config.admin_endpoint, "https://sidra.example");
         assert_eq!(config.media_endpoint, "https://sidra.example/media");
         assert_eq!(config.web_app_endpoint, "https://sidra.example");
         assert_eq!(config.static_cdn_endpoint, "https://sidra.example");
         assert_eq!(
             config.oauth_redirect_uri,
-            "https://sidra.example/admin/oauth2_callback"
+            "https://sidra.example/oauth2_callback"
         );
     }
 
@@ -270,15 +272,15 @@ mod tests {
         let config = config_from_env(&[
             ("SIDRA_BASE_DOMAIN", "sidra.example"),
             ("SIDRA_PUBLIC_PORT", "19080"),
-            ("SIDRA_ADMIN_ENDPOINT", "http://sidra.example/admin"),
+            ("SIDRA_ADMIN_ENDPOINT", "http://sidra.example"),
             (
                 "SIDRA_ADMIN_OAUTH_REDIRECT_URI",
-                "http://sidra.example/admin/oauth2_callback",
+                "http://sidra.example/oauth2_callback",
             ),
         ]);
 
         let api_admin_endpoint = sidra_common::config::normalize_public_endpoint(
-            "http://sidra.example/admin",
+            "http://sidra.example",
             "sidra.example",
             Some(19080),
         );

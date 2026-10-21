@@ -9,56 +9,54 @@
 {$SIDRA_EDGE_SITE_ADDRESS} {
 	encode {$SIDRA_EDGE_ENCODE:zstd gzip}
 
-	handle /_health {
-		respond "OK" 200
-	}
+	route {
+		@admin host {$SIDRA_ADMIN_DOMAIN}
+		handle @admin {
+			reverse_proxy {$SIDRA_ADMIN_UPSTREAM:admin:3020}
+		}
 
-	handle_path /api/* {
-		reverse_proxy api:8080
-	}
+		handle /_health {
+			respond "OK" 200
+		}
 
-	handle /gateway {
-		rewrite * /
-		reverse_proxy gateway:8080
-	}
+		handle_path /api/* {
+			reverse_proxy api:8080
+		}
 
-	handle_path /gateway/* {
-		reverse_proxy gateway:8080
-	}
+		handle /gateway {
+			rewrite * /
+			reverse_proxy gateway:8080
+		}
 
-	handle_path /media/* {
-		reverse_proxy media-proxy:8080
-	}
+		handle_path /gateway/* {
+			reverse_proxy gateway:8080
+		}
 
-	handle_path /livekit/* {
-		reverse_proxy livekit:7880
-	}
+		handle_path /media/* {
+			reverse_proxy media-proxy:8080
+		}
 
-	# Sidra sidecar (services/profile/service): profile effects and other Sidra-only per-user state.
-	handle_path /sidra/* {
-		reverse_proxy sidra-svc:3000
-	}
+		handle_path /livekit/* {
+			reverse_proxy livekit:7880
+		}
 
-	handle {$SIDRA_ADMIN_BASE_PATH:/admin} {
-		rewrite * /
-		reverse_proxy admin:8080
-	}
+		# Sidra sidecar (services/profile/service): profile effects and other Sidra-only per-user state.
+		handle_path /sidra/* {
+			reverse_proxy sidra-svc:3000
+		}
 
-	handle_path {$SIDRA_ADMIN_BASE_PATH:/admin}/* {
-		reverse_proxy admin:8080
-	}
+		@staticAssets path /web/* /emoji/* /libs/* /avatars/* /app-badges/* /desktop/*
+		handle @staticAssets {
+			reverse_proxy static-proxy:8080
+		}
 
-	@staticAssets path /web/* /emoji/* /libs/* /avatars/* /app-badges/* /desktop/*
-	handle @staticAssets {
-		reverse_proxy static-proxy:8080
-	}
+		handle /.well-known/sidra {
+			reverse_proxy api:8080
+		}
 
-	handle /.well-known/sidra {
-		reverse_proxy api:8080
-	}
-
-	handle {
-		reverse_proxy app-proxy:8080
+		handle {
+			reverse_proxy app-proxy:8080
+		}
 	}
 }
 

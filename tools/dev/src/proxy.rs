@@ -691,9 +691,10 @@ mod tests {
         assert_eq!(hmr.host, crate::manifest::LOOPBACK_HOST);
         assert_eq!(hmr.port, crate::manifest::APP_PORT);
         assert_eq!(rewrite_path("/ws?token=dev", hmr), "/ws?token=dev");
-        let admin = route_for_path("/admin/users");
-        assert_eq!(admin.prefix, "/admin");
-        assert_eq!(rewrite_path("/admin/users", admin), "/users");
+        let admin_path = route_for_path("/admin/users");
+        assert_eq!(admin_path.prefix, "/");
+        assert_eq!(admin_path.port, crate::manifest::APP_PROXY_PORT);
+        assert_eq!(rewrite_path("/admin/users", admin_path), "/admin/users");
         let absolute_gateway = route_for_path("https://dev.example.test/gateway?v=1&encoding=json");
         assert_eq!(absolute_gateway.prefix, "/gateway");
         assert_eq!(

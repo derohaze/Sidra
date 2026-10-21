@@ -536,8 +536,7 @@ fn build_fonts(manifest_dir: &Path, out_dir: &Path) {
          \x20*   ./{plex_license}\n\
          \x20*\n\
          \x20* Every url() below is relative, so it resolves against this stylesheet's own\n\
-         \x20* directory. That keeps the sheet correct under any SIDRA_ADMIN_BASE_PATH without\n\
-         \x20* the build having to know the runtime base path.\n\
+         \x20* directory, independent of the hostname serving the admin console.\n\
          \x20*/\n"
     ));
     for face in &faces {

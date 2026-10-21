@@ -5,7 +5,9 @@
 {{- $lb := eq $e.expose "loadBalancer" }}
 {{- $caddyfile := .Files.Get "files/Caddyfile" }}
 {{- $globalOptions := ternary (printf "email %s" $v.email) "" (and $lb (ne $v.email "")) }}
-{{- $siteAddress := ternary (printf "https://%s, :8080" $v.domain) ":8080" $lb }}
+{{- $adminDomain := include "sidra.adminDomain" . }}
+{{- $adminUpstream := $v.adminUpstream | default "admin:3020" }}
+{{- $siteAddress := ternary (printf "%s://%s, %s://%s, :8080" $v.scheme $v.domain $v.scheme $adminDomain) ":8080" $lb }}
 {{- $trusted := ternary "127.0.0.1/32" "private_ranges" $lb }}
 ---
 apiVersion: v1
@@ -81,7 +83,7 @@ spec:
         - name: edge
           image: {{ include "sidra.thirdPartyImage" $e.image }}
           imagePullPolicy: {{ $e.image.pullPolicy }}
-          {{- $edgeEnv := list (dict "name" "SIDRA_EDGE_SITE_ADDRESS" "value" $siteAddress) (dict "name" "SIDRA_EDGE_TRUSTED_PROXIES" "value" $trusted) (dict "name" "SIDRA_EDGE_GLOBAL_OPTIONS" "value" $globalOptions) (dict "name" "SIDRA_ADMIN_BASE_PATH" "value" $v.adminBasePath) }}
+          {{- $edgeEnv := list (dict "name" "SIDRA_EDGE_SITE_ADDRESS" "value" $siteAddress) (dict "name" "SIDRA_EDGE_TRUSTED_PROXIES" "value" $trusted) (dict "name" "SIDRA_EDGE_GLOBAL_OPTIONS" "value" $globalOptions) (dict "name" "SIDRA_ADMIN_DOMAIN" "value" $adminDomain) (dict "name" "SIDRA_ADMIN_UPSTREAM" "value" $adminUpstream) }}
           env:
             {{- include "sidra.envList" (dict "w" $e "env" $edgeEnv) | nindent 12 }}
           ports:
@@ -253,10 +255,21 @@ spec:
   tls:
     - hosts:
         - {{ $v.domain }}
+        - {{ $adminDomain }}
       secretName: {{ $tls.secretName }}
   {{- end }}
   rules:
     - host: {{ $v.domain }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: edge
+                port:
+                  name: http
+    - host: {{ $adminDomain }}
       http:
         paths:
           - path: /
@@ -281,6 +294,7 @@ spec:
     {{- toYaml $e.gateway.parentRefs | nindent 4 }}
   hostnames:
     - {{ $v.domain }}
+    - {{ $adminDomain }}
   rules:
     - matches:
         - path:

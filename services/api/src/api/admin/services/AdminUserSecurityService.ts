@@ -38,6 +38,7 @@ import type {EnforcementLimit} from '@sidra/constants/src/EnforcementReasons';
 import {PremiumFlags, UserFlags} from '@sidra/constants/src/UserConstants';
 import {ValidationErrorCodes} from '@sidra/constants/src/ValidationErrorCodes';
 import {AccessDeniedError} from '@sidra/errors/src/domains/core/AccessDeniedError';
+import {ConflictError} from '@sidra/errors/src/domains/core/ConflictError';
 import {InputValidationError} from '@sidra/errors/src/domains/core/InputValidationError';
 import {ServiceUnavailableError} from '@sidra/errors/src/domains/core/ServiceUnavailableError';
 import {EnforcementDecisionOwnsStateError} from '@sidra/errors/src/domains/moderation/EnforcementDecisionOwnsStateError';
@@ -477,13 +478,10 @@ export class AdminUserSecurityService {
 		// ACL strings are not authority and are ignored here.
 		requireGrantedAdminACLs(acls, filterKnownAdminACLs(user.acls));
 		requireGrantedAdminACLs(acls, data.acls);
-		const updatedUser = await userRepository.patchUpsert(
-			userId,
-			{
-				acls: new Set(data.acls),
-			},
-			user.toRow(),
-		);
+		const updatedUser = await userRepository.compareAndSetAcls(user, new Set(data.acls));
+		if (!updatedUser) {
+			throw new ConflictError({code: APIErrorCodes.CONFLICT, message: 'User ACLs changed during the update'});
+		}
 		await propagateUserUpdate(userUpdateDeps, user, updatedUser);
 		await auditService.createAuditLog({
 			adminUserId,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-use crate::manifest::{DEV_PROXY_PORT, LOCAL_APP_URL, LOOPBACK_HOST};
+use crate::manifest::{ADMIN_PORT, DEV_PROXY_PORT, LOCAL_APP_URL, LOOPBACK_HOST};
 use crate::paths::{DEV_STATE_DIR, ROOT, which};
 use crate::proc::wait_tcp;
 use anyhow::{Context, Result, bail};
@@ -60,7 +60,9 @@ pub fn public_url_env(public_url: &str) -> Result<Vec<(String, String)>> {
     let parsed = parse_public_url(public_url)?;
     let base = parsed.base_url.as_str();
     let gateway_base = format!("{}://{}", parsed.websocket_scheme, parsed.host);
-    let localhost_origins = "http://localhost,http://localhost:8088";
+    let localhost_origins = format!(
+        "http://localhost,http://localhost:{DEV_PROXY_PORT},http://localhost:{ADMIN_PORT}"
+    );
     Ok(vec![
         ("SIDRA_BASE_DOMAIN".to_owned(), parsed.host.clone()),
         ("SIDRA_PUBLIC_SCHEME".to_owned(), parsed.scheme.clone()),
@@ -84,7 +86,10 @@ pub fn public_url_env(public_url: &str) -> Result<Vec<(String, String)>> {
         ("SIDRA_S3_PUBLIC_ENDPOINT".to_owned(), base.to_owned()),
         ("SIDRA_S3_FORCE_PATH_STYLE".to_owned(), "true".to_owned()),
         ("SIDRA_STATIC_CDN_ENDPOINT".to_owned(), base.to_owned()),
-        ("SIDRA_ADMIN_ENDPOINT".to_owned(), format!("{base}/admin")),
+        (
+            "SIDRA_ADMIN_ENDPOINT".to_owned(),
+            format!("http://localhost:{ADMIN_PORT}"),
+        ),
         (
             "SIDRA_MARKETING_ENDPOINT".to_owned(),
             std::env::var("SIDRA_MARKETING_ENDPOINT")
@@ -112,7 +117,7 @@ pub fn public_url_env(public_url: &str) -> Result<Vec<(String, String)>> {
         ),
         (
             "SIDRA_ADMIN_OAUTH_REDIRECT_URI".to_owned(),
-            format!("{base}/admin/oauth2_callback"),
+            format!("http://localhost:{ADMIN_PORT}/oauth2_callback"),
         ),
         ("SIDRA_PASSKEY_RP_ID".to_owned(), parsed.host.clone()),
         (
@@ -120,6 +125,34 @@ pub fn public_url_env(public_url: &str) -> Result<Vec<(String, String)>> {
             format!("{localhost_origins},{base}"),
         ),
     ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::public_url_env;
+    use crate::manifest::ADMIN_PORT;
+
+    #[test]
+    fn tunnel_keeps_admin_on_its_local_standalone_origin() {
+        let env = public_url_env("https://sidra-dev.example.test").expect("valid public URL");
+        let value = |key: &str| {
+            env.iter()
+                .find(|(name, _)| name == key)
+                .map(|(_, value)| value.as_str())
+                .unwrap_or_else(|| panic!("missing {key}"))
+        };
+
+        assert_eq!(
+            value("SIDRA_ADMIN_ENDPOINT"),
+            format!("http://localhost:{ADMIN_PORT}")
+        );
+        assert_eq!(
+            value("SIDRA_ADMIN_OAUTH_REDIRECT_URI"),
+            format!("http://localhost:{ADMIN_PORT}/oauth2_callback")
+        );
+        assert!(value("SIDRA_PASSKEY_ADDITIONAL_ALLOWED_ORIGINS")
+            .contains(&format!("http://localhost:{ADMIN_PORT}")));
+    }
 }
 
 pub fn apply_public_url_env(public_url: &str) -> Result<()> {

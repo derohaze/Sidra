@@ -54,21 +54,12 @@ function hasAnyAdminACL(acls: Set<string>, requiredACLs: ReadonlyArray<string>):
 	return acls.has(AdminACLs.WILDCARD) || requiredACLs.some((acl) => acls.has(acl));
 }
 
-function ensureAdminApiKeyOwnerCanUseACLs(
-	adminUser: User,
-	tokenType: AdminAuthTokenType,
-	requiredACLs: ReadonlyArray<string>,
-): void {
-	if (tokenType !== 'admin_api_key' || adminUser.acls.has(AdminACLs.WILDCARD)) {
-		return;
-	}
-	if (!requiredACLs.some((acl) => adminUser.acls.has(acl))) {
-		throw new MissingACLError(requiredACLs[0] ?? AdminACLs.AUTHENTICATE);
-	}
-}
-
 function getRequestAdminACLs(ctx: Context<HonoEnv>, adminUser: User, tokenType: AdminAuthTokenType): Set<string> {
-	return tokenType === 'admin_api_key' ? (ctx.get('adminApiKeyAcls') ?? new Set()) : adminUser.acls;
+	if (tokenType !== 'admin_api_key') return adminUser.acls;
+	const keyAcls = ctx.get('adminApiKeyAcls') ?? new Set<string>();
+	if (adminUser.acls.has(AdminACLs.WILDCARD)) return new Set(keyAcls);
+	if (keyAcls.has(AdminACLs.WILDCARD)) return new Set(adminUser.acls);
+	return new Set([...keyAcls].filter((acl) => adminUser.acls.has(acl)));
 }
 
 function ensureAdminTargetIsMutable(ctx: Context<HonoEnv>): void {
@@ -107,7 +98,6 @@ function requireAdminAccess(requiredACLs: ReadonlyArray<string>) {
 			'Checking admin ACL requirements',
 		);
 		ensureAdminCanAuthenticate(adminUser);
-		ensureAdminApiKeyOwnerCanUseACLs(adminUser, tokenType, requiredACLs);
 		if (!hasAnyAdminACL(requestAcls, requiredACLs)) {
 			throw new MissingACLError(requiredACLs[0] ?? AdminACLs.AUTHENTICATE);
 		}

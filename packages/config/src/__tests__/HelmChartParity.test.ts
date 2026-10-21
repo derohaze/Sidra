@@ -29,8 +29,8 @@ describe('the Helm chart matches the Compose stack', () => {
 	test('the chart ships the same Caddyfile as Compose', () => {
 		const compose = readFileSync(path.join(REPO_ROOT, 'deploy/self-hosting/Caddyfile'), 'utf8');
 		const chart = readFileSync(path.join(CHART, 'files/Caddyfile'), 'utf8');
-		const normalizeSidraAdminProxy = (contents: string) => contents.replaceAll('sidra-admin:3001', 'admin:8080');
-		expect(normalizeSidraAdminProxy(chart)).toBe(normalizeSidraAdminProxy(compose));
+		const withoutComments = (contents: string) => contents.replace(/^\s*#.*$/gm, '');
+		expect(withoutComments(chart)).toBe(withoutComments(compose));
 		expect(chart).toContain('handle_path /sidra/*');
 		expect(chart).toContain('reverse_proxy sidra-svc:3000');
 	});

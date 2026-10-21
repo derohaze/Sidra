@@ -10,6 +10,7 @@
 -export([switch_voice_region_handler/2]).
 -export([switch_voice_region/3]).
 -export([switch_to_sfu/2]).
+-export([switch_to_sfu_for_join_fallback/2]).
 
 -export_type([
     guild_state/0,
@@ -46,6 +47,13 @@ switch_to_sfu(ChannelId, State) ->
     ok = spawn_switch_if_converted(ChannelId, State, NewState),
     NewState.
 
+-spec switch_to_sfu_for_join_fallback(integer(), guild_state()) -> guild_state().
+switch_to_sfu_for_join_fallback(ChannelId, State) ->
+    Channel = guild_permissions_check:find_channel_by_id(ChannelId, State),
+    NewState = convert_to_sfu(Channel, ChannelId, State, true),
+    ok = spawn_switch_if_converted(ChannelId, State, NewState),
+    NewState.
+
 -spec spawn_switch_if_converted(integer(), guild_state(), guild_state()) -> ok.
 spawn_switch_if_converted(_ChannelId, State, State) ->
     ok;
@@ -56,12 +64,19 @@ spawn_switch_if_converted(ChannelId, _State, #{id := GuildId} = NewState) ->
 
 -spec convert_to_sfu(map() | undefined, integer(), guild_state()) -> guild_state().
 convert_to_sfu(Channel, ChannelId, State) ->
+    convert_to_sfu(Channel, ChannelId, State, false).
+
+-spec convert_to_sfu(map() | undefined, integer(), guild_state(), boolean()) -> guild_state().
+convert_to_sfu(Channel, ChannelId, State, AllowPinned) ->
     VoiceStates = voice_state_utils:voice_states(State),
     P2pVoiceStates = maps:filter(
         fun(_ConnectionId, VoiceState) -> voice_p2p:is_p2p(VoiceState) end,
         voice_state_utils:channel_voice_states(ChannelId, VoiceStates)
     ),
-    case voice_p2p:pinned(Channel) orelse maps:size(P2pVoiceStates) =:= 0 of
+    case
+        (voice_p2p:pinned(Channel) andalso not AllowPinned) orelse
+            maps:size(P2pVoiceStates) =:= 0
+    of
         true -> State;
         false -> mark_voice_states_sfu(P2pVoiceStates, VoiceStates, State)
     end.

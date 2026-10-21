@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {createTestAccount, setUserACLs} from '@app/api/auth/tests/AuthTestUtils';
+import {createUserID} from '@app/api/BrandedTypes';
+import {getUserRepository} from '@app/api/middleware/ServiceSingletons';
 import {type ApiTestHarness, createApiTestHarness} from '@app/api/test/ApiTestHarness';
 import {HTTP_STATUS} from '@app/api/test/TestConstants';
 import {createBuilder} from '@app/api/test/TestRequestBuilder';
 import {AdminACLs} from '@sidra/constants/src/AdminACLs';
-import {afterAll, beforeAll, beforeEach, describe, expect, test} from 'vitest';
+import {afterAll, beforeAll, beforeEach, describe, expect, test, vi} from 'vitest';
 
 interface AdminUserMutationResponse {
 	user: {
@@ -115,9 +117,7 @@ describe('Admin set user ACLs validation', () => {
 			.get(`/admin/users/${target.userId}`)
 			.expect(HTTP_STATUS.OK)
 			.execute();
-		expect(lookup.users[0]!.acls.sort()).toEqual(
-			[AdminACLs.AUTHENTICATE, AdminACLs.USER_VIEW_EMAIL].sort(),
-		);
+		expect(lookup.users[0]!.acls.sort()).toEqual([AdminACLs.AUTHENTICATE, AdminACLs.USER_VIEW_EMAIL].sort());
 	});
 	test('refuses to grant permissions the acting admin does not hold', async () => {
 		const admin = await setUserACLs(harness, await createTestAccount(harness), [
@@ -158,5 +158,28 @@ describe('Admin set user ACLs validation', () => {
 			.expect(HTTP_STATUS.OK)
 			.execute();
 		expect(result.user.acls).toEqual([AdminACLs.USER_LOOKUP]);
+	});
+	test('rejects an ACL write when the target changes after authorization and preserves the new ACLs', async () => {
+		const admin = await setUserACLs(harness, await createTestAccount(harness), [
+			AdminACLs.AUTHENTICATE,
+			AdminACLs.ACL_SET_USER,
+			AdminACLs.USER_LOOKUP,
+		]);
+		const target = await setUserACLs(harness, await createTestAccount(harness), [AdminACLs.USER_LOOKUP]);
+		const userRepository = getUserRepository();
+		const compareAndSetAcls = userRepository.compareAndSetAcls.bind(userRepository);
+		vi.spyOn(userRepository, 'compareAndSetAcls').mockImplementation(async (user, acls) => {
+			await userRepository.patchUpsert(user.id, {acls: new Set([AdminACLs.USER_LOOKUP, AdminACLs.USER_DELETE])});
+			return compareAndSetAcls(user, acls);
+		});
+
+		await createBuilder(harness, admin.token)
+			.put(`/admin/users/${target.userId}/acls`)
+			.body({acls: [AdminACLs.USER_LOOKUP]})
+			.expect(HTTP_STATUS.CONFLICT)
+			.execute();
+
+		const currentTarget = await userRepository.findUnique(createUserID(BigInt(target.userId)));
+		expect(currentTarget?.acls).toEqual(new Set([AdminACLs.USER_LOOKUP, AdminACLs.USER_DELETE]));
 	});
 });

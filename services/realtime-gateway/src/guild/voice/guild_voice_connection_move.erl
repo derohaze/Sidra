@@ -116,8 +116,20 @@ handle_move_token_result(Decision, {ok, TokenData}, Build) ->
         {p2p, ConnectionId, IceServers, _MaxParticipants} ->
             build_p2p_move_result(ConnectionId, IceServers, Build#{token_data => #{}});
         sfu ->
-            build_move_result(Build#{token_data => TokenData})
+            build_move_result(
+                (maybe_convert_declined_joiner_to_sfu(Decision, Build))#{
+                    token_data => TokenData
+                }
+            )
     end.
+
+-spec maybe_convert_declined_joiner_to_sfu(voice_p2p:join_decision(), map()) -> map().
+maybe_convert_declined_joiner_to_sfu(
+    {p2p, joiner, _Count}, #{channel_id := ChannelId, state := State} = Build
+) ->
+    Build#{state => guild_voice_region:switch_to_sfu_for_join_fallback(ChannelId, State)};
+maybe_convert_declined_joiner_to_sfu(_Decision, Build) ->
+    Build.
 
 -spec move_error_reply(atom(), map()) -> {reply, {error, atom(), atom()}, guild_state()}.
 move_error_reply(ErrorAtom, #{state := State, context := Context, channel_id := ChannelIdValue}) ->
@@ -182,7 +194,7 @@ disconnect_old_connection(Build) ->
     State = maps:get(state, Build),
     OldConnectionId = maps:get(old_connection_id, Build),
     ExistingVoiceState = maps:get(existing_voice_state, Build),
-    VoiceStates = maps:get(voice_states, Build),
+    VoiceStates = voice_state_utils:voice_states(State),
     OldChannelIdBin = maps:get(<<"channel_id">>, ExistingVoiceState, null),
     NewVoiceStates = maps:remove(OldConnectionId, VoiceStates),
     State1Base = State#{voice_states => NewVoiceStates},

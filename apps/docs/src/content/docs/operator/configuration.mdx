@@ -189,7 +189,7 @@ Sidra builds its public endpoints from the scheme, the base domain, and the port
 | gateway | `ws` or `wss`, base domain, optional port, `/gateway` |
 | media | scheme, base domain, optional port, `/media` |
 | static_cdn | scheme, base domain, optional port. With `SIDRA_STATIC_CDN_DOMAIN` set it becomes `https://` and that domain, with no port |
-| admin | scheme, base domain, optional port, `/admin` |
+| admin | scheme, `SIDRA_ADMIN_DOMAIN`, optional public port |
 | marketing | scheme, base domain, optional port, `/marketing` |
 | invite | scheme, `SIDRA_INVITE_DOMAIN` or the base domain, optional port, `/invite` |
 | gift | scheme, `SIDRA_GIFT_DOMAIN` or the base domain, optional port, `/gift` |
@@ -254,7 +254,7 @@ The web app's JavaScript and CSS are built into the `app-proxy` image, which ser
 
 #### `SIDRA_ADMIN_ENDPOINT`
 
-Defaults to the derived endpoint. The admin origin. The API accepts exactly this value plus `/oauth2_callback` as the admin OAuth redirect URI. Compose forwards it from `.env`, and builds it from the public origin and `SIDRA_ADMIN_BASE_PATH` when it is unset.
+Defaults to the separate admin hostname. The admin origin. The API accepts exactly this value plus `/oauth2_callback` as the admin OAuth redirect URI. Compose builds it from `SIDRA_ADMIN_DOMAIN` when it is unset.
 
 The admin dashboard sets its cookie flags from the scheme of this value. Over HTTPS its CSRF cookie is named `__Host-csrf_token` and has `Secure`. Over HTTP it is named `csrf_token` without `Secure`.
 
@@ -296,7 +296,7 @@ No default. The public Media Proxy URL used by `gifs`, `unfurl`, and `media-prox
 
 The `edge` container is the only HTTP entry point. Neither layout below needs a change to the edge settings.
 
-Bundled TLS is the default. `docker compose up -d` binds `80/tcp`, `443/tcp`, and `443/udp` and obtains its own certificate for `SIDRA_DOMAIN`. Point DNS at the host and set nothing else. The `443` publishes stay on `443` whatever `SIDRA_PUBLIC_PORT` says, and `SIDRA_HTTPS_PORT` moves them.
+Bundled TLS is the default. `docker compose up -d` binds `80/tcp`, `443/tcp`, and `443/udp` and obtains certificates for `SIDRA_DOMAIN` and `SIDRA_ADMIN_DOMAIN`. Point both DNS records at the host and set nothing else. The `443` publishes stay on `443` whatever `SIDRA_PUBLIC_PORT` says, and `SIDRA_HTTPS_PORT` moves them.
 
 To put your own reverse proxy in front, add the `docker-compose.proxy.yml` overlay. The edge then serves plain HTTP on one port, and the proxy in front terminates TLS. [Behind your own reverse proxy](/operator/reverse-proxy/) has the steps, the requirements, and the per-proxy configuration.
 
@@ -304,7 +304,7 @@ All are optional.
 
 #### `SIDRA_EDGE_SITE_ADDRESS`
 
-Defaults to the address Compose builds from `SIDRA_PUBLIC_SCHEME` and `SIDRA_DOMAIN` with no port. The edge's listen address. With the default, it binds `443` or `80` in the container, and `SIDRA_HTTPS_PORT` or `SIDRA_HTTP_PORT` maps it on the host. Honoured in the bundled layout only. `docker-compose.proxy.yml` sets the literal `:8080` and `tunnel.compose.yml` the literal `:80`, and either discards any `.env` value. A site address that lists more than one hostname therefore needs the bundled layout. Write the scheme into any value you set here. A bare hostname means automatic HTTPS on `443` whatever `SIDRA_PUBLIC_SCHEME` says.
+Defaults to the addresses Compose builds from `SIDRA_PUBLIC_SCHEME`, `SIDRA_DOMAIN` and `SIDRA_ADMIN_DOMAIN`. The edge's listen addresses. With the default, it binds `443` or `80` in the container, and `SIDRA_HTTPS_PORT` or `SIDRA_HTTP_PORT` maps it on the host. Honoured in the bundled layout only. `docker-compose.proxy.yml` sets the literal `:8080` and `tunnel.compose.yml` the literal `:80`, and either discards any `.env` value. A custom host list therefore needs the bundled layout and must include both the platform and admin hostnames. Write the scheme into any value you set here. A bare hostname means automatic HTTPS on `443` whatever `SIDRA_PUBLIC_SCHEME` says.
 
 #### `SIDRA_EDGE_TRUSTED_PROXIES`
 
@@ -1666,7 +1666,7 @@ Default empty. HTTPS origins, comma separated, without a path, query or credenti
 
 ## Admin settings
 
-`admin` serves the dashboard at `SIDRA_ADMIN_BASE_PATH`, `/admin` by default. All are optional.
+`admin` serves the dashboard on its own hostname at the root path. The Docker and Kubernetes services listen on port `3020` in every environment.
 
 #### `SIDRA_ADMIN_HOST`
 
@@ -1674,11 +1674,15 @@ Default `0.0.0.0`. The bind address. Compose does not set it, so the default app
 
 #### `SIDRA_ADMIN_PORT`
 
-Default `3020`. The listen port. The image sets 8080 and Compose sets 8080, which the edge proxies to.
+Default `3020`. The listen port. The image, Compose, Kubernetes and development runner all use `3020`.
 
-#### `SIDRA_ADMIN_BASE_PATH`
+#### `SIDRA_ADMIN_DOMAIN`
 
-Default empty. The path the dashboard is mounted under. Write it with a leading slash and no trailing slash, such as `/panel`. The edge and the Compose-built `SIDRA_ADMIN_ENDPOINT` use the value as written, and only `admin` itself normalises it. The service serves at root and re-prefixes every emitted URL with this. Read by `admin` and the edge. Compose forwards it from `.env` with a default of `/admin`, hands the same value to the edge, which routes that path to `admin`, and builds the default `SIDRA_ADMIN_ENDPOINT` from it. A change moves the admin OAuth redirect with it, and takes `docker compose up -d`.
+Defaults to `admin.<SIDRA_DOMAIN>`. The separate public hostname for the dashboard. Point it at the edge (or at the admin service on port `3020` when the service is deployed separately). The main web hostname does not route `/admin` to the dashboard.
+
+#### `SIDRA_ADMIN_UPSTREAM`
+
+Default `admin:3020`. The address the edge uses to reach the admin service. Set it to a host and port reachable from the edge when the service runs on another server.
 
 #### `SIDRA_ADMIN_OAUTH_REDIRECT_URI`
 
@@ -1816,7 +1820,7 @@ The `SIDRA_STRIPE_PRICE_MONTHLY_`, `SIDRA_STRIPE_PRICE_YEARLY_`, `SIDRA_STRIPE_P
 
 ## Runtime settings in the admin dashboard
 
-The admin dashboard at `SIDRA_ADMIN_BASE_PATH` stores these in the database. They apply without recreating containers, and a value set here wins over the matching environment variable.
+The admin dashboard stores these in the database. They apply without recreating containers, and a value set here wins over the matching environment variable.
 
 #### Instance Config, Public App Identity
 
@@ -1906,7 +1910,7 @@ The third-party images above are the defaults of the names under [Images](#image
 
 The edge and LiveKit are the only services that publish ports. The edge publishes 80/tcp, 443/tcp, 443/udp, or one plain-HTTP port under the overlay. LiveKit publishes 7881/tcp and 7882/udp. Everything else is reachable only over the bridge network.
 
-Most settings reach `api`, `worker`, `gateway`, `media-proxy`, `push`, `admin` and the internal services through one shared environment block, so one line in `.env` reaches every one of them that reads it. `app-proxy` takes its own list, since it reads the static, media and S3 upload origins, the branding image URLs and its own names. The edge takes the `SIDRA_EDGE_` variables and `SIDRA_ADMIN_BASE_PATH`. The third-party services take their image name, their memory limit, and their own tuning: `postgres` the password, database, role and `SIDRA_POSTGRES_` server settings, `meilisearch` the master key and `SIDRA_MEILISEARCH_` values, `valkey` the `SIDRA_VALKEY_` values, `seaweedfs` its heap ceiling and telemetry switch, and `livekit` the key pair, the port, STUN and log level variables. `static-proxy` reads no environment variables.
+Most settings reach `api`, `worker`, `gateway`, `media-proxy`, `push`, `admin` and the internal services through one shared environment block, so one line in `.env` reaches every one of them that reads it. `app-proxy` takes its own list, since it reads the static, media and S3 upload origins, the branding image URLs and its own names. The edge takes the `SIDRA_EDGE_` variables and `SIDRA_ADMIN_DOMAIN`. The third-party services take their image name, their memory limit, and their own tuning: `postgres` the password, database, role and `SIDRA_POSTGRES_` server settings, `meilisearch` the master key and `SIDRA_MEILISEARCH_` values, `valkey` the `SIDRA_VALKEY_` values, `seaweedfs` its heap ceiling and telemetry switch, and `livekit` the key pair, the port, STUN and log level variables. `static-proxy` reads no environment variables.
 
 The internal services each run a router, which takes requests and holds no state, and one shard, which holds the caches and the database connections. The shipped stack fixes `SIDRA_SVC_SHARD_COUNT` at `1`.
 
@@ -2226,9 +2230,9 @@ Durations take the Compose form, such as `90s` or `2m`. Raise the retries or sta
 
 ## Routing
 
-The edge is the only HTTP entry point, and every route is served from the one public hostname. It rewrites each path before handing it to an upstream. [What the single port routes](/operator/reverse-proxy/#what-the-single-port-routes) has the path table, and [What every proxy must do](/operator/reverse-proxy/#what-every-proxy-must-do) has the requirements for anything in front of the edge.
+The edge is the HTTP entry point for the web platform and the separate admin hostname. It routes the platform hostname by path and the admin hostname to the dashboard on port `3020`. [What the single port routes](/operator/reverse-proxy/#what-the-single-port-routes) has the platform path table, and [What every proxy must do](/operator/reverse-proxy/#what-every-proxy-must-do) has the requirements for anything in front of the edge.
 
-`SIDRA_ADMIN_BASE_PATH` moves the admin path, and no other variable on this page changes that routing. The `Caddyfile` is a bind mount, so an edit to it takes `docker compose restart edge`.
+`SIDRA_ADMIN_DOMAIN` routes the separate admin hostname to the dashboard, and `SIDRA_ADMIN_UPSTREAM` selects the admin service address. The main hostname does not serve the dashboard at `/admin`. The `Caddyfile` is a bind mount, so an edit to it takes `docker compose restart edge`.
 
 CORS origins are exactly the app endpoint, the `SIDRA_APP_ORIGIN_ALIASES` origins, and the marketing endpoint. Serving the client from a hostname other than `SIDRA_DOMAIN` requires overriding `SIDRA_APP_ENDPOINT`.
 

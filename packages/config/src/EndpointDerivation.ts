@@ -136,6 +136,8 @@ export function deriveDomain(
 			return config.invite_domain || config.base_domain;
 		case 'gift':
 			return config.gift_domain || config.base_domain;
+		case 'admin':
+			return `admin.${config.base_domain}`;
 		default:
 			return config.base_domain;
 	}
@@ -153,7 +155,7 @@ export function deriveEndpointsFromDomain(config: DomainConfig): DerivedEndpoint
 		static_cdn: config.static_cdn_domain
 			? buildUrl('https', deriveDomain('static_cdn', config), undefined)
 			: buildUrl(public_scheme, deriveDomain('static_cdn', config), public_port),
-		admin: buildUrl(public_scheme, deriveDomain('admin', config), public_port, '/admin'),
+		admin: buildUrl(public_scheme, deriveDomain('admin', config), public_port),
 		marketing: buildUrl(public_scheme, deriveDomain('marketing', config), public_port, '/marketing'),
 		invite: buildUrl(public_scheme, deriveDomain('invite', config), public_port, '/invite'),
 		gift: buildUrl(public_scheme, deriveDomain('gift', config), public_port, '/gift'),

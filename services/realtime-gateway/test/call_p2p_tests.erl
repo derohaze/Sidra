@@ -19,13 +19,13 @@ sfu_join_keeps_its_pending_connection_test() ->
         ?assert(maps:is_key(connection_id(1), maps:get(pending_connections, State)))
     end).
 
-race_sfu_join_after_p2p_start_is_rejected_test() ->
+sfu_join_after_p2p_start_converts_the_mesh_test() ->
     with_stubs(fun() ->
         State = join_all([{1, true}], call_state()),
-        ?assertEqual(
-            {reply, {error, voice_p2p_consent_required}, State}, join(2, false, State)
-        ),
-        ?assertEqual([], drain_voice_server_updates())
+        {reply, ok, ConvertedState} = join(2, false, State),
+        ?assertEqual([false, false], p2p_flags(ConvertedState)),
+        ?assert(maps:is_key(connection_id(2), maps:get(pending_connections, ConvertedState))),
+        ?assertEqual([connection_id(1)], drain_voice_server_updates())
     end).
 
 race_p2p_join_after_sfu_start_is_rejected_test() ->
@@ -342,17 +342,31 @@ session_join_past_the_configured_cap_is_rejected_as_full_test() ->
         assert_no_session_voice_server_update()
     end).
 
-session_declined_grant_into_a_mesh_is_rejected_test() ->
+session_declined_joiner_grant_converts_a_mesh_and_joins_on_sfu_test() ->
     with_stubs(fun() ->
         erlang:put(call_p2p_stub_mode, decline),
-        ?assertMatch(
-            {reply, {error, voice_error, voice_p2p_unavailable}, #{dm_voice_states := #{}}},
-            dm_join_reply(true, [voice_state(20, true)])
+        {reply, #{success := true, needs_token := false, connection_id := ConnectionId}, State} =
+            dm_join(true, [voice_state(20, true)]),
+        ?assertEqual(
+            false, maps:get(<<"p2p">>, maps:get(ConnectionId, maps:get(dm_voice_states, State)))
         ),
         ?assertMatch(
             #{<<"p2p">> := true, <<"p2p_initiator">> := false}, lists:last(token_requests())
         ),
-        assert_no_session_voice_server_update()
+        ?assertEqual(<<"tok">>, maps:get(<<"token">>, receive_session_voice_server_update()))
+    end).
+
+sfu_joiner_converts_a_live_call_mesh_test() ->
+    with_stubs(fun() ->
+        Mesh = join_all([{1, true}, {2, true}], call_state()),
+        {reply, ok, State} = join(3, false, Mesh),
+        ?assertEqual([false, false, false], p2p_flags(State)),
+        ?assertEqual([connection_id(3)], maps:keys(maps:get(pending_connections, State))),
+        ?assertEqual(
+            [connection_id(1), connection_id(2)], lists:sort(drain_voice_server_updates())
+        ),
+        ?assertMatch(#{<<"p2p">> := false}, receive_voice_state_update(connection_id(1))),
+        ?assertMatch(#{<<"p2p">> := false}, receive_voice_state_update(connection_id(2)))
     end).
 
 session_declined_grant_without_a_call_joins_sfu_test() ->

@@ -1052,12 +1052,12 @@ Sidra decides each new connection as follows.
 
 | Channel or call | The command sent `p2p: true` | Any other `p2p` value |
 | --- | --- | --- |
-| Peer-to-peer below the participant cap | Peer-to-peer join<sup>1</sup> | Refused with `VOICE_P2P_CONSENT_REQUIRED` |
+| Peer-to-peer below the participant cap | Peer-to-peer join, or a LiveKit join when Sidra declines<sup>1</sup> | Refused with `VOICE_P2P_CONSENT_REQUIRED` |
 | Peer-to-peer at the participant cap | Refused with `VOICE_CHANNEL_FULL` | Refused with `VOICE_P2P_CONSENT_REQUIRED` |
 | Empty, with no join awaiting LiveKit confirmation | Peer-to-peer join, or a LiveKit join when Sidra declines<sup>2</sup> | LiveKit join |
 | Every other state | LiveKit join | LiveKit join |
 
-<sup>1</sup> Refused with `VOICE_P2P_UNAVAILABLE` when Sidra declines peer-to-peer for this join
+<sup>1</sup> If Sidra declines peer-to-peer but returns a LiveKit grant, it converts the current mesh and admits the join on LiveKit. If it cannot provide a usable grant, the join is refused with `VOICE_P2P_UNAVAILABLE`.
 
 <sup>2</sup> The session then receives a LiveKit grant and the channel or call is not peer-to-peer
 
@@ -1069,14 +1069,15 @@ Two joins can reach an empty call at the same moment with different `p2p` values
 
 The voice state of a peer-to-peer join is published at once, with no LiveKit confirmation step. Peers exchange session descriptions and ICE candidates with the [Voice Signal](/gateway/commands/#voice-signal) command, which arrives as [Voice Signal](#voice-signal).
 
-Sidra never converts a peer-to-peer channel or call to LiveKit by itself. Only two actions convert one.
+Sidra converts a peer-to-peer channel or call to LiveKit after any of these actions.
 
 - A participant sends a Voice State Update command for its own connection with an explicit `p2p: false`.
 - The voice region changes. [Modify call region](/http-api/calls/#modify-call-region) converts a call whenever it supplies `region`, even with the current value. [Modify channel](/http-api/channels/#modify-channel) converts a guild voice channel when it stores a different `rtc_region`.
+- Sidra declines peer-to-peer for a joiner and returns a usable LiveKit grant. Sidra converts every current participant before admitting that joiner.
 
 A conversion sets `p2p` to false on every voice state of the channel or call, publishes each as a [Voice State Update](#voice-state-update), and sends each connected session a LiveKit grant for its existing `connection_id`. The conversion is one way. The channel or call can be peer-to-peer again only after it has emptied.
 
-A guild voice channel whose `rtc_p2p` is true stays peer-to-peer. Neither action converts it, and a change to `rtc_p2p` takes effect for the next call, after the channel has emptied. Sidra does not ask for agreement before the first join of such a channel. A client whose [peer-to-peer voice assignment](/http-api/experiments/#peer-to-peer-voice-assignment-object) is enabled asks its user and sends `p2p: true` on agreement. Any other first join starts a LiveKit call.
+A guild voice channel whose `rtc_p2p` is true starts a new call as peer-to-peer when the first join sends `p2p: true`. Sidra does not ask for agreement before that first join. A client whose [peer-to-peer voice assignment](/http-api/experiments/#peer-to-peer-voice-assignment-object) is enabled asks its user and sends `p2p: true` on agreement. Any other first join starts a LiveKit call. If a later join needs a LiveKit grant, Sidra converts the active call, including a pinned channel; the `rtc_p2p` setting applies again after the channel empties.
 
 A failed peer connection converts nothing. The affected client reports the problem to its user, who can leave or send the explicit `p2p: false`. Each client reports how its peer connections settled with [Report connection outcomes](/http-api/peer-to-peer-voice/#report-connection-outcomes).
 

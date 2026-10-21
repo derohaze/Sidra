@@ -99,6 +99,10 @@ export class UserRepository {
 		return this.accountRepo.patchUpsert(userId, patchData, oldData);
 	}
 
+	async compareAndSetAcls(user: User, acls: Set<string>): Promise<User | null> {
+		return this.accountRepo.compareAndSetAcls(user, acls);
+	}
+
 	async compareAndSetFlags(user: User, flags: bigint): Promise<User | null> {
 		return this.accountRepo.compareAndSetFlags(user, flags);
 	}

@@ -333,8 +333,8 @@ pub fn task_table() -> Result<BTreeMap<&'static str, DevTask>> {
     let app_dir = ROOT.join("apps/web");
     let app_dev_server = ROOT.join("tools/ci/run.sh");
     let public_url = public_url();
-    let admin_endpoint =
-        std::env::var("SIDRA_ADMIN_ENDPOINT").unwrap_or_else(|_| format!("{public_url}/admin"));
+    let admin_endpoint = std::env::var("SIDRA_ADMIN_ENDPOINT")
+        .unwrap_or_else(|_| format!("http://localhost:{ADMIN_PORT}"));
     let mut tasks = BTreeMap::new();
     let mut insert = |task: DevTask| {
         tasks.insert(task.name, task);
@@ -361,6 +361,10 @@ pub fn task_table() -> Result<BTreeMap<&'static str, DevTask>> {
         ],
         cwd: api_dir.clone(),
         env: vec![
+            (
+                "SIDRA_ADMIN_ENDPOINT".to_owned(),
+                Some(admin_endpoint.clone()),
+            ),
             (
                 "SIDRA_S3_PUBLIC_ENDPOINT".to_owned(),
                 Some(public_url.clone()),
@@ -391,7 +395,10 @@ pub fn task_table() -> Result<BTreeMap<&'static str, DevTask>> {
             "src/WorkerEntrypoint.ts".to_owned(),
         ],
         cwd: api_dir,
-        env: Vec::new(),
+        env: vec![(
+            "SIDRA_ADMIN_ENDPOINT".to_owned(),
+            Some(admin_endpoint.clone()),
+        )],
     });
     insert(DevTask {
         name: "app",
@@ -403,6 +410,10 @@ pub fn task_table() -> Result<BTreeMap<&'static str, DevTask>> {
         env: vec![
             ("TOKIO_WORKER_THREADS".to_owned(), Some("4".to_owned())),
             ("RAYON_NUM_THREADS".to_owned(), Some("4".to_owned())),
+            (
+                "SIDRA_ADMIN_ENDPOINT".to_owned(),
+                Some(admin_endpoint.clone()),
+            ),
             ("SIDRA_APP_DEV_PORT".to_owned(), Some(APP_PORT.to_string())),
             (
                 "SIDRA_DEV_PROXY_PORT".to_owned(),
@@ -532,8 +543,8 @@ pub fn task_table() -> Result<BTreeMap<&'static str, DevTask>> {
         cwd: ROOT.clone(),
         env: vec![
             (
-                "SIDRA_ADMIN_BASE_PATH".to_owned(),
-                Some("/admin".to_owned()),
+                "SIDRA_ADMIN_HOST".to_owned(),
+                Some(LOOPBACK_HOST.to_owned()),
             ),
             ("SIDRA_ADMIN_ENDPOINT".to_owned(), Some(admin_endpoint)),
             ("SIDRA_ADMIN_PORT".to_owned(), Some(ADMIN_PORT.to_string())),
@@ -830,8 +841,8 @@ async fn wait_for_cloudflare_tunnel_routes(
     if has_task("admin") {
         wait_http_for_dev_tasks(
             processes,
-            "dev proxy admin",
-            &format!("{base_url}/admin/"),
+            "admin",
+            &format!("http://{LOOPBACK_HOST}:{ADMIN_PORT}/_health"),
             timeout,
         )
         .await?;
@@ -1042,6 +1053,8 @@ mod tests {
         let expected_public_url = public_url();
         let expected_app_port = APP_PORT.to_string();
         let expected_admin_port = ADMIN_PORT.to_string();
+        let expected_admin_endpoint = std::env::var("SIDRA_ADMIN_ENDPOINT")
+            .unwrap_or_else(|_| format!("http://localhost:{ADMIN_PORT}"));
         let expected_app_upstream_url = format!("http://{LOOPBACK_HOST}:{APP_PORT}/");
         assert!(tasks["proxy"].args.ends_with(&["proxy".to_owned()]));
         for (task, entrypoint) in [
@@ -1103,12 +1116,13 @@ mod tests {
         assert!(crate::manifest::PROXY_ROUTES.iter().any(|route| {
             route.prefix == "/sidra-uploads" && route.host == LOOPBACK_HOST && route.port == 8333
         }));
-        assert!(crate::manifest::PROXY_ROUTES.iter().any(|route| {
-            route.prefix == "/admin"
-                && route.host == LOOPBACK_HOST
-                && route.port == ADMIN_PORT
-                && route.strip_prefix
-        }));
+        assert!(!crate::manifest::PROXY_ROUTES
+            .iter()
+            .any(|route| route.prefix == "/admin"));
+        assert_eq!(
+            crate::proxy::route_for_path("/admin/users").port,
+            APP_PROXY_PORT
+        );
         assert_eq!(
             tasks["app"]
                 .env
@@ -1200,12 +1214,25 @@ mod tests {
             tasks["admin"]
                 .env
                 .iter()
-                .find(|(key, _)| key == "SIDRA_ADMIN_BASE_PATH")
+                .find(|(key, _)| key == "SIDRA_ADMIN_HOST")
                 .unwrap()
                 .1
                 .as_deref(),
-            Some("/admin")
+            Some(LOOPBACK_HOST)
         );
+        for task in ["api", "worker", "app", "admin"] {
+            assert_eq!(
+                tasks[task]
+                    .env
+                    .iter()
+                    .find(|(key, _)| key == "SIDRA_ADMIN_ENDPOINT")
+                    .unwrap()
+                    .1
+                    .as_deref(),
+                Some(expected_admin_endpoint.as_str()),
+                "{task} must use the standalone admin origin"
+            );
+        }
         assert_eq!(
             tasks["admin"]
                 .env

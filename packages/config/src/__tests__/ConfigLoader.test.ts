@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {generateKeyPairSync} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
 import {loadConfig, resetConfig} from '@sidra/config/src/ConfigLoader';
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
 
@@ -60,6 +61,13 @@ describe('ConfigLoader', () => {
 	beforeEach(() => {
 		resetConfig();
 		clearSidraEnv();
+	});
+
+	test('self-hosting VAPID documentation matches the required startup configuration', async () => {
+		const example = await readFile(new URL('../../../../deploy/self-hosting/.env.example', import.meta.url), 'utf8');
+		expect(example).toContain('Both VAPID keys are required to start the system');
+		expect(example).toContain('npx web-push generate-vapid-keys');
+		expect(example).not.toMatch(/both or neither|both or none/iu);
 	});
 
 	afterEach(() => {
@@ -329,8 +337,7 @@ describe('ConfigLoader', () => {
 			SIDRA_API_WORKER_MODE: 'single_task',
 			SIDRA_API_WORKER_TASK: 'processStripeWebhook',
 			SIDRA_LIVEKIT_ENABLED: 'true',
-			SIDRA_LIVEKIT_DEFAULT_REGION:
-				'{"id":"local","name":"Local","emoji":"LC","latitude":59.3293,"longitude":18.0686}',
+			SIDRA_LIVEKIT_DEFAULT_REGION: '{"id":"local","name":"Local","emoji":"LC","latitude":59.3293,"longitude":18.0686}',
 		});
 
 		const config = await loadConfig();
@@ -576,9 +583,7 @@ describe('ConfigLoader', () => {
 
 	test('rejects an out of range email fallback port', async () => {
 		stubMinimalEnv({...emailFallbackEnv, SIDRA_EMAIL_FALLBACK_SMTP_PORT: '70000'});
-		await expect(loadConfig()).rejects.toThrow(
-			'SIDRA_EMAIL_FALLBACK_SMTP_PORT must be an integer between 1 and 65535',
-		);
+		await expect(loadConfig()).rejects.toThrow('SIDRA_EMAIL_FALLBACK_SMTP_PORT must be an integer between 1 and 65535');
 	});
 
 	test.each(['sequential', 'zero_first'])('rejects the tag style %j', async (raw) => {
@@ -595,7 +600,8 @@ describe('ConfigLoader', () => {
 		stubMinimalEnv({
 			SIDRA_APP_STORE_ENABLED: 'true',
 			SIDRA_APP_STORE_APPS: '[{"bundle_id":"com.onsidra.sidra","app_apple_id":1234567890}]',
-			SIDRA_APP_STORE_PRODUCTS: '{"com.onsidra.sidra.plutonium.monthly":"monthly","com.onsidra.sidra.gift.1month":"gift_1_month"}',
+			SIDRA_APP_STORE_PRODUCTS:
+				'{"com.onsidra.sidra.plutonium.monthly":"monthly","com.onsidra.sidra.gift.1month":"gift_1_month"}',
 			SIDRA_GOOGLE_PLAY_ENABLED: 'true',
 			SIDRA_GOOGLE_PLAY_PACKAGES: 'com.onsidra.sidra',
 			SIDRA_GOOGLE_PLAY_PRODUCTS: '{"plutonium:yearly":"yearly","gift_1_year":"gift_1_year"}',
@@ -931,7 +937,7 @@ describe('SIDRA_PUBLIC_ORIGIN', () => {
 		expect(config.endpoints.api_client).toBe('https://chat.example.com:29080/api');
 		expect(config.endpoints.app).toBe('https://chat.example.com:29080');
 		expect(config.endpoints.gateway).toBe('wss://chat.example.com:29080/gateway');
-		expect(config.endpoints.admin).toBe('https://chat.example.com:29080/admin');
+		expect(config.endpoints.admin).toBe('https://admin.chat.example.com:29080');
 		expect(config.endpoints.marketing).toBe('https://chat.example.com:29080');
 		expect(config.endpoints.media).toBe('https://chat.example.com:29080/media');
 		expect(config.services.media_proxy.upload_relay.endpoint).toBe('https://chat.example.com:29080/media');
@@ -953,7 +959,7 @@ describe('SIDRA_PUBLIC_ORIGIN', () => {
 		expect(config.endpoints.app).toBe('https://chat.example.com:29080');
 		expect(config.endpoints.api_client).toBe('https://chat.example.com:29080/api');
 		expect(config.endpoints.gateway).toBe('wss://chat.example.com:29080/gateway');
-		expect(config.endpoints.admin).toBe('https://chat.example.com:29080/admin');
+		expect(config.endpoints.admin).toBe('https://admin.chat.example.com:29080');
 	});
 
 	test('accepts an origin whose port matches SIDRA_PUBLIC_PORT', async () => {
@@ -973,16 +979,25 @@ describe('SIDRA_PUBLIC_ORIGIN', () => {
 			SIDRA_PUBLIC_SCHEME: 'https',
 			SIDRA_PUBLIC_PORT: '443',
 			SIDRA_PUBLIC_ORIGIN: 'https://chat.example.com:443',
-			SIDRA_ADMIN_ENDPOINT: 'https://chat.example.com/admin',
+			SIDRA_ADMIN_ENDPOINT: 'https://admin.chat.example.com',
 		});
 
 		const config = await loadConfig();
 
 		expect(config.domain.public_port).toBe(443);
 		expect(config.domain.public_origin).toBe('https://chat.example.com');
-		expect(config.endpoints.admin).toBe('https://chat.example.com/admin');
+		expect(config.endpoints.admin).toBe('https://admin.chat.example.com');
 		expect(config.endpoints.app).toBe('https://chat.example.com');
 		expect(config.endpoints.gateway).toBe('wss://chat.example.com/gateway');
+	});
+
+	test('uses the standalone admin listener in development', async () => {
+		stubMinimalEnv({
+			SIDRA_ADMIN_ENDPOINT: 'http://localhost:3020',
+			SIDRA_PUBLIC_ORIGIN: 'http://localhost:8088',
+		});
+
+		expect((await loadConfig()).endpoints.admin).toBe('http://localhost:3020');
 	});
 
 	test('takes the scheme and the domain from the origin when neither is set', async () => {
