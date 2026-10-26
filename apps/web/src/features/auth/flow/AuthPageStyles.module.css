@@ -80,6 +80,10 @@
 	gap: 0.5rem;
 }
 
+.loginHeader {
+	margin-bottom: 1.25rem;
+}
+
 .entityTitle {
 	font-weight: 600;
 	font-size: 1.25rem;

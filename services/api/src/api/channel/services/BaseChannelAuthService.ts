@@ -7,6 +7,7 @@ import {DMPermissionValidator} from '@app/api/channel/services/DMPermissionValid
 import {
 	ensurePersonalNotesChannelExists,
 	isPersonalNotesChannelId,
+	personalNotesEnabled,
 } from '@app/api/channel/services/PersonalNotesChannelRepair';
 import {assertThreadAllowed} from '@app/api/channel/services/thread/ThreadDenials';
 import {
@@ -103,6 +104,7 @@ export abstract class BaseChannelAuthService {
 		skipNsfwValidation?: boolean;
 	}): Promise<AuthenticatedChannel> {
 		if (isPersonalNotesChannelId({userId, channelId})) {
+			if (!(await personalNotesEnabled())) throw new UnknownChannelError();
 			const channel = await ensurePersonalNotesChannelExists({
 				channelRepository: this.channelRepository.channelData,
 				userId,

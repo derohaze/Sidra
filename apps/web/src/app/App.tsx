@@ -204,6 +204,7 @@ export const AppWrapper = observer(({children}: AppWrapperProps) => {
 	useCustomThemeStyle({
 		enabledThemeCss: ThemeLibrary.activeThemeCss,
 		customThemeCss: Accessibility.customThemeCss,
+		instanceCustomCss: RuntimeConfig.getSnapshotOrNull()?.appPublic.branding.custom_css,
 		themeLibraryAssets: ThemeLibrary.assets,
 		themeLibraryLocalFiles: ThemeLibrary.localFiles,
 		themeLibraryRevision: ThemeLibrary.revision,

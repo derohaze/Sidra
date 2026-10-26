@@ -3,7 +3,16 @@
 import {JetStreamWorkerQueue} from '@app/api/worker/JetStreamWorkerQueue';
 import {WORKER_LANES} from '@app/api/worker/WorkerLaneConfig';
 import {WorkerQueueOverflowError} from '@app/api/worker/WorkerQueueOverflowError';
-import {DiscardPolicy, JetStreamApiError, RetentionPolicy, StorageType, type StreamConfig} from '@nats-io/jetstream';
+import {
+	AckPolicy,
+	DeliverPolicy,
+	DiscardPolicy,
+	JetStreamApiError,
+	ReplayPolicy,
+	RetentionPolicy,
+	StorageType,
+	type StreamConfig,
+} from '@nats-io/jetstream';
 import type {JetStreamConnectionManager} from '@pkgs/nats/src/JetStreamConnectionManager';
 import {describe, expect, it} from 'vitest';
 
@@ -97,6 +106,7 @@ function createQueue(params: {
 	publish?: (subject: string, body: string, options: {msgID: string}) => {seq: number; duplicate?: boolean};
 	subjectCounts?: Record<string, number>;
 	subjectCountsError?: Error;
+	consumerStartup?: {firstCreated: string; secondCreated: string; deletedAfterUpdate?: boolean};
 }): {
 	queue: JetStreamWorkerQueue;
 	added: Array<Partial<StreamConfig>>;
@@ -108,6 +118,13 @@ function createQueue(params: {
 	const dlqAdded: Array<Partial<StreamConfig>> = [];
 	const updated: Array<Partial<StreamConfig>> = [];
 	const consumerAdds: Array<ConsumerAddConfig> = [];
+	let consumerUpdates = 0;
+	const consumerConfig = (name: string) => ({
+		durable_name: name,
+		ack_policy: AckPolicy.Explicit,
+		deliver_policy: DeliverPolicy.All,
+		replay_policy: ReplayPolicy.Instant,
+	});
 	const connectionManager = {
 		getJetStreamManager: () =>
 			Promise.resolve({
@@ -117,7 +134,25 @@ function createQueue(params: {
 						return Promise.resolve({config});
 					},
 					delete: () => Promise.resolve(true),
-					info: () => Promise.reject(missingResourceError('consumer')),
+					info: (_stream: string, name: string) => {
+						if (!params.consumerStartup) {
+							return Promise.reject(missingResourceError('consumer'));
+						}
+						if (params.consumerStartup.deletedAfterUpdate && consumerUpdates > 0) {
+							return Promise.reject(missingResourceError('consumer'));
+						}
+						return Promise.resolve({
+							created:
+								consumerUpdates > 0
+									? params.consumerStartup.secondCreated
+									: params.consumerStartup.firstCreated,
+							config: consumerConfig(name),
+						});
+					},
+					update: (_stream: string, name: string, config: ConsumerAddConfig) => {
+						consumerUpdates++;
+						return Promise.resolve({created: params.consumerStartup?.secondCreated ?? '', config: {...config, ...consumerConfig(name)}});
+					},
 				},
 				streams: {
 					info: (name: string, options?: {subjects_filter?: string}) => {
@@ -373,6 +408,28 @@ describe('jobs stream enqueue shedding', () => {
 			},
 		});
 		await expect(queue.enqueue('extractEmbeds', {})).rejects.toBe(failure);
+	});
+});
+
+describe('lane consumer startup races', () => {
+	it('adopts a consumer another worker recreated instead of failing startup', async () => {
+		const {queue} = createQueue({
+			existing: LEGACY_CONFIG,
+			consumerStartup: {firstCreated: '2026-10-25T10:00:00.000Z', secondCreated: '2026-10-25T10:00:05.000Z'},
+		});
+		await expect(queue.ensureConsumers([WORKER_LANES[0]!])).resolves.toBeUndefined();
+	});
+
+	it('still fails startup when the consumer disappears mid-startup', async () => {
+		const {queue} = createQueue({
+			existing: LEGACY_CONFIG,
+			consumerStartup: {
+				firstCreated: '2026-10-25T10:00:00.000Z',
+				secondCreated: '2026-10-25T10:00:05.000Z',
+				deletedAfterUpdate: true,
+			},
+		});
+		await expect(queue.ensureConsumers([WORKER_LANES[0]!])).rejects.toThrow(/deleted during startup/);
 	});
 });
 

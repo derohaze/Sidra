@@ -44,6 +44,10 @@ interface OAuthAccountStepProps {
 	onContinue: () => void;
 }
 
+function currentPagePath(): string {
+	return `${window.location.pathname}${window.location.search}`;
+}
+
 export const OAuthAccountStep: React.FC<OAuthAccountStepProps> = observer(({clientLabel, onCancel, onContinue}) => {
 	const {i18n} = useLingui();
 	const openAccountSwitcher = useCallback((reloginAccount: Account | null) => {
@@ -51,7 +55,7 @@ export const OAuthAccountStep: React.FC<OAuthAccountStepProps> = observer(({clie
 			{
 				closeCurrentAccountOnSelect: true,
 				initialReloginAccount: reloginAccount,
-				redirectAfterLogin: null,
+				redirectAfterLogin: currentPagePath(),
 				redirectAfterSwitch: null,
 				switchAccount: null,
 				'data-flx': 'auth.o-auth-authorize-page.account-step.account-switcher-modal',

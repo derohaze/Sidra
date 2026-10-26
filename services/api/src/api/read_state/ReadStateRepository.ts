@@ -4,6 +4,7 @@ import type {ChannelID, GuildID, MessageID, UserID} from '@app/api/BrandedTypes'
 import {channelIdToMessageId, createMessageID} from '@app/api/BrandedTypes';
 import {
 	BatchBuilder,
+	executeConditional,
 	fetchMany,
 	fetchManyInChunks,
 	fetchOne,
@@ -109,9 +110,17 @@ export class ReadStateRepository {
 		});
 		const previous = currentReadState ? new ReadState(currentReadState) : null;
 		const stamp = markerNeeded(marker, currentReadState);
+		const pk = {user_id: userId, channel_id: channelId};
 		if (!manual && previous?.lastMessageId != null && previous.lastMessageId > messageId) {
 			if (!stamp) return {readState: previous, previous};
-			await upsertOne(ReadStates.patchByPk({user_id: userId, channel_id: channelId}, markerPatch(marker)));
+			const applied = await executeConditional(
+				ReadStates.conditionalPatchByPk(pk, markerPatch(marker), {
+					message_id: currentReadState?.message_id ?? null,
+				}),
+			);
+			if (!applied) {
+				return this.upsertReadStateRow(userId, channelId, messageId, mentionCount, lastPinTimestamp, manual, marker);
+			}
 			return {readState: new ReadState({...currentReadState!, ...markerColumns(marker)}), previous};
 		}
 		const patch: Record<string, DbOp<unknown>> = {
@@ -122,7 +131,28 @@ export class ReadStateRepository {
 			patch['last_pin_timestamp'] = Db.set(lastPinTimestamp);
 		}
 		if (stamp) Object.assign(patch, markerPatch(marker));
-		await upsertOne(ReadStates.patchByPk({user_id: userId, channel_id: channelId}, patch));
+		if (manual) {
+			await upsertOne(ReadStates.patchByPk(pk, patch));
+		} else {
+			const applied = currentReadState
+				? await executeConditional(
+						ReadStates.conditionalPatchByPk(pk, patch, {
+							message_id: currentReadState.message_id ?? null,
+						}),
+					)
+				: await executeConditional(
+						ReadStates.insertIfNotExists({
+							...pk,
+							message_id: messageId,
+							mention_count: mentionCount,
+							last_pin_timestamp: lastPinTimestamp ?? null,
+							...(stamp ? markerColumns(marker) : {flags: null, guild_id: null}),
+						}),
+					);
+			if (!applied) {
+				return this.upsertReadStateRow(userId, channelId, messageId, mentionCount, lastPinTimestamp, manual, marker);
+			}
+		}
 		const readState = new ReadState({
 			user_id: userId,
 			channel_id: channelId,

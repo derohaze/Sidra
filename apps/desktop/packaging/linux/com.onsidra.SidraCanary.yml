@@ -35,6 +35,8 @@ modules:
     buildsystem: simple
     build-commands:
       - install -Dm755 com.onsidra.SidraCanary.sh ${FLATPAK_DEST}/bin/${FLATPAK_ID}
+      - install -d ${FLATPAK_DEST}/share/sidra
+      - printf '%s\n' https://pkgs.onsidra.com/flatpak/ > ${FLATPAK_DEST}/share/sidra/flatpak-repository
       - mkdir -p ${FLATPAK_DEST}/sidra
       - cp -a app/. ${FLATPAK_DEST}/sidra/
       - patch-electron-desktop-filename ${FLATPAK_DEST}/sidra/resources/app.asar

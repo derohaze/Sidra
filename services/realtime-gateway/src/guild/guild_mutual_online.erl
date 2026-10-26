@@ -111,26 +111,27 @@ ensure_memo(Memo, _State) ->
 
 -spec viewer_channel_map(sets:set(), guild_state()) -> map().
 viewer_channel_map(ViewerSet, State) ->
-    case guild_thread_gate:needs_variant(State) of
-        false ->
-            sets:fold(fun(ChannelId, Acc) -> Acc#{ChannelId => true} end, #{}, ViewerSet);
-        true ->
-            Index = guild_data_index_channels:channel_index(maps:get(data, State, #{})),
-            sets:fold(
-                fun(ChannelId, Acc) -> put_shared(ChannelId, Index, Acc) end, #{}, ViewerSet
-            )
-    end.
+    Index = guild_data_index_channels:channel_index(maps:get(data, State, #{})),
+    SkipThreadOnly = guild_thread_gate:needs_variant(State),
+    sets:fold(
+        fun(ChannelId, Acc) -> put_shared(ChannelId, Index, SkipThreadOnly, Acc) end,
+        #{},
+        ViewerSet
+    ).
 
--spec put_shared(term(), map(), map()) -> map().
-put_shared(ChannelId, Index, Acc) ->
-    case maps:get(ChannelId, Index, undefined) of
-        #{<<"type">> := Type} ->
-            case guild_thread_gate:is_thread_only_type(Type) of
-                true -> Acc;
-                false -> Acc#{ChannelId => true}
-            end;
-        _ ->
-            Acc#{ChannelId => true}
+-spec put_shared(term(), map(), boolean(), map()) -> map().
+put_shared(ChannelId, Index, SkipThreadOnly, Acc) ->
+    Type =
+        case maps:get(ChannelId, Index, undefined) of
+            #{<<"type">> := ChannelType} -> ChannelType;
+            _ -> undefined
+        end,
+    Shared =
+        Type =/= 4 andalso
+            not (SkipThreadOnly andalso guild_thread_gate:is_thread_only_type(Type)),
+    case Shared of
+        true -> Acc#{ChannelId => true};
+        false -> Acc
     end.
 
 -spec build_viewable_index(guild_state()) -> viewable_index().

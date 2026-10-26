@@ -10,7 +10,7 @@ These routes read and edit any account on the instance. An account has more fiel
 
 Each mutable field group has its own route, its own [ACL](/admin-api/#acl-registry), and its own [audit action](/admin-api/#audit-actions), so there is no combined update.
 
-On an instance where members sign in with a username, [Change user email](#change-user-email), [Verify user email](#verify-user-email), [Resend verification email](#resend-verification-email) and [Send password reset](#send-password-reset) return 400 `EMAIL_UNAVAILABLE_ON_INSTANCE`. [Create password reset link](#create-password-reset-link) is the way to reset a password there, and it returns 400 `USERNAME_SIGN_IN_ONLY` on an email instance.
+On an instance where members sign in with a username, [Change user email](#change-user-email), [Verify user email](#verify-user-email), [Resend verification email](#resend-verification-email) and [Send password reset](#send-password-reset) return 400 `EMAIL_UNAVAILABLE_ON_INSTANCE`. [Create password reset link](#create-password-reset-link) works on username instances and on email instances where email delivery is disabled. It returns 400 `USERNAME_SIGN_IN_ONLY` on an email instance that can send email.
 
 Every operation on this page records an [Admin audit entry](/admin-api/#admin-audit-entry-object), reads included. [Get current Admin user](#get-current-admin-user) is the exception and records nothing. `POST /v1/admin/users/{user_id}/avatar-block` addresses a user path but belongs to [Blocklists](/admin-api/blocklists/#block-a-users-current-avatar).
 
@@ -51,6 +51,8 @@ When the caller lacks `user:view:email`, `user:view:dob`, or `user:view:ip`, Sid
 | premium_until | ?ISO8601 timestamp | The time the premium subscription expires, or null when the account has none |
 | premium_grace_ends_at | ?ISO8601 timestamp | The time the payment grace period ends, or null when no grace period is running |
 | premium_lifetime_sequence | ?integer | The sequence number of the lifetime purchase, or null when the account holds none |
+| account_tier | ?string | `unclaimed`, `unverified`, or `verified`; null when email verification is redacted by ACL |
+| date_of_birth_required | boolean | Whether this instance still requires a date of birth for the account |
 | temp_banned_until<sup>5</sup> | ?ISO8601 timestamp | The time the ban expires, or null when no ban stands |
 | pending_deletion_at | ?ISO8601 timestamp | The time the scheduled deletion runs, or null when none is scheduled |
 | pending_bulk_message_deletion_at<sup>6</sup> | ?ISO8601 timestamp | The time the account's own scheduled bulk message deletion runs |
@@ -63,6 +65,8 @@ When the caller lacks `user:view:email`, `user:view:dob`, or `user:view:ip`, Sid
 | acls<sup>7</sup> | array[string] | Effective [Admin ACLs](/admin-api/#acl-registry), with at most 106 entries |
 | traits<sup>8</sup> | array[string] | The free-form operator labels set on the account, with at most 100 entries |
 | has_totp<sup>9</sup> | boolean | Whether a TOTP authenticator is registered |
+| has_password | boolean | Whether the account has a password credential |
+| claimed | boolean | Whether the account currently has a sign-in credential or SSO identity |
 | authenticator_types<sup>9</sup> <sup>12</sup> | array[integer] | Registered [authenticator types](/http-api/users/#authenticator-types), with at most 10 entries |
 | last_active_at | ?ISO8601 timestamp | The time of the last recorded activity, or null when none is recorded |
 | last_active_ip<sup>10</sup> | ?string | The IP address the account was last active from |
@@ -852,11 +856,7 @@ The operation records one [Admin audit entry](/admin-api/#admin-audit-entry-obje
 
 <RouteHeader method="POST" path="/v1/admin/users/{user_id}/password-reset" auditReason />
 
-Creates a password reset token and emails it to the account holder. Requires `user:update:email`. Returns an empty 204 response.
-
-:::caution[A dropped reset email still stores the token]
-Delivery is silently dropped when the instance email transport is disabled and when the address is marked hard bounced. The token is stored either way, so a dropped delivery leaves a usable reset token that nobody received.
-:::
+Creates a password reset token and emails it to the account holder. Requires `user:update:email`. Returns an empty 204 response. Email delivery must be enabled on the instance.
 
 ### Path parameters
 
@@ -869,10 +869,10 @@ Delivery is silently dropped when the instance email transport is disabled and w
 | Status | Body | Condition |
 | --- | --- | --- |
 | 204 | empty | The request was accepted, whether or not an email was sent |
-| 400<sup>1</sup> | [error response](/admin-api/#error-response) | The path parameter is not a snowflake, or the account has no email address |
+| 400<sup>1</sup> | [error response](/admin-api/#error-response) | The path parameter is not a snowflake, the account has no email address, or email delivery is disabled |
 | 404 | [error response](/admin-api/#error-response) | `UNKNOWN_USER`, because the account does not exist |
 
-<sup>1</sup> A missing address returns `INVALID_FORM_BODY` with the validation code `USER_DOES_NOT_HAVE_AN_EMAIL_ADDRESS`
+<sup>1</sup> A missing address returns `INVALID_FORM_BODY` with the validation code `USER_DOES_NOT_HAVE_AN_EMAIL_ADDRESS`. Disabled delivery returns `EMAIL_DELIVERY_OFF` without issuing a token.
 
 Unlike [Resend verification email](#resend-verification-email), this operation has no limit of three emails per address in fifteen minutes, and it accepts a bot account.
 
@@ -890,9 +890,9 @@ The operation records one [Admin audit entry](/admin-api/#admin-audit-entry-obje
 
 <RouteHeader method="POST" path="/v1/admin/users/{user_id}/password-reset-link" auditReason />
 
-Creates a password reset token for the account and returns the link that redeems it, with nothing emailed. Requires `user:create:password_reset_link` and every ACL the target account holds. A target holding an ACL the caller lacks returns 403 `MISSING_ACL`, and a bot target returns 403 `BOT_USER_AUTH_ENDPOINT_ACCESS_DENIED`. Returns a [password reset link](#password-reset-link-object) object.
+Creates a password reset token for the account and returns the link that redeems it, with nothing emailed. Available on username instances and email instances where email delivery is disabled. Requires `user:create:password_reset_link` and every ACL the target account holds. A target holding an ACL the caller lacks returns 403 `MISSING_ACL`, and a bot target returns 403 `BOT_USER_AUTH_ENDPOINT_ACCESS_DENIED`. Returns a [password reset link](#password-reset-link-object) object.
 
-Only an instance where members sign in with a username serves this operation, and an email instance returns 400 `USERNAME_SIGN_IN_ONLY`. The account holder opens the link in the web app, which calls [validate a password reset token](/http-api/authentication/#validate-a-password-reset-token) and then [reset a password](/http-api/authentication/#reset-a-password).
+An email instance that can send email returns 400 `USERNAME_SIGN_IN_ONLY`; its members can reset their password through [email instead](#send-password-reset). The account holder opens the link in the web app, which calls [validate a password reset token](/http-api/authentication/#validate-a-password-reset-token) and then [reset a password](/http-api/authentication/#reset-a-password).
 
 :::caution[The link is a credential]
 Anyone holding the link can set the account's password until it expires. Hand it to the account holder over a channel you trust. The response is the only place the link appears.
@@ -909,13 +909,13 @@ Anyone holding the link can set the account's password until it expires. Hand it
 | Status | Body | Condition |
 | --- | --- | --- |
 | 200 | [password reset link](#password-reset-link-object) object | The token was stored and its link returned |
-| 400 | [error response](/admin-api/#error-response) | The path parameter is not a snowflake, or the instance signs members in with email |
+| 400 | [error response](/admin-api/#error-response) | The path parameter is not a snowflake, or the instance signs members in with email and has email delivery enabled |
 | 403 | [error response](/admin-api/#error-response) | ACL evaluation denies the request, the target holds an ACL the caller lacks, or the target is a bot |
 | 404 | [error response](/admin-api/#error-response) | `UNKNOWN_USER`, because the account does not exist |
 
 ### Side effects
 
-Every earlier password reset token for the account is deleted, so a link created before this one stops working. The account's recovery kit is deleted too, so its key stops working. A single-use password reset token is then stored against the account ID with no email address. The account's password, sessions, and other credentials are unchanged until the account holder completes the reset.
+Every earlier password reset token for the account is deleted, so a link created before this one stops working. The account's recovery kit is deleted too, so its key stops working. A single-use password reset token is then stored against the account ID and the account's current email address, if any. Changing that address invalidates the link. The account's password, sessions, and other credentials are unchanged until the account holder completes the reset.
 
 The operation records one [Admin audit entry](/admin-api/#admin-audit-entry-object) with action `create_password_reset_link` and target type `user`. No Gateway Dispatch is emitted.
 

@@ -2,6 +2,7 @@
 
 import {createUserID} from '@app/api/BrandedTypes';
 import {NatsUsersServiceClient} from '@app/api/infrastructure/UsersServiceClient';
+import {getInstanceProductName} from '@app/api/instance/ProductName';
 import {FakeNatsConnectionManager} from '@app/api/test/mocks/FakeNatsConnectionManager';
 import type {UserPartialResponse} from '@sidra/schema/src/domains/user/UserResponseSchemas';
 import {describe, expect, it} from 'vitest';
@@ -38,6 +39,7 @@ describe('NatsUsersServiceClient', () => {
 				body: {
 					op: 'GetApiPartialsByIds',
 					user_ids: ['9223372036854775807'],
+					instance_name: getInstanceProductName(),
 				},
 				timeout: 321,
 			},

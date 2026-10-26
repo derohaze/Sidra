@@ -15,6 +15,7 @@ pub struct AdminConfig {
     pub secret_key_base: String,
     pub base_path: String,
     pub api_endpoint: String,
+    pub api_public_endpoint: String,
     pub media_endpoint: String,
     pub static_cdn_endpoint: String,
     pub reports_bucket_origin: String,
@@ -60,6 +61,9 @@ impl AdminConfig {
             api_endpoint: trim_trailing_slash(&read_env(
                 "SIDRA_API_ENDPOINT",
                 "https://api.onsidra.com",
+            )),
+            api_public_endpoint: normalize_public_endpoint_from_env(&trim_trailing_slash(
+                &read_env("SIDRA_API_PUBLIC_ENDPOINT", ""),
             )),
             media_endpoint: normalize_public_endpoint_from_env(&trim_trailing_slash(&read_env(
                 "SIDRA_MEDIA_ENDPOINT",
@@ -179,13 +183,14 @@ mod tests {
 
     static ENV_LOCK: Mutex<()> = Mutex::new(());
 
-    const MANAGED_ENV: [&str; 14] = [
+    const MANAGED_ENV: [&str; 15] = [
         "SIDRA_ADMIN_HOST",
         "SIDRA_ADMIN_PORT",
         "SIDRA_ADMIN_ENDPOINT",
         "SIDRA_ADMIN_OAUTH_CLIENT_ID",
         "SIDRA_ADMIN_OAUTH_REDIRECT_URI",
         "SIDRA_APP_ENDPOINT",
+        "SIDRA_API_PUBLIC_ENDPOINT",
         "SIDRA_MEDIA_ENDPOINT",
         "SIDRA_STATIC_CDN_ENDPOINT",
         "SIDRA_BASE_DOMAIN",
@@ -212,6 +217,21 @@ mod tests {
             unsafe { env::remove_var(name) };
         }
         config
+    }
+
+    #[test]
+    fn public_api_endpoint_is_normalized_from_its_environment_variable() {
+        let config = config_from_env(&[
+            ("SIDRA_API_ENDPOINT", "http://api:8080"),
+            (
+                "SIDRA_API_PUBLIC_ENDPOINT",
+                "https://api.public.example.test/api/",
+            ),
+        ]);
+        assert_eq!(
+            config.api_public_endpoint,
+            "https://api.public.example.test/api"
+        );
     }
 
     #[test]

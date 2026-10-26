@@ -102,7 +102,6 @@ interface CameraPreviewConfig {
 	videoDeviceId: string;
 	backgroundImageId: string;
 	backgroundBlurStrength: number;
-	mirrorCamera: boolean;
 	cameraResolution: 'low' | 'medium' | 'high';
 	videoFrameRate: number;
 }
@@ -169,7 +168,6 @@ function hasSameCameraPreviewTopology(previous: CameraPreviewConfig | null, next
 	return (
 		previous != null &&
 		previous.videoDeviceId === next.videoDeviceId &&
-		previous.mirrorCamera === next.mirrorCamera &&
 		previous.cameraResolution === next.cameraResolution &&
 		previous.videoFrameRate === next.videoFrameRate
 	);
@@ -246,7 +244,6 @@ interface CameraPreviewTrackSetupArgs {
 	videoElement: HTMLVideoElement;
 	effectiveVideoDeviceId: string | null;
 	backgroundImageId: string;
-	mirrorCamera: boolean;
 	cameraResolution: 'low' | 'medium' | 'high';
 	videoFrameRate: number;
 	isCurrentInitialization: () => boolean;
@@ -296,10 +293,7 @@ async function setupPreviewTrackAndProcessor(args: CameraPreviewTrackSetupArgs):
 	args.onResolutionNegotiated(negotiatedResolution);
 	let processor: CameraPreviewProcessor | null = null;
 	try {
-		processor = await applyBackgroundProcessor(track, {
-			backgroundImageId: args.backgroundImageId,
-			mirrorCamera: args.mirrorCamera,
-		});
+		processor = await applyBackgroundProcessor(track, {backgroundImageId: args.backgroundImageId});
 	} catch (error) {
 		logger.warn('Camera background processing failed; falling back to basic camera', {error});
 	}
@@ -495,7 +489,6 @@ const CameraPreviewModalContent = observer((props: CameraPreviewModalProps) => {
 				videoDeviceId: effectiveVideoDeviceId ?? 'default',
 				backgroundImageId,
 				backgroundBlurStrength: voiceSettings.backgroundBlurStrength,
-				mirrorCamera: voiceSettings.mirrorCamera,
 				cameraResolution: voiceSettings.getCameraResolution(),
 				videoFrameRate: voiceSettings.getVideoFrameRate(),
 			};
@@ -513,10 +506,7 @@ const CameraPreviewModalContent = observer((props: CameraPreviewModalProps) => {
 			const activeProcessor = processorRef.current;
 			if (activeTrack && activeProcessor && hasSameCameraPreviewTopology(prevConfigRef.current, currentConfig)) {
 				try {
-					const updatedProcessor = await applyBackgroundProcessor(activeTrack, {
-						backgroundImageId,
-						mirrorCamera: currentConfig.mirrorCamera,
-					});
+					const updatedProcessor = await applyBackgroundProcessor(activeTrack, {backgroundImageId});
 					if (!isCurrentInitialization()) {
 						return;
 					}
@@ -537,7 +527,6 @@ const CameraPreviewModalContent = observer((props: CameraPreviewModalProps) => {
 				videoElement,
 				effectiveVideoDeviceId,
 				backgroundImageId,
-				mirrorCamera: currentConfig.mirrorCamera,
 				cameraResolution: voiceSettings.getCameraResolution(),
 				videoFrameRate: voiceSettings.getVideoFrameRate(),
 				isCurrentInitialization,
@@ -663,7 +652,6 @@ const CameraPreviewModalContent = observer((props: CameraPreviewModalProps) => {
 			videoDeviceId: voiceSettings.videoDeviceId,
 			backgroundImageId,
 			backgroundBlurStrength: voiceSettings.backgroundBlurStrength,
-			mirrorCamera: voiceSettings.mirrorCamera,
 			cameraResolution: voiceSettings.getCameraResolution(),
 			videoFrameRate: voiceSettings.getVideoFrameRate(),
 		};
@@ -677,14 +665,13 @@ const CameraPreviewModalContent = observer((props: CameraPreviewModalProps) => {
 		VoiceSettings.videoDeviceId,
 		VoiceSettings.backgroundImageId,
 		VoiceSettings.backgroundBlurStrength,
-		VoiceSettings.mirrorCamera,
 		VoiceSettings.getCameraResolution(),
 		VoiceSettings.getVideoFrameRate(),
 		voiceBackgroundsAvailable,
 	]);
 	const voiceSettings = VoiceSettings;
 	const effectiveVideoDeviceId = resolveEffectiveDeviceId(voiceSettings.videoDeviceId, videoDevices) ?? 'default';
-	const previewVideoClassName = styles.video;
+	const previewVideoClassName = voiceSettings.mirrorCamera ? `${styles.video} ${styles.mirroredVideo}` : styles.video;
 	const videoDeviceOptions =
 		videoDevices.length > 0
 			? videoDevices.map((device) => ({

@@ -332,7 +332,7 @@ fn listed_card(
                         button type="submit"
                             class="inline-flex items-center justify-center gap-2 font-medium \
                                    rounded-lg bg-red-600 text-white px-3 py-1.5 text-sm" {
-                            "Remove from discovery"
+                            "Remove from Explore"
                         }
                     }
                 }
@@ -362,8 +362,8 @@ pub fn discovery_page(
     let listed_count = listed.map(|l| l.len()).unwrap_or(0);
     let content = html! {
         (page_header(
-            "Discovery",
-            Some("Review pending discovery applications and manage currently-listed guilds."),
+            "Explore",
+            Some("Review pending applications to Explore and manage guilds listed in Explore."),
         ))
 
         (tabs_bar(base, tab, pending_count, listed_count))
@@ -374,12 +374,12 @@ pub fn discovery_page(
 
         @if tab == "pending" && !can_review {
             div class="rounded-lg border border-neutral-200 bg-white p-6 text-sm text-neutral-500" {
-                "You do not have permission to review discovery applications."
+                "You do not have permission to review applications to Explore."
             }
         } @else if load_error.is_some() {
         } @else if tab == "listed" && !can_remove {
             div class="rounded-lg border border-neutral-200 bg-white p-6 text-sm text-neutral-500" {
-                "You do not have permission to manage listed discovery guilds."
+                "You do not have permission to manage guilds listed in Explore."
             }
         } @else if tab == "pending" {
             @if let Some(apps) = pending {
@@ -398,7 +398,7 @@ pub fn discovery_page(
         } @else {
             @if let Some(guilds) = listed {
                 @if guilds.is_empty() {
-                    (empty_state("No guilds currently listed in discovery."))
+                    (empty_state("No guilds are listed in Explore."))
                 } @else {
                     div class="flex flex-col gap-4" {
                         @for guild in guilds {
@@ -407,9 +407,9 @@ pub fn discovery_page(
                     }
                 }
             } @else {
-                (empty_state("No guilds currently listed in discovery."))
+                (empty_state("No guilds are listed in Explore."))
             }
         }
     };
-    admin_layout(config, auth, "Discovery", "discovery", None, content)
+    admin_layout(config, auth, "Explore", "discovery", None, content)
 }

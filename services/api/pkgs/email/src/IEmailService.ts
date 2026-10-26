@@ -7,7 +7,13 @@ import type {
 } from '@pkgs/email/src/email_i18n/EmailI18nTypes';
 
 export interface IEmailService {
-	sendPasswordResetEmail(email: string, username: string, resetToken: string, locale?: string | null): Promise<boolean>;
+	sendPasswordResetEmail(
+		email: string,
+		username: string,
+		resetToken: string,
+		locale?: string | null,
+		requestLocation?: {ipAddress: string; location: string},
+	): Promise<boolean>;
 	sendEmailVerification(
 		email: string,
 		username: string,

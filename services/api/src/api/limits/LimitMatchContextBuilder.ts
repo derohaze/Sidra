@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type {User} from '@app/api/models/User';
+import {Config} from '@app/api/Config';
 import {checkIsPremium} from '@app/api/user/UserHelpers';
 import type {LimitMatchContext} from '@sidra/limits/src/LimitTypes';
 
@@ -16,7 +17,7 @@ export function createLimitMatchContext({
 	for (const trait of traitValues) {
 		if (trait && trait !== 'premium') traits.add(trait);
 	}
-	if (user && checkIsPremium(user)) {
+	if (user && (checkIsPremium(user) || (Config.instance.selfHosted && user.traits.has('premium')))) {
 		traits.add('premium');
 	}
 	const guildFeatureSet = new Set<string>();

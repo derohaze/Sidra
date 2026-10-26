@@ -4,7 +4,7 @@ import {domainToASCII} from 'node:url';
 import {Config} from '@app/api/Config';
 import {ValidationErrorCodes} from '@sidra/constants/src/ValidationErrorCodes';
 import {InputValidationError} from '@sidra/errors/src/domains/core/InputValidationError';
-import {InstanceConfigResponse} from '@sidra/schema/src/domains/admin/AdminSchemas';
+import {InstanceConfigResponse, TrustedDomainsUpdateSchema} from '@sidra/schema/src/domains/admin/AdminSchemas';
 import type {RequestUrlPolicy} from '@pkgs/http_client/src/HttpClientTypes';
 import {createPublicInternetRequestUrlPolicy} from '@pkgs/http_client/src/PublicInternetRequestUrlPolicy';
 
@@ -49,8 +49,8 @@ function normalizeOptionalSsoString(value: string | null): string | null {
 	return trimmed.length > 0 ? trimmed : null;
 }
 
-function throwInvalidDomain(): never {
-	throw InputValidationError.fromCode('allowed_domains', ValidationErrorCodes.INVALID_FORMAT);
+function throwInvalidDomain(field: string): never {
+	throw InputValidationError.fromCode(field, ValidationErrorCodes.INVALID_FORMAT);
 }
 
 export function deriveSsoRedirectUri(webAppEndpoint: string): string {
@@ -76,34 +76,46 @@ export function isTestSsoProvider(
 
 export function normalizeSsoAllowedEmailDomains(domains: unknown): Array<string> {
 	const result = SsoAllowedDomainsSchema.safeParse(domains);
-	if (!result.success) throwInvalidDomain();
+	if (!result.success) throwInvalidDomain('allowed_domains');
+	return normalizeDomainEntries(result.data, 'allowed_domains', false);
+}
+
+export function normalizeTrustedDomains(domains: unknown, field: string): Array<string> {
+	const result = TrustedDomainsUpdateSchema.safeParse(domains);
+	if (!result.success) throw InputValidationError.fromCode(field, ValidationErrorCodes.INVALID_FORMAT);
+	return normalizeDomainEntries(result.data, field, true);
+}
+
+function normalizeDomainEntries(domains: Array<string>, field: string, allowWildcard: boolean): Array<string> {
 	const normalized = new Set<string>();
-	for (const rawDomain of result.data) {
-		const trimmed = rawDomain.trim().toLowerCase();
-		if (!trimmed) {
+	for (const rawDomain of domains) {
+		const entry = rawDomain.trim();
+		if (!entry) {
 			continue;
 		}
+		const lowered = entry.toLowerCase();
+		const wildcard = allowWildcard && lowered.startsWith('*.');
+		const host = wildcard ? lowered.slice(2) : lowered;
 		if (
-			trimmed.includes('@') ||
-			trimmed.includes('/') ||
-			trimmed.includes('\\') ||
-			trimmed.includes(':') ||
-			trimmed.startsWith('.') ||
-			trimmed.endsWith('.') ||
-			trimmed.startsWith('*.') ||
-			trimmed.includes('*')
+			host.includes('@') ||
+			host.includes('/') ||
+			host.includes('\\') ||
+			host.includes(':') ||
+			host.startsWith('.') ||
+			host.endsWith('.') ||
+			host.includes('*')
 		) {
-			throwInvalidDomain();
+			throwInvalidDomain(field);
 		}
-		const asciiDomain = domainToASCII(trimmed);
+		const asciiDomain = domainToASCII(host);
 		if (!asciiDomain || asciiDomain.length > 253 || !asciiDomain.includes('.')) {
-			throwInvalidDomain();
+			throwInvalidDomain(field);
 		}
 		const labels = asciiDomain.split('.');
 		if (labels.some((label) => !DOMAIN_LABEL_REGEX.test(label)) || /^\d+$/.test(labels[labels.length - 1] ?? '')) {
-			throwInvalidDomain();
+			throwInvalidDomain(field);
 		}
-		normalized.add(asciiDomain);
+		normalized.add(wildcard ? `*.${asciiDomain}` : asciiDomain);
 	}
 	return Array.from(normalized);
 }

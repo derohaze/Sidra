@@ -27,6 +27,7 @@ import {
 	ensureVoiceResourcesInitialized,
 	getKVClient,
 	getSnowflakeService,
+	getWorkerService,
 	setInjectedWorkerService,
 	shutdownVoiceResources,
 } from '@app/api/middleware/ServiceRegistry';
@@ -45,6 +46,7 @@ import {VisionarySlotInitializer} from '@app/api/stripe/VisionarySlotInitializer
 import {VoiceDataInitializer} from '@app/api/voice/VoiceDataInitializer';
 import {JetStreamWorkerQueue} from '@app/api/worker/JetStreamWorkerQueue';
 import {WorkerService} from '@app/api/worker/WorkerService';
+import {queueDeletedUsersBackfill} from '@app/api/worker/tasks/BackfillDeletedUsers';
 import {registerMetricsSection} from '@sidra/hono/src/middleware/Metrics';
 import type {LoggerInterface} from '@sidra/logger/src/LoggerInterface';
 import {initCassandra, shutdownCassandra} from '@pkgs/cassandra/src/Client';
@@ -53,6 +55,11 @@ import {JetStreamConnectionManager} from '@pkgs/nats/src/JetStreamConnectionMana
 import {getDefaultPostgresClient, initPostgres, shutdownPostgres} from '@pkgs/postgres/src/Client';
 
 let jsConnectionManager: JetStreamConnectionManager | null = null;
+let searchInitRetryTimer: ReturnType<typeof setTimeout> | null = null;
+let searchInitStopped = false;
+let searchInitInFlight: Promise<void> | null = null;
+const SEARCH_INIT_RETRY_MIN_MS = 5_000;
+const SEARCH_INIT_RETRY_MAX_MS = 60_000;
 const unregisterMetricsSections: Array<() => void> = [];
 
 interface RefreshCacheLifecycle {
@@ -97,6 +104,62 @@ async function shutdownRefreshCaches(logger: LoggerInterface): Promise<void> {
 
 function unsupportedDatabaseBackend(backend: never): never {
 	throw new Error(`Unsupported database backend during shutdown: ${String(backend)}`);
+}
+
+async function initializeSearchAndWarmup(
+	kvClient: ReturnType<typeof getKVClient>,
+	logger: LoggerInterface,
+	afterSearchReady?: () => Promise<void>,
+): Promise<void> {
+	await initializeSearch(getCacheService());
+	if (searchInitStopped) return;
+	logger.info('Search initialized');
+	await afterSearchReady?.();
+	const warmupLockKey = 'sidra:search:warmup:admin';
+	const warmupLockToken = randomUUID();
+	const warmupLockTtlSeconds = 60 * 60;
+	const acquiredWarmupLock = await kvClient.acquireLock(warmupLockKey, warmupLockToken, warmupLockTtlSeconds);
+	if (!acquiredWarmupLock) {
+		logger.info('Another API instance is warming search indexes, skipping warmup');
+		return;
+	}
+	try {
+		await warmupAdminSearchIndexes({
+			userRepository: getUserRepository(),
+			guildRepository: new GuildRepository(),
+			reportRepository: getReportRepository(),
+			logger,
+		});
+	} catch (error) {
+		logger.error({error}, 'Admin search warmup failed (continuing startup)');
+	} finally {
+		try {
+			await kvClient.releaseLock(warmupLockKey, warmupLockToken);
+		} catch (error) {
+			logger.warn({error}, 'Failed to release admin search warmup lock');
+		}
+	}
+}
+
+function scheduleSearchInitRetry(
+	kvClient: ReturnType<typeof getKVClient>,
+	logger: LoggerInterface,
+	attempt: number,
+	afterSearchReady?: () => Promise<void>,
+): void {
+	if (searchInitStopped) return;
+	const delay = Math.min(SEARCH_INIT_RETRY_MIN_MS * 2 ** attempt, SEARCH_INIT_RETRY_MAX_MS);
+	searchInitRetryTimer = setTimeout(() => {
+		searchInitRetryTimer = null;
+		searchInitInFlight = initializeSearchAndWarmup(kvClient, logger, afterSearchReady)
+			.catch((error) => {
+				logger.error({error, attempt: attempt + 1}, 'Search initialisation failed, retrying in the background');
+				scheduleSearchInitRetry(kvClient, logger, attempt + 1, afterSearchReady);
+			})
+			.finally(() => {
+				searchInitInFlight = null;
+			});
+	}, delay);
 }
 
 export function createInitializer(config: APIConfig, logger: LoggerInterface): () => Promise<void> {
@@ -186,7 +249,7 @@ export function createInitializer(config: APIConfig, logger: LoggerInterface): (
 					spoolWhileMissing: !config.instance.selfHosted,
 				});
 				startRequestErrorTelemetry();
-				startSharedListWatch(connection.getJetStreamClient());
+				startSharedListWatch(connection.getJetStreamClient(), {selfHosted: config.instance.selfHosted});
 				unregisterMetricsSections.push(
 					registerMetricsSection(renderActivityMetrics),
 					registerMetricsSection(renderSharedListMetrics),
@@ -195,40 +258,15 @@ export function createInitializer(config: APIConfig, logger: LoggerInterface): (
 			}
 			await ensureDeletionQueueState(getKVAccountDeletionQueue(), logger);
 			logger.info('Initializing search indexes...');
-			let searchInitialized = false;
+			searchInitStopped = false;
+			const afterSearchReady = config.dev.testModeEnabled
+				? undefined
+				: () => queueDeletedUsersBackfill(kvClient, getWorkerService());
 			try {
-				await initializeSearch(getCacheService());
-				searchInitialized = true;
-				logger.info('Search initialized');
+				await initializeSearchAndWarmup(kvClient, logger, afterSearchReady);
 			} catch (error) {
-				logger.error({error}, 'Search initialisation failed');
-				throw error;
-			}
-			if (searchInitialized) {
-				const warmupLockKey = 'sidra:search:warmup:admin';
-				const warmupLockToken = randomUUID();
-				const warmupLockTtlSeconds = 60 * 60;
-				const acquiredWarmupLock = await kvClient.acquireLock(warmupLockKey, warmupLockToken, warmupLockTtlSeconds);
-				if (!acquiredWarmupLock) {
-					logger.info('Another API instance is warming search indexes, skipping warmup');
-				} else {
-					try {
-						await warmupAdminSearchIndexes({
-							userRepository: getUserRepository(),
-							guildRepository: new GuildRepository(),
-							reportRepository: getReportRepository(),
-							logger,
-						});
-					} catch (error) {
-						logger.error({error}, 'Admin search warmup failed (continuing startup)');
-					} finally {
-						try {
-							await kvClient.releaseLock(warmupLockKey, warmupLockToken);
-						} catch (error) {
-							logger.warn({error}, 'Failed to release admin search warmup lock');
-						}
-					}
-				}
+				logger.error({error}, 'Search initialisation failed, retrying in the background');
+				scheduleSearchInitRetry(kvClient, logger, 0, afterSearchReady);
 			}
 			if (config.voice.enabled && config.voice.defaultRegion) {
 				const voiceDataInitializer = new VoiceDataInitializer();
@@ -287,6 +325,12 @@ export function createShutdown(config: APIConfig, logger: LoggerInterface): () =
 		}
 		await shutdownStorageChangeFeed();
 		setInjectedWorkerService(undefined);
+		searchInitStopped = true;
+		if (searchInitRetryTimer) {
+			clearTimeout(searchInitRetryTimer);
+			searchInitRetryTimer = null;
+		}
+		await searchInitInFlight;
 		try {
 			await shutdownSearch();
 			logger.info('Search service shut down');

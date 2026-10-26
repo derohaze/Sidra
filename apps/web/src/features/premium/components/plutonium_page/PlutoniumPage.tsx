@@ -203,7 +203,8 @@ export const PlutoniumPage = observer(function PlutoniumPage() {
 	}, [loadingCheckout]);
 	const isClaimed = currentUser?.isClaimed() ?? false;
 	const isEmailVerified = currentUser?.verified === true;
-	const purchaseDisabled = !isClaimed || !isEmailVerified;
+	const emailVerificationRequired = !(RuntimeConfig.usesUsernameSignIn && currentUser?.email == null);
+	const purchaseDisabled = !isClaimed || (emailVerificationRequired && !isEmailVerified);
 	const userPurchaseDisabled = premiumState?.effective.premium_purchase_disabled === true;
 	const purchasesAvailable = arePremiumPurchasesAvailable(userPurchaseDisabled);
 	const giftPurchasesAvailable = areGiftPurchasesAvailable(priceIds, userPurchaseDisabled);
@@ -218,7 +219,7 @@ export const PlutoniumPage = observer(function PlutoniumPage() {
 	const uploadSizes = resolveUploadSizes(i18n.locale);
 	const purchaseBlockedNote = !isClaimed
 		? i18n._(PURCHASE_BLOCKED_CLAIM_DESCRIPTOR, {premiumProductName: getPremiumProductName()})
-		: !isEmailVerified
+		: emailVerificationRequired && !isEmailVerified
 			? i18n._(PURCHASE_BLOCKED_VERIFY_DESCRIPTOR, {premiumProductName: getPremiumProductName()})
 			: null;
 	const startCheckout = useCallback(

@@ -250,7 +250,7 @@ const EmbedVideo: FC<EmbedVideoProps> = observer(
 				detachMediaElementSource(inlineVideo);
 			};
 		}, [isPlayingInline]);
-		const {shouldBlur, gateReason, canReveal, reveal: revealSensitiveMedia} = useMatureMedia(nsfw, channelId);
+		const {shouldBlur, shouldBlock, gateReason, canReveal, reveal: revealSensitiveMedia} = useMatureMedia(nsfw, channelId);
 		const shouldLoadMedia = isNearViewport && !shouldBlur;
 		const defaultName =
 			title || deriveDefaultNameFromMessage({message, attachmentId, embedIndex, url: embedUrl || src, proxyUrl: src});
@@ -523,6 +523,9 @@ const EmbedVideo: FC<EmbedVideoProps> = observer(
 						maxWidth: '100%',
 						aspectRatio,
 					};
+		if (shouldBlock) {
+			return null;
+		}
 		if (shouldBlur) {
 			return (
 				<div

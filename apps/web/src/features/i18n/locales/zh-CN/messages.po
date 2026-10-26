@@ -8011,7 +8011,7 @@ msgstr "认领你的账号，即可使用双重认证、通行密钥等安全功
 #. Plutonium page note under disabled buttons for unclaimed accounts. premiumProductName is the paid tier name.
 #: src/features/premium/components/plutonium_page/PlutoniumPageMessages.ts
 msgid "Claim your account to buy {premiumProductName}."
-msgstr "认领您的账户即可购买 {premiumProductName}。"
+msgstr "认领你的账号即可购买 {premiumProductName}。"
 
 #. Note in the gift purchase dialog for unclaimed accounts.
 #: src/features/premium/components/modals/GiftPlutoniumModal.tsx
@@ -17225,10 +17225,10 @@ msgstr "{tokenLabel} 的十六进制值"
 msgid "Hey {displayName}, claim your account to prevent losing access."
 msgstr "嘿，{displayName}，请认领你的账号，以免失去访问权限。"
 
-#. Nagbar warning shown when the current user still needs to verify email. displayName is the user display name.
+#. Nagbar warning shown when the current user still needs to verify email. A verification email is sent when the account is created. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
-msgid "Hey {displayName}, please verify your email address."
-msgstr "嘿，{displayName}，请验证你的邮箱地址。"
+msgid "Hey {displayName}, check your inbox for the email we sent to verify your address."
+msgstr "嘿 {displayName}，请检查您的收件箱，我们已发送邮件以验证您的地址。"
 
 #. Nagbar warning shown when emails to the current user address bounce, so the address cannot be verified. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
@@ -29953,11 +29953,6 @@ msgstr "发送 TTS 消息"
 msgid "Send verification code"
 msgstr "发送验证码"
 
-#. Button label on prompts that ask the user to verify their email, such as the add friend form. Sends a verification email right away. Keep it concise.
-#: src/features/auth/hooks/useVerifyEmailAction.tsx
-msgid "Send verification email"
-msgstr "发送验证邮件"
-
 #. Accessible label and tooltip for the send button after recording a voice message.
 #. Keyboard shortcut action label that opens the desktop voice message composer.
 #. Plus menu item that opens the desktop voice message composer to record and send a voice clip.
@@ -37537,7 +37532,7 @@ msgstr "用户设置"
 #. Accessible label for the user settings button while the user has not yet reviewed who can message them.
 #: src/features/user/components/settings_utils/SettingsConstants.tsx
 msgid "User settings, privacy review needed"
-msgstr "用户设置，需要进行隐私设置\"}"
+msgstr "用户设置，需要检查隐私设置"
 
 #. Field label on the details step of the DSA report form (user report). Optional SidraTag of the reported user.
 #: src/features/moderation/components/report/ReportStepDetails.tsx
@@ -41126,3 +41121,20 @@ msgstr "Webhook"
 #: src/features/voice/utils/ScreenShareCodecPolicy.ts:32
 msgid "Your GPU encodes this in hardware."
 msgstr "你的 GPU 支持此编解码器的硬件编码。"
+
+msgid "Blocked messages"
+msgstr "已屏蔽的消息"
+
+msgid "Hide messages from blocked users"
+msgstr "隐藏已屏蔽用户的消息"
+
+msgid "Messages from people you've blocked don't show up in channels at all"
+msgstr "你屏蔽的人发送的消息完全不会显示在频道中"
+
+msgid "Edit your profile"
+msgstr "编辑你的个人资料"
+
+#. Button label on prompts that ask the user to verify their email, such as the add friend form. A verification email was already sent when the account was created, so this sends another one. Keep it concise.
+#: src/features/auth/hooks/useVerifyEmailAction.tsx
+msgid "Resend verification email"
+msgstr "重新发送验证邮件"

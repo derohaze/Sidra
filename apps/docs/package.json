@@ -20,6 +20,7 @@
 		"@astrojs/markdown-remark": "catalog:",
 		"@astrojs/mdx": "catalog:",
 		"@astrojs/node": "catalog:",
+		"@astrojs/sitemap": "catalog:",
 		"@astrojs/starlight": "catalog:",
 		"@sidra/config": "workspace:*",
 		"astro": "catalog:",

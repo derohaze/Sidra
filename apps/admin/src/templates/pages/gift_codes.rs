@@ -23,6 +23,7 @@ const DEFAULT_GIFT_COUNT: u32 = 10;
 pub struct GiftCodesPremium {
     pub name: String,
     pub needs_mirror_mode: bool,
+    pub allow_lifetime: bool,
 }
 
 impl GiftCodesPremium {
@@ -35,6 +36,8 @@ impl GiftCodesPremium {
                 .to_owned(),
             needs_mirror_mode: self_hosted
                 && branding.is_some_and(|branding| !branding.premium_enabled),
+            allow_lifetime: self_hosted
+                && branding.is_some_and(|branding| branding.premium_enabled),
         }
     }
 }
@@ -48,11 +51,17 @@ pub fn gift_codes_page(
 ) -> Markup {
     let base = &config.base_path;
     let codes_value = generated_codes.map(|c| c.join("\n")).unwrap_or_default();
-    let description = format!(
-        "Create one-use {} gift URLs with a fixed positive duration. \
-         Lifetime gifts cannot be generated here.",
-        premium.name
-    );
+    let description = if premium.allow_lifetime {
+        format!(
+            "Create one-use {} gift URLs with a fixed duration or lifetime access.",
+            premium.name
+        )
+    } else {
+        format!(
+            "Create one-use {} gift URLs with a fixed positive duration.",
+            premium.name
+        )
+    };
 
     let content = html! {
         (page_header("Gift Codes", Some(&description)))
@@ -90,7 +99,11 @@ pub fn gift_codes_page(
                             (form_field_group(
                                 "Duration quantity", "gift-duration-quantity",
                                 true, None,
-                                Some("Use a positive whole number."),
+                                Some(if premium.allow_lifetime {
+                                    "Use a positive whole number. Ignored for lifetime gifts."
+                                } else {
+                                    "Use a positive whole number."
+                                }),
                                 html! {
                                     input type="number" id="gift-duration-quantity"
                                         name="duration_quantity" value="1" min="1"
@@ -101,8 +114,11 @@ pub fn gift_codes_page(
                             (form_field_group(
                                 "Duration unit", "gift-duration-type",
                                 true, None,
-                                Some("Days, weeks, months, or years. \
-                                      No lifetime option is available."),
+                                Some(if premium.allow_lifetime {
+                                    "Choose a duration unit or lifetime access."
+                                } else {
+                                    "Choose a duration unit."
+                                }),
                                 html! {
                                     select id="gift-duration-type" name="duration_type"
                                         required class=(FORM_SELECT_CLASS) {
@@ -110,6 +126,9 @@ pub fn gift_codes_page(
                                         option value="weeks" { "Weeks" }
                                         option value="months" selected { "Months" }
                                         option value="years" { "Years" }
+                                        @if premium.allow_lifetime {
+                                            option value="lifetime" { "Lifetime" }
+                                        }
                                     }
                                 },
                             ))

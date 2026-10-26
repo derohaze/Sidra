@@ -7,9 +7,9 @@ use crate::embed_normalizer::normalize_embeds;
 use crate::media_proxy::MediaProxyClient;
 use crate::resolvers::{self, ResolveContext, ResolverResult};
 use crate::types::{NsfwMode, UnfurlRequest, UnfurlResponse, UnfurlResult};
+use moka::future::Cache;
 use sidra_svc::config::optional_env;
 use sidra_svc::shard::ShardService;
-use moka::future::Cache;
 use std::sync::Arc;
 use std::time::Duration;
 use url::Url;
@@ -312,6 +312,42 @@ impl ShardService for UnfurlShard {
 
                 self.cache.insert(cache_key, result.clone()).await;
                 Ok(UnfurlResponse::Resolved(result))
+            }
+            UnfurlRequest::VerifyDomain { domain, token } => {
+                match crate::domain_verification::verify_domain(&self.http_client, &domain, &token)
+                    .await
+                {
+                    Ok(verified) => Ok(UnfurlResponse::Verified(verified)),
+                    Err(err) => Ok(UnfurlResponse::Failed {
+                        message: err.to_string(),
+                    }),
+                }
+            }
+            UnfurlRequest::Fetch {
+                method,
+                url,
+                headers,
+                body,
+            } => {
+                match crate::external_fetch::fetch(&self.http_client, &method, &url, &headers, body)
+                    .await
+                {
+                    Ok(response) => Ok(UnfurlResponse::Fetched(response)),
+                    Err(error) => Ok(UnfurlResponse::Failed {
+                        message: error.to_string(),
+                    }),
+                }
+            }
+            UnfurlRequest::ResolveTxt { name } => {
+                if let Err(error) = crate::dns_txt::validate_record_name(&name) {
+                    return Ok(UnfurlResponse::Failed {
+                        message: error.to_string(),
+                    });
+                }
+                let records = crate::dns_txt::first_answer(&name, |records| !records.is_empty())
+                    .await
+                    .unwrap_or_default();
+                Ok(UnfurlResponse::Txt(records))
             }
         }
     }

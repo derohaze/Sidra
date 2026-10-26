@@ -5494,7 +5494,7 @@ msgstr "Zurück zum Account-Wechseler"
 #. Accessible label for the account switcher back button when it leaves the sign-in form for the account list.
 #: src/features/auth/components/accounts/account_switcher_modal/AccountSwitcherAuthBackButton.tsx
 msgid "Back to accounts"
-msgstr "Zurück zu Konten"
+msgstr "Zurück zu den Accounts"
 
 #. Button label on the PiP overlay. Returns to the full call view.
 #: src/features/voice/components/pip_overlay/PiPHeader.tsx
@@ -17225,10 +17225,10 @@ msgstr "Hex-Wert für {tokenLabel}"
 msgid "Hey {displayName}, claim your account to prevent losing access."
 msgstr "Hallo {displayName}, beanspruche deinen Account, um den Verlust des Zugriffs zu verhindern."
 
-#. Nagbar warning shown when the current user still needs to verify email. displayName is the user display name.
+#. Nagbar warning shown when the current user still needs to verify email. A verification email is sent when the account is created. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
-msgid "Hey {displayName}, please verify your email address."
-msgstr "Hallo {displayName}, bitte bestätige deine E-Mail-Adresse."
+msgid "Hey {displayName}, check your inbox for the email we sent to verify your address."
+msgstr "Hey {displayName}, überprüfe dein Postfach für die E-Mail, die wir gesendet haben, um deine Adresse zu verifizieren."
 
 #. Nagbar warning shown when emails to the current user address bounce, so the address cannot be verified. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
@@ -29953,11 +29953,6 @@ msgstr "TTS-Nachrichten senden"
 msgid "Send verification code"
 msgstr "Verifizierungscode senden"
 
-#. Button label on prompts that ask the user to verify their email, such as the add friend form. Sends a verification email right away. Keep it concise.
-#: src/features/auth/hooks/useVerifyEmailAction.tsx
-msgid "Send verification email"
-msgstr "Verifizierungs-E-Mail senden"
-
 #. Accessible label and tooltip for the send button after recording a voice message.
 #. Keyboard shortcut action label that opens the desktop voice message composer.
 #. Plus menu item that opens the desktop voice message composer to record and send a voice clip.
@@ -35585,7 +35580,7 @@ msgstr "Versuch einen anderen Namen oder nutze die Präfixe @ / # / ! / *, um di
 #: src/features/channel/components/friends/views/PendingFriendsView.tsx
 #: src/features/relationship/utils/FriendsListUtils.tsx
 msgid "Try a different name."
-msgstr "Anderen Namen versuchen."
+msgstr "Versuche es mit einem anderen Namen."
 
 #. Body copy under the no-results heading suggesting the user adjust their query.
 #: src/features/channel/components/channel_search_results/ChannelSearchResultsShared.tsx
@@ -41126,3 +41121,20 @@ msgstr "Webhook"
 #: src/features/voice/utils/ScreenShareCodecPolicy.ts:32
 msgid "Your GPU encodes this in hardware."
 msgstr "Deine GPU kodiert das in Hardware."
+
+msgid "Blocked messages"
+msgstr "Blockierte Nachrichten"
+
+msgid "Hide messages from blocked users"
+msgstr "Nachrichten von blockierten Nutzern ausblenden"
+
+msgid "Messages from people you've blocked don't show up in channels at all"
+msgstr "Nachrichten von Personen, die du blockiert hast, werden in Kanälen überhaupt nicht angezeigt"
+
+msgid "Edit your profile"
+msgstr "Dein Profil bearbeiten"
+
+#. Button label on prompts that ask the user to verify their email, such as the add friend form. A verification email was already sent when the account was created, so this sends another one. Keep it concise.
+#: src/features/auth/hooks/useVerifyEmailAction.tsx
+msgid "Resend verification email"
+msgstr "Verifizierungs-E-Mail erneut senden"

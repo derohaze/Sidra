@@ -15,7 +15,8 @@
     filter_connected_session_entries/1,
     ensure_viewable_channel_map/3,
     ensure_new_channel_visibility/5,
-    update_viewable_map_for_channel/3
+    update_viewable_map_for_channel/3,
+    add_created_channel_to_sessions/2
 ]).
 
 -export_type([guild_state/0, user_id/0, channel_id/0]).
@@ -294,6 +295,59 @@ maybe_grant_virtual_access(UserId, ChannelId, State) ->
             State2 = guild_virtual_channel_access:clear_pending_join(UserId, ChannelId, State1),
             {State2, true}
     end.
+
+-spec add_created_channel_to_sessions(map(), guild_state()) -> guild_state().
+add_created_channel_to_sessions(Channel, State) ->
+    case channel_id(Channel) of
+        ChannelId when is_integer(ChannelId) ->
+            Added = [Id || Id <- [ChannelId, channel_parent_id(Channel)], is_integer(Id)],
+            {Sessions, _Visible} = maps:fold(
+                fun(SessionId, SessionData, {Acc, Memo}) ->
+                    add_created_channel(SessionId, SessionData, ChannelId, Added, State, {
+                        Acc, Memo
+                    })
+                end,
+                {maps:get(sessions, State, #{}), #{}},
+                maps:get(sessions, State, #{})
+            ),
+            State#{sessions => Sessions};
+        undefined ->
+            State
+    end.
+
+-spec add_created_channel(
+    binary(), map(), channel_id(), [channel_id()], guild_state(), {map(), map()}
+) -> {map(), map()}.
+add_created_channel(
+    SessionId,
+    #{user_id := UserId, viewable_channels := Viewable} = SessionData,
+    ChannelId,
+    Added,
+    State,
+    {Sessions, Memo}
+) when is_integer(UserId), is_map(Viewable) ->
+    {CanView, Memo1} =
+        case maps:find(UserId, Memo) of
+            {ok, Known} ->
+                {Known, Memo};
+            error ->
+                Member = guild_permissions_check:find_member_by_user_id(UserId, State),
+                Visible =
+                    Member =/= undefined andalso
+                        guild_permissions_check:can_view_channel(
+                            UserId, ChannelId, Member, State
+                        ),
+                {Visible, Memo#{UserId => Visible}}
+        end,
+    case CanView of
+        true ->
+            NewViewable = maps:merge(Viewable, maps:from_keys(Added, true)),
+            {Sessions#{SessionId => SessionData#{viewable_channels => NewViewable}}, Memo1};
+        false ->
+            {Sessions, Memo1}
+    end;
+add_created_channel(_SessionId, _SessionData, _ChannelId, _Added, _State, Acc) ->
+    Acc.
 
 -spec update_viewable_map_for_channel(map(), channel_id(), boolean()) -> map().
 update_viewable_map_for_channel(ViewableMap, ChannelId, true) ->

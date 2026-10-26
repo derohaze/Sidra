@@ -151,6 +151,9 @@ jobs:
       - name: Check desktop native dependencies
         run: tools/ci/check-desktop-native-workspaces.sh dependencies
 
+      - name: Check advisories in every Cargo.lock
+        run: bash tools/ci/check-cargo-lockfiles.sh
+
       - name: Cache native media dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
@@ -259,7 +262,7 @@ jobs:
         uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124
         with:
           otp-version: '28'
-          rebar3-version: '3.27.0'
+          rebar3-version: '3.27.3'
 
       - name: Restore rebar3 dependencies
         id: rebar3-cache
@@ -271,10 +274,10 @@ jobs:
             !services/realtime-gateway/_build/default/lib/sidra_gateway/**
             !services/realtime-gateway/_build/test/lib/sidra_gateway/**
           key: >-
-            rebar3-${{ runner.os }}-otp28-rebar3.27.0-${{ hashFiles('services/realtime-gateway/rebar.lock',
+            rebar3-${{ runner.os }}-otp28-rebar3.27.3-${{ hashFiles('services/realtime-gateway/rebar.lock',
             'services/realtime-gateway/rebar.config') }}
           restore-keys: |
-            rebar3-${{ runner.os }}-otp28-rebar3.27.0-
+            rebar3-${{ runner.os }}-otp28-rebar3.27.3-
 
       - name: Drop restored gateway build output
         run: rm -rf services/realtime-gateway/_build/default/lib/sidra_gateway services/realtime-gateway/_build/test/lib/sidra_gateway
@@ -305,7 +308,7 @@ jobs:
             !services/realtime-gateway/_build/default/lib/sidra_gateway/**
             !services/realtime-gateway/_build/test/lib/sidra_gateway/**
           key: >-
-            rebar3-${{ runner.os }}-otp28-rebar3.27.0-${{ hashFiles('services/realtime-gateway/rebar.lock',
+            rebar3-${{ runner.os }}-otp28-rebar3.27.3-${{ hashFiles('services/realtime-gateway/rebar.lock',
             'services/realtime-gateway/rebar.config') }}
 
   knip:

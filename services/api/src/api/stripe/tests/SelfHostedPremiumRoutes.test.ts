@@ -4,7 +4,11 @@ import crypto from 'node:crypto';
 import {createTestAccount, setUserACLs} from '@app/api/auth/tests/AuthTestUtils';
 import {getConfig} from '@app/api/Config';
 import {getCachedInstancePremiumMode, setCachedInstancePremiumMode} from '@app/api/limits/InstancePremiumModeCache';
-import {getInstanceConfigRepository, getLimitConfigService} from '@app/api/middleware/ServiceSingletons';
+import {
+	getInstanceConfigRepository,
+	getLimitConfigService,
+	getUserRepository,
+} from '@app/api/middleware/ServiceSingletons';
 import {getStoredBillingConfig, setStoredBillingConfig} from '@app/api/stripe/BillingConfigCache';
 import {signStripeWebhook} from '@app/api/stripe/tests/StripeWebhookTestUtils';
 import {type ApiTestHarness, createApiTestHarness} from '@app/api/test/ApiTestHarness';
@@ -293,6 +297,22 @@ describe('self-hosted premium routes', () => {
 			expect(gift.created_by?.id).toBe(admin.userId);
 		});
 
+		test('generates lifetime gift codes as zero-duration month gifts', async () => {
+			const admin = await setUserACLs(harness, await createTestAccount(harness), [
+				AdminACLs.AUTHENTICATE,
+				AdminACLs.GIFT_CODES_GENERATE,
+			]);
+			const {codes} = await createBuilder<{codes: Array<string>}>(harness, admin.token)
+				.post('/admin/gift-codes')
+				.body({count: 1, duration_type: 'lifetime', duration_quantity: 1})
+				.execute();
+			const code = codes[0]?.split('/').pop();
+			if (!code) throw new Error('no lifetime gift code generated');
+
+			const gift = await getUserRepository().findGiftCode(code);
+			expect(gift).toMatchObject({durationType: 'months', durationQuantity: 0, durationMonths: 0});
+		});
+
 		test('keeps purchase and hosted-only routes unavailable', async () => {
 			const account = await createTestAccount(harness);
 			await expectRoutesNotFound(harness, account.token, [
@@ -452,6 +472,18 @@ describe('hosted premium routes', () => {
 		const code = await generateGiftCode(harness);
 		const gift = await createBuilderWithoutAuth<{code: string}>(harness).get(`/gifts/${code}`).execute();
 		expect(gift.code).toBe(code);
+	});
+
+	test('rejects lifetime gift code generation on hosted instances', async () => {
+		const admin = await setUserACLs(harness, await createTestAccount(harness), [
+			AdminACLs.AUTHENTICATE,
+			AdminACLs.GIFT_CODES_GENERATE,
+		]);
+		await createBuilder(harness, admin.token)
+			.post('/admin/gift-codes')
+			.body({count: 1, duration_type: 'lifetime', duration_quantity: 1})
+			.expect(HTTP_STATUS.BAD_REQUEST)
+			.execute();
 	});
 
 	test('reports premium enabled and Stripe from the configured catalog in discovery', async () => {

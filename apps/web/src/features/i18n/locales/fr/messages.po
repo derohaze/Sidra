@@ -14871,7 +14871,7 @@ msgstr "Explorer"
 #. Short label in the sidebar navigation discovery button.
 #: src/features/app/components/layout/sidebar_nav/DiscoveryButton.tsx
 msgid "Explore communities"
-msgstr "Découvrir des communautés"
+msgstr "Explorer les communautés"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/theme_studio/sections/LibrarySection.tsx
@@ -17225,10 +17225,10 @@ msgstr "Valeur hexadécimale pour {tokenLabel}"
 msgid "Hey {displayName}, claim your account to prevent losing access."
 msgstr "Bonjour {displayName}, finalisez votre inscription pour éviter de perdre l’accès à votre compte."
 
-#. Nagbar warning shown when the current user still needs to verify email. displayName is the user display name.
+#. Nagbar warning shown when the current user still needs to verify email. A verification email is sent when the account is created. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
-msgid "Hey {displayName}, please verify your email address."
-msgstr "Salut {displayName}, veuillez vérifier votre adresse e-mail."
+msgid "Hey {displayName}, check your inbox for the email we sent to verify your address."
+msgstr "Hé {displayName}, vérifie ta boîte de réception pour l’email que nous avons envoyé pour vérifier ton adresse."
 
 #. Nagbar warning shown when emails to the current user address bounce, so the address cannot be verified. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
@@ -25830,7 +25830,7 @@ msgstr "Empêcher les membres d'envoyer des messages, de réagir et de rejoindre
 #: src/features/guild/components/modals/guild_tabs/guild_overview_tab/fields/GuildInviteSplashSettingsField.tsx
 #: src/features/user/components/modals/tabs/EmbedDebuggerTab.tsx
 msgid "Preview"
-msgstr "Aperçu"
+msgstr "Prévisualiser"
 
 #. Accessible label for a Discovery community card, which opens a preview of the community. {communityName} is the public community name.
 #: src/features/discovery/discovery/DiscoveryGuildCard.tsx
@@ -29952,11 +29952,6 @@ msgstr "Envoyer des messages de synthèse vocale"
 #: src/features/moderation/components/report/ReportStepEmail.tsx
 msgid "Send verification code"
 msgstr "Envoyer le code de vérification"
-
-#. Button label on prompts that ask the user to verify their email, such as the add friend form. Sends a verification email right away. Keep it concise.
-#: src/features/auth/hooks/useVerifyEmailAction.tsx
-msgid "Send verification email"
-msgstr "Envoyer l'e-mail de vérification"
 
 #. Accessible label and tooltip for the send button after recording a voice message.
 #. Keyboard shortcut action label that opens the desktop voice message composer.
@@ -41126,3 +41121,20 @@ msgstr "Webhook"
 #: src/features/voice/utils/ScreenShareCodecPolicy.ts:32
 msgid "Your GPU encodes this in hardware."
 msgstr "Votre GPU l'encode en matériel."
+
+msgid "Blocked messages"
+msgstr "Messages bloqués"
+
+msgid "Hide messages from blocked users"
+msgstr "Masquer les messages des utilisateurs bloqués"
+
+msgid "Messages from people you've blocked don't show up in channels at all"
+msgstr "Les messages des personnes que tu as bloquées n'apparaissent pas du tout dans les salons"
+
+msgid "Edit your profile"
+msgstr "Modifier votre profil"
+
+#. Button label on prompts that ask the user to verify their email, such as the add friend form. A verification email was already sent when the account was created, so this sends another one. Keep it concise.
+#: src/features/auth/hooks/useVerifyEmailAction.tsx
+msgid "Resend verification email"
+msgstr "Renvoyer l'email de vérification"

@@ -12,6 +12,7 @@ const logger = new Logger('useCustomThemeStyle');
 interface CustomThemeStyleOptions {
 	enabledThemeCss: string | null | undefined;
 	customThemeCss: string | null | undefined;
+	instanceCustomCss: string | null | undefined;
 	themeLibraryAssets: ReadonlyArray<ThemeLibraryAsset>;
 	themeLibraryLocalFiles: ReadonlyArray<ThemeLibraryLocalFileReference>;
 	themeLibraryRevision: number;
@@ -20,13 +21,14 @@ interface CustomThemeStyleOptions {
 export function useCustomThemeStyle({
 	enabledThemeCss,
 	customThemeCss,
+	instanceCustomCss,
 	themeLibraryAssets,
 	themeLibraryLocalFiles,
 	themeLibraryRevision,
 }: CustomThemeStyleOptions): void {
 	useEffect(() => {
 		const existing = document.getElementById(STYLE_ELEMENT_ID) as HTMLStyleElement | null;
-		const css = [enabledThemeCss, customThemeCss]
+		const css = [enabledThemeCss, customThemeCss, instanceCustomCss]
 			.map((value) => value?.trim() ?? '')
 			.filter(Boolean)
 			.join('\n\n');
@@ -75,5 +77,5 @@ export function useCustomThemeStyle({
 				URL.revokeObjectURL(objectUrl);
 			}
 		};
-	}, [customThemeCss, enabledThemeCss, themeLibraryAssets, themeLibraryLocalFiles, themeLibraryRevision]);
+	}, [customThemeCss, enabledThemeCss, instanceCustomCss, themeLibraryAssets, themeLibraryLocalFiles, themeLibraryRevision]);
 }

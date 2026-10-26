@@ -4,6 +4,7 @@ import {PurchaseDisclaimer} from '@app/features/app/components/dialogs/component
 import {useCheckoutActions} from '@app/features/app/components/dialogs/components/plutonium/hooks/useCheckoutActions';
 import {usePremiumData} from '@app/features/app/components/dialogs/components/plutonium/hooks/usePremiumData';
 import * as Modal from '@app/features/app/components/dialogs/Modal';
+import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import GeoIP from '@app/features/app/state/GeoIP';
 import {
 	CANCEL_DESCRIPTOR,
@@ -76,11 +77,12 @@ export const GiftPlutoniumModal = observer(() => {
 	}, [countryCode, currentUser?.id]);
 	const isClaimed = currentUser?.isClaimed() ?? false;
 	const isEmailVerified = currentUser?.verified === true;
+	const emailVerificationRequired = !(RuntimeConfig.usesUsernameSignIn && currentUser?.email == null);
 	const userPurchaseDisabled = premiumState?.effective.premium_purchase_disabled === true;
 	const giftsAvailable = areGiftPurchasesAvailable(priceIds, userPurchaseDisabled);
 	const blockedNote = !isClaimed
 		? i18n._(CLAIM_TO_GIFT_DESCRIPTOR)
-		: !isEmailVerified
+		: emailVerificationRequired && !isEmailVerified
 			? i18n._(VERIFY_TO_GIFT_DESCRIPTOR)
 			: null;
 	const pricesLoaded = giftMonthlyPrice !== PRICE_PLACEHOLDER && giftYearlyPrice !== PRICE_PLACEHOLDER;

@@ -133,16 +133,31 @@ async fn security_headers_middleware(
 }
 
 fn build_admin_csp(config: &AdminConfig) -> String {
-    let static_cdn = csp_origin(&config.static_cdn_endpoint);
-    let media = csp_origin(&config.media_endpoint);
+    let api_endpoint = if config.api_public_endpoint.is_empty() {
+        &config.api_endpoint
+    } else {
+        &config.api_public_endpoint
+    };
+    let mut img_sources = vec!["'self'".to_owned(), "data:".to_owned(), "blob:".to_owned()];
+    for source in [
+        csp_origin(&config.static_cdn_endpoint),
+        csp_origin(&config.media_endpoint),
+        csp_origin(&config.web_app_endpoint),
+        csp_origin(&config.reports_bucket_origin),
+        csp_origin(api_endpoint),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        if !img_sources.contains(&source) {
+            img_sources.push(source);
+        }
+    }
     [
         "default-src 'self'".to_owned(),
         "script-src 'self' 'unsafe-inline'".to_owned(),
         "style-src 'self' 'unsafe-inline'".to_owned(),
-        format!(
-            "img-src 'self' data: blob: {static_cdn} {media} {}",
-            config.reports_bucket_origin
-        ),
+        format!("img-src {}", img_sources.join(" ")),
         "font-src 'self'".to_owned(),
         "connect-src 'self'".to_owned(),
         "object-src 'none'".to_owned(),
@@ -154,11 +169,74 @@ fn build_admin_csp(config: &AdminConfig) -> String {
     .join("; ")
 }
 
-fn csp_origin(endpoint: &str) -> String {
-    match url::Url::parse(endpoint) {
-        Ok(u) => u.origin().ascii_serialization(),
-        Err(_) => endpoint.trim_end_matches('/').to_owned(),
+#[cfg(test)]
+mod tests {
+    use super::build_admin_csp;
+    use crate::config::{AdminConfig, ProxyConfig};
+
+    fn config(api_endpoint: &str, api_public_endpoint: &str) -> AdminConfig {
+        AdminConfig {
+            host: "127.0.0.1".to_owned(),
+            port: 3020,
+            secret_key_base: "test-secret".to_owned(),
+            base_path: String::new(),
+            api_endpoint: api_endpoint.to_owned(),
+            api_public_endpoint: api_public_endpoint.to_owned(),
+            media_endpoint: "https://media.example.test".to_owned(),
+            static_cdn_endpoint: "https://cdn.example.test".to_owned(),
+            reports_bucket_origin: "https://reports.example.test".to_owned(),
+            admin_endpoint: "https://admin.example.test".to_owned(),
+            web_app_endpoint: "https://app.example.test".to_owned(),
+            oauth_client_id: String::new(),
+            oauth_client_secret: String::new(),
+            oauth_redirect_uri: String::new(),
+            build_version: String::new(),
+            self_hosted: false,
+            proxy: ProxyConfig {
+                trust_client_ip_header: false,
+                client_ip_header_name: "x-forwarded-for".to_owned(),
+            },
+        }
     }
+
+    #[test]
+    fn admin_csp_allows_the_public_api_origin_for_images() {
+        let policy = build_admin_csp(&config(
+            "http://api:8080",
+            "https://api.public.example.test/api",
+        ));
+        assert!(policy.contains("img-src 'self' data: blob:"));
+        assert!(policy.contains("https://api.public.example.test"));
+        assert!(!policy.contains("http://api:8080"));
+    }
+
+    #[test]
+    fn admin_csp_uses_the_api_endpoint_when_no_public_endpoint_is_configured() {
+        let policy = build_admin_csp(&config("https://api.example.test/api", ""));
+        assert!(policy.contains("https://api.example.test"));
+    }
+
+    #[test]
+    fn admin_csp_allows_app_images_and_deduplicates_valid_origins() {
+        let mut config = config("https://api.example.test", "");
+        config.static_cdn_endpoint = "https://app.example.test/static".to_owned();
+        config.reports_bucket_origin = "data:text/plain,invalid".to_owned();
+
+        let policy = build_admin_csp(&config);
+        let img_sources = policy
+            .split("; ")
+            .find(|directive| directive.starts_with("img-src "))
+            .expect("image directive");
+
+        assert!(img_sources.contains("https://app.example.test"));
+        assert_eq!(img_sources.matches("https://app.example.test").count(), 1);
+        assert!(!img_sources.contains("data:text/plain"));
+    }
+}
+
+fn csp_origin(endpoint: &str) -> Option<String> {
+    let origin = url::Url::parse(endpoint).ok()?.origin();
+    origin.is_tuple().then(|| origin.ascii_serialization())
 }
 
 async fn cache_headers_middleware(request: Request, next: Next) -> Response {

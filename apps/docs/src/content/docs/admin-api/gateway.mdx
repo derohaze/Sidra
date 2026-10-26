@@ -76,17 +76,17 @@ One entry for each node the request polled, including nodes that did not answer 
 | --- | --- | --- |
 | node_id<sup>1</sup> | string | The name the node reports for itself |
 | status<sup>2</sup> | string | The health this node reported |
-| sessions | integer | The connected client Gateway sessions on this node |
-| session_resumes_total | integer | The total number of session resumes on this node |
-| websocket_dispatches_total | integer | The total number of WebSocket dispatches on this node |
-| websocket_dispatch_drops_total | integer | The total number of WebSocket dispatches dropped on this node |
-| guilds | integer | The live guild processes on this node |
-| presences | integer | The tracked presences on this node |
-| calls | integer | The live calls on this node |
-| memory | [node memory](#node-memory-object) object | The memory accounting for this node |
-| process_count | integer | The Erlang processes in use on this node |
-| process_limit | integer | The Erlang process ceiling on this node |
-| uptime_seconds | integer | The seconds since this node started |
+| sessions | ?integer | The connected client Gateway sessions on this node, or null when it did not answer |
+| session_resumes_total | ?integer | The total number of session resumes on this node, or null when it did not answer |
+| websocket_dispatches_total | ?integer | The total number of WebSocket dispatches on this node, or null when it did not answer |
+| websocket_dispatch_drops_total | ?integer | The total number of WebSocket dispatches dropped on this node, or null when it did not answer |
+| guilds | ?integer | The live guild processes on this node, or null when it did not answer |
+| presences | ?integer | The tracked presences on this node, or null when it did not answer |
+| calls | ?integer | The live calls on this node, or null when it did not answer |
+| memory | [node memory](#node-memory-object) object | The memory accounting for this node; byte counts are null when it did not answer |
+| process_count | ?integer | The Erlang processes in use on this node, or null when it did not answer |
+| process_limit | ?integer | The Erlang process ceiling on this node, or null when it did not answer |
+| uptime_seconds | ?integer | The seconds since this node started, or null when it did not answer |
 | cluster_metrics?<sup>3</sup> | [gateway cluster metrics](#gateway-cluster-metrics-object) object | The clustering counters of this node |
 
 <sup>1</sup> A node reports its `HOSTNAME` environment value when that value is a non-blank string, and its Erlang node name otherwise
@@ -132,15 +132,17 @@ The object can have further diagnostic members. A client treats a member it does
 
 ## Node memory object
 
-Byte counts for one node, or for every polled node summed together. Each count is a decimal string because a JSON number cannot preserve a 64-bit byte count.
+Byte counts for one node, or for every polled node summed together. Each count is a decimal string because a JSON
+number cannot preserve a 64-bit byte count. When this object is part of a per-node entry and that node did not answer,
+its counts are null.
 
 ### Structure
 
 | Field | Type | Description |
 | --- | --- | --- |
-| total | string | The total bytes allocated |
-| processes | string | The bytes allocated to Erlang processes |
-| system | string | The bytes allocated outside Erlang processes |
+| total | ?string | The total bytes allocated |
+| processes | ?string | The bytes allocated to Erlang processes |
+| system | ?string | The bytes allocated outside Erlang processes |
 
 ## Guild memory statistics object
 

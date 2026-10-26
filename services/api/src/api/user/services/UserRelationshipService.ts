@@ -1,55 +1,57 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type {ApiContext} from '@app/api/ApiContext';
-import {requireEmailVerified} from '@app/api/auth/EmailVerificationUtils';
-import type {UserID} from '@app/api/BrandedTypes';
-import {emitActivity} from '@app/api/infrastructure/activity/ActivityEvents';
-import type {IGatewayService} from '@app/api/infrastructure/IGatewayService';
-import type {UserCacheService} from '@app/api/infrastructure/UserCacheService';
-import type {LimitConfigService} from '@app/api/limits/LimitConfigService';
-import {resolveLimitSafe} from '@app/api/limits/LimitConfigUtils';
-import {createLimitMatchContext} from '@app/api/limits/LimitMatchContextBuilder';
-import type {RequestCache} from '@app/api/middleware/RequestCacheMiddleware';
-import {getInstanceConfigRepository} from '@app/api/middleware/ServiceSingletons';
-import type {Relationship} from '@app/api/models/Relationship';
-import type {User} from '@app/api/models/User';
-import {assertMayStartConversation} from '@app/api/user/NewConversationLimit';
-import type {UserRepository} from '@app/api/user/repositories/UserRepository';
+import type { ApiContext } from "@app/api/ApiContext";
+import { requireEmailVerified } from "@app/api/auth/EmailVerificationUtils";
+import type { UserID } from "@app/api/BrandedTypes";
+import { emitActivity } from "@app/api/infrastructure/activity/ActivityEvents";
+import type { IGatewayService } from "@app/api/infrastructure/IGatewayService";
+import type { UserCacheService } from "@app/api/infrastructure/UserCacheService";
+import type { LimitConfigService } from "@app/api/limits/LimitConfigService";
+import { resolveLimitSafe } from "@app/api/limits/LimitConfigUtils";
+import { createLimitMatchContext } from "@app/api/limits/LimitMatchContextBuilder";
+import { usesUniqueUsernames } from "@app/api/instance/AccountIdentityModeCache";
+import type { RequestCache } from "@app/api/middleware/RequestCacheMiddleware";
+import { getInstanceConfigRepository } from "@app/api/middleware/ServiceSingletons";
+import type { Relationship } from "@app/api/models/Relationship";
+import type { User } from "@app/api/models/User";
+import { assertMayStartConversation } from "@app/api/user/NewConversationLimit";
+import type { UserRepository } from "@app/api/user/repositories/UserRepository";
+import { USERNAME_MODE_DISCRIMINATOR } from "@app/api/user/UserTag";
 
-import {isDirectDeliverySuppressed} from '@app/api/user/UserHelpers';
-import {mapRelationshipToResponse} from '@app/api/user/UserMappers';
-import type {UserPermissionUtils} from '@app/api/utils/UserPermissionUtils';
-import type {LimitKey} from '@sidra/constants/src/LimitConfigMetadata';
-import {MAX_RELATIONSHIPS} from '@sidra/constants/src/LimitConstants';
-import {RelationshipTypes, UserFlags} from '@sidra/constants/src/UserConstants';
-import {DirectMessagesDisabledError} from '@sidra/errors/src/domains/channel/DirectMessagesDisabledError';
-import {BotsCannotSendFriendRequestsError} from '@sidra/errors/src/domains/oauth/BotsCannotSendFriendRequestsError';
-import {AlreadyFriendsError} from '@sidra/errors/src/domains/user/AlreadyFriendsError';
-import {CannotBlockSystemUserError} from '@sidra/errors/src/domains/user/CannotBlockSystemUserError';
-import {CannotSendFriendRequestToBlockedUserError} from '@sidra/errors/src/domains/user/CannotSendFriendRequestToBlockedUserError';
-import {CannotSendFriendRequestToSelfError} from '@sidra/errors/src/domains/user/CannotSendFriendRequestToSelfError';
-import {FriendRequestBlockedError} from '@sidra/errors/src/domains/user/FriendRequestBlockedError';
-import {InvalidDiscriminatorError} from '@sidra/errors/src/domains/user/InvalidDiscriminatorError';
-import {MaxRelationshipsError} from '@sidra/errors/src/domains/user/MaxRelationshipsError';
-import {NoUsersWithSidraTagError} from '@sidra/errors/src/domains/user/NoUsersWithSidraTagError';
-import {UnclaimedAccountCannotAcceptFriendRequestsError} from '@sidra/errors/src/domains/user/UnclaimedAccountCannotAcceptFriendRequestsError';
-import {UnclaimedAccountCannotSendFriendRequestsError} from '@sidra/errors/src/domains/user/UnclaimedAccountCannotSendFriendRequestsError';
-import {UnknownUserError} from '@sidra/errors/src/domains/user/UnknownUserError';
+import { isDirectDeliverySuppressed } from "@app/api/user/UserHelpers";
+import { mapRelationshipToResponse } from "@app/api/user/UserMappers";
+import type { UserPermissionUtils } from "@app/api/utils/UserPermissionUtils";
+import type { LimitKey } from "@sidra/constants/src/LimitConfigMetadata";
+import { MAX_RELATIONSHIPS } from "@sidra/constants/src/LimitConstants";
+import { RelationshipTypes, UserFlags } from "@sidra/constants/src/UserConstants";
+import { BotsCannotSendFriendRequestsError } from "@sidra/errors/src/domains/oauth/BotsCannotSendFriendRequestsError";
+import { AlreadyFriendsError } from "@sidra/errors/src/domains/user/AlreadyFriendsError";
+import { CannotBlockSystemUserError } from "@sidra/errors/src/domains/user/CannotBlockSystemUserError";
+import { CannotSendFriendRequestToBlockedUserError } from "@sidra/errors/src/domains/user/CannotSendFriendRequestToBlockedUserError";
+import { CannotSendFriendRequestToSelfError } from "@sidra/errors/src/domains/user/CannotSendFriendRequestToSelfError";
+import { FriendRequestBlockedError } from "@sidra/errors/src/domains/user/FriendRequestBlockedError";
+import { FriendsDisabledError } from "@sidra/errors/src/domains/user/FriendsDisabledError";
+import { InvalidDiscriminatorError } from "@sidra/errors/src/domains/user/InvalidDiscriminatorError";
+import { MaxRelationshipsError } from "@sidra/errors/src/domains/user/MaxRelationshipsError";
+import { NoUsersWithSidraTagError } from "@sidra/errors/src/domains/user/NoUsersWithSidraTagError";
+import { UnclaimedAccountCannotAcceptFriendRequestsError } from "@sidra/errors/src/domains/user/UnclaimedAccountCannotAcceptFriendRequestsError";
+import { UnclaimedAccountCannotSendFriendRequestsError } from "@sidra/errors/src/domains/user/UnclaimedAccountCannotSendFriendRequestsError";
+import { UnknownUserError } from "@sidra/errors/src/domains/user/UnknownUserError";
 import type {
 	BulkIgnoreFriendRequestsRequest,
 	FriendRequestByTagRequest,
-} from '@sidra/schema/src/domains/user/UserRequestSchemas';
-import {extractTimestamp} from '@sidra/snowflake/src/SnowflakeUtils';
+} from "@sidra/schema/src/domains/user/UserRequestSchemas";
+import { extractTimestamp } from "@sidra/snowflake/src/SnowflakeUtils";
 
 function emitUserBlocked(userId: UserID, targetId: UserID): void {
-	void emitActivity('user_blocked', targetId.toString(), {
+	void emitActivity("user_blocked", targetId.toString(), {
 		blocker_id: userId.toString(),
 		blocked_id: targetId.toString(),
 	});
 }
 
 function emitFriendRequest(userId: UserID, targetId: UserID, delivered: boolean): void {
-	void emitActivity('friend_request', userId.toString(), {
+	void emitActivity("friend_request", userId.toString(), {
 		user_id: userId.toString(),
 		target_id: targetId.toString(),
 		delivered,
@@ -65,12 +67,12 @@ export class UserRelationshipService {
 		private userPermissionUtils: UserPermissionUtils,
 		private readonly limitConfigService: LimitConfigService,
 	) {
-		const {users, gateway} = apiContext.services;
+		const { users, gateway } = apiContext.services;
 		this.userRepository = users;
 		this.gatewayService = gateway;
 	}
 
-	async getRelationship(params: {userId: UserID; targetId: UserID; type: number}): Promise<Relationship | null> {
+	async getRelationship(params: { userId: UserID; targetId: UserID; type: number }): Promise<Relationship | null> {
 		return await this.userRepository.getRelationship(params.userId, params.targetId, params.type);
 	}
 
@@ -89,8 +91,11 @@ export class UserRelationshipService {
 		userCacheService: UserCacheService;
 		requestCache: RequestCache;
 	}): Promise<Relationship> {
-		const {username, discriminator} = data;
-		const discrimValue = discriminator;
+		const { username, discriminator } = data;
+		const discrimValue = discriminator ?? (usesUniqueUsernames() ? USERNAME_MODE_DISCRIMINATOR : null);
+		if (discrimValue === null) {
+			throw new InvalidDiscriminatorError();
+		}
 		if (!Number.isInteger(discrimValue) || discrimValue < 0 || discrimValue > 9999) {
 			throw new InvalidDiscriminatorError();
 		}
@@ -109,7 +114,7 @@ export class UserRelationshipService {
 		if (existingRelationship) {
 			throw new AlreadyFriendsError();
 		}
-		return this.sendFriendRequest({userId, targetId: targetUser.id, userCacheService, requestCache});
+		return this.sendFriendRequest({ userId, targetId: targetUser.id, userCacheService, requestCache });
 	}
 
 	async sendFriendRequest({
@@ -127,11 +132,11 @@ export class UserRelationshipService {
 	}): Promise<Relationship> {
 		const requesterUser = await this.userRepository.findUnique(userId);
 		const requesterIsStaff = requesterUser != null && (requesterUser.flags & UserFlags.STAFF) === UserFlags.STAFF;
-		if (!requesterIsStaff && (await getInstanceConfigRepository().getInstancePolicyConfig()).direct_messages_disabled) {
-			throw new DirectMessagesDisabledError();
+		if (!requesterIsStaff && (await getInstanceConfigRepository().getInstancePolicyConfig()).friends_disabled) {
+			throw new FriendsDisabledError();
 		}
 		if (staffForceAccept && requesterIsStaff) {
-			return await this.forceCreateFriendship({userId, targetId, userCacheService, requestCache});
+			return await this.forceCreateFriendship({ userId, targetId, userCacheService, requestCache });
 		}
 		if (!requesterUser) {
 			throw new UnknownUserError();
@@ -162,7 +167,7 @@ export class UserRelationshipService {
 			RelationshipTypes.OUTGOING_REQUEST,
 		);
 		if (pendingIncoming) {
-			return this.acceptFriendRequest({userId, targetId, userCacheService, requestCache});
+			return this.acceptFriendRequest({ userId, targetId, userCacheService, requestCache });
 		}
 		const existingFriendship = await this.userRepository.getRelationship(userId, targetId, RelationshipTypes.FRIEND);
 		const existingOutgoingRequest = await this.userRepository.getRelationship(
@@ -177,10 +182,10 @@ export class UserRelationshipService {
 				return relationship;
 			}
 		}
-		const targetUser = await this.validateFriendRequest({userId, targetId});
-		await assertMayStartConversation({user: requesterUser, targetId, users: this.userRepository});
-		await this.validateRelationshipCounts({userId, targetId});
-		const requestRelationship = await this.createFriendRequest({userId, targetId, userCacheService, requestCache});
+		const targetUser = await this.validateFriendRequest({ userId, targetId });
+		await assertMayStartConversation({ user: requesterUser, targetId, users: this.userRepository });
+		await this.validateRelationshipCounts({ userId, targetId });
+		const requestRelationship = await this.createFriendRequest({ userId, targetId, userCacheService, requestCache });
 		emitFriendRequest(userId, targetId, true);
 		const targetIsFriendlyBot =
 			targetUser.isBot && (targetUser.flags & UserFlags.FRIENDLY_BOT) === UserFlags.FRIENDLY_BOT;
@@ -209,8 +214,8 @@ export class UserRelationshipService {
 		userCacheService: UserCacheService;
 		requestCache: RequestCache;
 	}): Promise<Relationship> {
-		if ((await getInstanceConfigRepository().getInstancePolicyConfig()).direct_messages_disabled) {
-			throw new DirectMessagesDisabledError();
+		if ((await getInstanceConfigRepository().getInstancePolicyConfig()).friends_disabled) {
+			throw new FriendsDisabledError();
 		}
 		const user = await this.userRepository.findUnique(userId);
 		if (!user) {
@@ -237,7 +242,7 @@ export class UserRelationshipService {
 		if (!incomingRequest) {
 			throw new UnknownUserError();
 		}
-		await this.validateRelationshipCounts({userId, targetId});
+		await this.validateRelationshipCounts({ userId, targetId });
 		await this.userRepository.deleteRelationship(userId, targetId, RelationshipTypes.INCOMING_REQUEST);
 		await this.userRepository.deleteRelationship(targetId, userId, RelationshipTypes.OUTGOING_REQUEST);
 		const now = new Date();
@@ -314,11 +319,11 @@ export class UserRelationshipService {
 		if (existingFriend) {
 			await this.userRepository.deleteRelationship(userId, targetId, RelationshipTypes.FRIEND);
 			await this.userRepository.deleteRelationship(targetId, userId, RelationshipTypes.FRIEND);
-			await this.dispatchRelationshipRemove({userId: targetId, targetId: userId.toString()});
+			await this.dispatchRelationshipRemove({ userId: targetId, targetId: userId.toString() });
 		} else if (existingOutgoingRequest) {
 			await this.userRepository.deleteRelationship(userId, targetId, RelationshipTypes.OUTGOING_REQUEST);
 			await this.userRepository.deleteRelationship(targetId, userId, RelationshipTypes.INCOMING_REQUEST);
-			await this.dispatchRelationshipRemove({userId: targetId, targetId: userId.toString()});
+			await this.dispatchRelationshipRemove({ userId: targetId, targetId: userId.toString() });
 		} else if (existingIncomingRequest) {
 			await this.userRepository.deleteRelationship(userId, targetId, RelationshipTypes.INCOMING_REQUEST);
 		}
@@ -342,7 +347,7 @@ export class UserRelationshipService {
 		return blockRelationship;
 	}
 
-	async removeRelationship({userId, targetId}: {userId: UserID; targetId: UserID}): Promise<void> {
+	async removeRelationship({ userId, targetId }: { userId: UserID; targetId: UserID }): Promise<void> {
 		const [friend, incoming, outgoing, blocked] = await Promise.all([
 			this.userRepository.getRelationship(userId, targetId, RelationshipTypes.FRIEND),
 			this.userRepository.getRelationship(userId, targetId, RelationshipTypes.INCOMING_REQUEST),
@@ -363,19 +368,19 @@ export class UserRelationshipService {
 		if (relationshipType === RelationshipTypes.OUTGOING_REQUEST) {
 			await this.userRepository.deleteRelationship(userId, targetId, RelationshipTypes.OUTGOING_REQUEST);
 			await this.userRepository.deleteRelationship(targetId, userId, RelationshipTypes.INCOMING_REQUEST);
-			await this.dispatchRelationshipRemove({userId, targetId: targetId.toString()});
-			await this.dispatchRelationshipRemove({userId: targetId, targetId: userId.toString()});
+			await this.dispatchRelationshipRemove({ userId, targetId: targetId.toString() });
+			await this.dispatchRelationshipRemove({ userId: targetId, targetId: userId.toString() });
 			return;
 		}
 		if (relationshipType === RelationshipTypes.FRIEND) {
 			await this.userRepository.deleteRelationship(userId, targetId, RelationshipTypes.FRIEND);
 			await this.userRepository.deleteRelationship(targetId, userId, RelationshipTypes.FRIEND);
-			await this.dispatchRelationshipRemove({userId, targetId: targetId.toString()});
-			await this.dispatchRelationshipRemove({userId: targetId, targetId: userId.toString()});
+			await this.dispatchRelationshipRemove({ userId, targetId: targetId.toString() });
+			await this.dispatchRelationshipRemove({ userId: targetId, targetId: userId.toString() });
 			return;
 		}
 		await this.userRepository.deleteRelationship(userId, targetId, relationshipType);
-		await this.dispatchRelationshipRemove({userId, targetId: targetId.toString()});
+		await this.dispatchRelationshipRemove({ userId, targetId: targetId.toString() });
 	}
 
 	async updateFriendNickname({
@@ -413,12 +418,18 @@ export class UserRelationshipService {
 		return updatedRelationship;
 	}
 
-	async bulkIgnoreIncomingRequests({userId, data}: {userId: UserID; data: BulkIgnoreFriendRequestsRequest}): Promise<{
+	async bulkIgnoreIncomingRequests({
+		userId,
+		data,
+	}: {
+		userId: UserID;
+		data: BulkIgnoreFriendRequestsRequest;
+	}): Promise<{
 		ignoredCount: number;
 	}> {
 		const incomingRequests = await this.userRepository.listIncomingRequests(userId);
 		let requestsToIgnore = incomingRequests;
-		if (data.filter === 'new_accounts' && data.max_account_age_seconds != null) {
+		if (data.filter === "new_accounts" && data.max_account_age_seconds != null) {
 			const cutoffMs = data.max_account_age_seconds * 1000;
 			const now = Date.now();
 			requestsToIgnore = incomingRequests.filter((rel) => {
@@ -437,13 +448,13 @@ export class UserRelationshipService {
 				userId,
 				RelationshipTypes.OUTGOING_REQUEST,
 			);
-			await this.dispatchRelationshipRemove({userId, targetId: relationship.targetUserId.toString()});
+			await this.dispatchRelationshipRemove({ userId, targetId: relationship.targetUserId.toString() });
 			await this.dispatchRelationshipRemove({
 				userId: relationship.targetUserId,
 				targetId: userId.toString(),
 			});
 		}
-		return {ignoredCount: requestsToIgnore.length};
+		return { ignoredCount: requestsToIgnore.length };
 	}
 
 	private async forceCreateFriendship({
@@ -470,7 +481,7 @@ export class UserRelationshipService {
 		if (requesterUser.isUnclaimedAccount()) {
 			throw new UnclaimedAccountCannotSendFriendRequestsError();
 		}
-		requireEmailVerified(requesterUser, 'friend_request');
+		requireEmailVerified(requesterUser, "friend_request");
 		if (requesterUser.isBot) {
 			throw new BotsCannotSendFriendRequestsError();
 		}
@@ -550,10 +561,10 @@ export class UserRelationshipService {
 		const hadUserRelationship = userFriend != null || hasExtraUserRelationship;
 		const hadTargetRelationship = targetFriend != null || hasExtraTargetRelationship;
 		if (hadUserRelationship) {
-			await this.dispatchRelationshipRemove({userId, targetId: targetId.toString()});
+			await this.dispatchRelationshipRemove({ userId, targetId: targetId.toString() });
 		}
 		if (hadTargetRelationship) {
-			await this.dispatchRelationshipRemove({userId: targetId, targetId: userId.toString()});
+			await this.dispatchRelationshipRemove({ userId: targetId, targetId: userId.toString() });
 		}
 		await this.dispatchRelationshipCreate({
 			userId,
@@ -570,7 +581,7 @@ export class UserRelationshipService {
 		return userRelationship;
 	}
 
-	private async validateFriendRequest({userId, targetId}: {userId: UserID; targetId: UserID}): Promise<User> {
+	private async validateFriendRequest({ userId, targetId }: { userId: UserID; targetId: UserID }): Promise<User> {
 		if (userId === targetId) {
 			throw new CannotSendFriendRequestToSelfError();
 		}
@@ -584,7 +595,7 @@ export class UserRelationshipService {
 		if (requesterUser?.isUnclaimedAccount()) {
 			throw new UnclaimedAccountCannotSendFriendRequestsError();
 		}
-		requireEmailVerified(requesterUser, 'friend_request');
+		requireEmailVerified(requesterUser, "friend_request");
 		if (requesterUser?.isBot) {
 			throw new BotsCannotSendFriendRequestsError();
 		}
@@ -617,22 +628,22 @@ export class UserRelationshipService {
 		if (targetBlockedRequester) {
 			throw new FriendRequestBlockedError();
 		}
-		await this.userPermissionUtils.validateFriendSourcePermissions({userId, targetId});
+		await this.userPermissionUtils.validateFriendSourcePermissions({ userId, targetId });
 		return targetUser;
 	}
 
-	private async validateRelationshipCounts({userId, targetId}: {userId: UserID; targetId: UserID}): Promise<void> {
+	private async validateRelationshipCounts({ userId, targetId }: { userId: UserID; targetId: UserID }): Promise<void> {
 		const user = await this.userRepository.findUnique(userId);
 		const targetUser = await this.userRepository.findUnique(targetId);
 		if (!user?.isBot) {
-			const userLimit = this.resolveLimitForUser(user ?? null, 'max_relationships', MAX_RELATIONSHIPS);
+			const userLimit = this.resolveLimitForUser(user ?? null, "max_relationships", MAX_RELATIONSHIPS);
 			const hasReachedLimit = await this.userRepository.hasReachedRelationshipLimit(userId, userLimit);
 			if (hasReachedLimit) {
 				throw new MaxRelationshipsError(userLimit);
 			}
 		}
 		if (!targetUser?.isBot) {
-			const targetLimit = this.resolveLimitForUser(targetUser ?? null, 'max_relationships', MAX_RELATIONSHIPS);
+			const targetLimit = this.resolveLimitForUser(targetUser ?? null, "max_relationships", MAX_RELATIONSHIPS);
 			const hasReachedLimit = await this.userRepository.hasReachedRelationshipLimit(targetId, targetLimit);
 			if (hasReachedLimit) {
 				throw new MaxRelationshipsError(targetLimit);
@@ -670,7 +681,7 @@ export class UserRelationshipService {
 			share_voice_activity: true,
 			version: 1,
 		});
-		await this.dispatchRelationshipCreate({userId, relationship: userRelationship, userCacheService, requestCache});
+		await this.dispatchRelationshipCreate({ userId, relationship: userRelationship, userCacheService, requestCache });
 		await this.dispatchRelationshipCreate({
 			userId: targetId,
 			relationship: targetRelationship,
@@ -702,7 +713,7 @@ export class UserRelationshipService {
 		if (requesterUser.isUnclaimedAccount()) {
 			throw new UnclaimedAccountCannotSendFriendRequestsError();
 		}
-		requireEmailVerified(requesterUser, 'friend_request');
+		requireEmailVerified(requesterUser, "friend_request");
 		if (requesterUser.isBot) {
 			throw new BotsCannotSendFriendRequestsError();
 		}
@@ -743,7 +754,7 @@ export class UserRelationshipService {
 			share_voice_activity: true,
 			version: 1,
 		});
-		await this.dispatchRelationshipCreate({userId, relationship: userRelationship, userCacheService, requestCache});
+		await this.dispatchRelationshipCreate({ userId, relationship: userRelationship, userCacheService, requestCache });
 		return userRelationship;
 	}
 
@@ -761,8 +772,8 @@ export class UserRelationshipService {
 		const userPartialResolver = (userId: UserID) => userCacheService.getUserPartialResponse(userId, requestCache);
 		await this.gatewayService.dispatchPresence({
 			userId,
-			event: 'RELATIONSHIP_ADD',
-			data: await mapRelationshipToResponse({relationship, userPartialResolver}),
+			event: "RELATIONSHIP_ADD",
+			data: await mapRelationshipToResponse({ relationship, userPartialResolver }),
 		});
 	}
 
@@ -780,21 +791,21 @@ export class UserRelationshipService {
 		const userPartialResolver = (userId: UserID) => userCacheService.getUserPartialResponse(userId, requestCache);
 		await this.gatewayService.dispatchPresence({
 			userId,
-			event: 'RELATIONSHIP_UPDATE',
-			data: await mapRelationshipToResponse({relationship, userPartialResolver}),
+			event: "RELATIONSHIP_UPDATE",
+			data: await mapRelationshipToResponse({ relationship, userPartialResolver }),
 		});
 	}
 
-	async dispatchRelationshipRemove({userId, targetId}: {userId: UserID; targetId: string}): Promise<void> {
+	async dispatchRelationshipRemove({ userId, targetId }: { userId: UserID; targetId: string }): Promise<void> {
 		await this.gatewayService.dispatchPresence({
 			userId,
-			event: 'RELATIONSHIP_REMOVE',
-			data: {id: targetId},
+			event: "RELATIONSHIP_REMOVE",
+			data: { id: targetId },
 		});
 	}
 
 	private resolveLimitForUser(user: User | null, key: LimitKey, fallback: number): number {
-		const ctx = createLimitMatchContext({user});
+		const ctx = createLimitMatchContext({ user });
 		return resolveLimitSafe(this.limitConfigService.getConfigSnapshot(), ctx, key, fallback);
 	}
 

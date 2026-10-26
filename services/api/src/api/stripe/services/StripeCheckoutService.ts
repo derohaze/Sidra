@@ -2,6 +2,7 @@
 
 import type {UserID} from '@app/api/BrandedTypes';
 import {Config} from '@app/api/Config';
+import {usesUsernameSignIn} from '@app/api/instance/AccountIdentityModeCache';
 import {getContentMessage} from '@app/api/content_i18n/ContentI18n';
 import type {UserRow} from '@app/api/database/types/UserTypes';
 import {Logger} from '@app/api/Logger';
@@ -614,7 +615,7 @@ export class StripeCheckoutService {
 		if (user.isUnclaimedAccount()) {
 			throw new UnclaimedAccountCannotMakePurchasesError();
 		}
-		if (!user.emailVerified) {
+		if (!user.emailVerified && (!usesUsernameSignIn() || user.email !== null)) {
 			throw new PurchaseEmailVerificationRequiredError();
 		}
 		if (user.premiumFlags & PremiumFlags.PURCHASE_DISABLED) {

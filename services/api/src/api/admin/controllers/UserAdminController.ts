@@ -7,6 +7,8 @@ import {createUserID} from '@app/api/BrandedTypes';
 import {enforcementActor} from '@app/api/enforcement/EnforcementActor';
 import {
 	RequireEmailAccountIdentity,
+	RequireEmailDelivery,
+	RequireUsernameIdentityOrNoEmailDelivery,
 	RequireUsernameAccountIdentity,
 } from '@app/api/middleware/AccountIdentityMiddleware';
 import {hasAdminACL, requireAdminACL, requireGrantedAdminACLs} from '@app/api/middleware/AdminMiddleware';
@@ -795,6 +797,7 @@ export function UserAdminController(app: HonoApp) {
 		RateLimitMiddleware(RateLimitConfigs.ADMIN_USER_MODIFY),
 		requireAdminACL(AdminACLs.USER_UPDATE_EMAIL),
 		RequireEmailAccountIdentity,
+		RequireEmailDelivery,
 		Validator('param', UserIdParam),
 		OpenAPI({
 			operationId: 'send_admin_user_password_reset',
@@ -819,7 +822,7 @@ export function UserAdminController(app: HonoApp) {
 		'/admin/users/:user_id/password-reset-link',
 		RateLimitMiddleware(RateLimitConfigs.ADMIN_USER_MODIFY),
 		requireAdminACL(AdminACLs.USER_CREATE_PASSWORD_RESET_LINK),
-		RequireUsernameAccountIdentity,
+		RequireUsernameIdentityOrNoEmailDelivery,
 		Validator('param', UserIdParam),
 		OpenAPI({
 			operationId: 'create_admin_user_password_reset_link',
@@ -829,7 +832,7 @@ export function UserAdminController(app: HonoApp) {
 			security: 'adminApiKey',
 			tags: 'Admin',
 			description:
-				'Create a one-time password reset link on an instance where people sign in with a username. Hand the link to the user yourself. It works once and expires after an hour. Deletes the recovery kit of the account. Creates audit log entry. Requires USER_CREATE_PASSWORD_RESET_LINK permission and every ACL the target account holds. Fails with USERNAME_SIGN_IN_ONLY on email instances.',
+				'Create a one-time password reset link on a username instance, or an email instance where email delivery is disabled. Hand the link to the user yourself. It works once and expires after an hour. Deletes the recovery kit of the account. Creates an audit log entry. Requires USER_CREATE_PASSWORD_RESET_LINK permission and every ACL the target account holds. Fails with USERNAME_SIGN_IN_ONLY on email instances that send email.',
 		}),
 		async (ctx) => {
 			const adminService = ctx.get('adminService');

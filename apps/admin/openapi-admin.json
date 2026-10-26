@@ -3121,7 +3121,7 @@
 						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
 					}
 				},
-				"description": "Create one-use premium gift codes with an explicit positive duration and return their complete redemption links. Lifetime gifts are not supported. On self-hosted instances the premium mode must be mirror. Requires GIFT_CODES_GENERATE permission.",
+				"description": "Create one-use premium gift codes and return their complete redemption links. Use a positive duration, or on a self-hosted instance the duration type lifetime for premium that never ends. On self-hosted instances the premium mode must be mirror. Requires GIFT_CODES_GENERATE permission.",
 				"security": [{"adminApiKey": []}],
 				"requestBody": {
 					"required": true,
@@ -5782,7 +5782,7 @@
 						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
 					}
 				},
-				"description": "Moves a report to the resolved status. resolution is required. actioned also needs the outcome for the reported item, and no_violation sets the outcome no_violation. duplicate needs duplicate_of and takes the outcome stored on that report. The reporter is told the outcome: an account reporter by system DM and email, a Digital Services Act notifier by email. A duplicate of a report with no outcome yet is resolved without telling the reporter. notify_reporter false leaves the public comment out of that notice. Nothing is sent when the reporter account is deleted, or barred from reporting when the report was filed. Creates an audit log entry. Requires REPORT_RESOLVE permission.",
+				"description": "Moves a report to the resolved status. resolution is required. actioned also needs the outcome for the reported item, and no_violation sets the outcome no_violation. duplicate needs duplicate_of and takes the outcome stored on that report. The reporter is told the outcome: an account reporter by system DM and email, a Digital Services Act notifier by email. The system DM is left out when the instance has direct messages turned off. A duplicate of a report with no outcome yet is resolved without telling the reporter. notify_reporter false leaves the public comment out of that notice. Nothing is sent when the reporter account is deleted, or barred from reporting when the report was filed. Creates an audit log entry. Requires REPORT_RESOLVE permission.",
 				"security": [{"adminApiKey": []}],
 				"parameters": [
 					{
@@ -6174,7 +6174,7 @@
 						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
 					}
 				},
-				"description": "Trigger a full or partial rebuild of the named search index. Creates a background job and returns its refresh ID for status tracking. The channel_messages, guild_members and threads indexes are rebuilt one guild at a time and require guild_id, and favorite_memes requires user_id. Requires GUILD_LOOKUP permission.",
+				"description": "Trigger a full or partial rebuild of the named search index. Creates a background job and returns its refresh ID for status tracking. The channel_messages, guild_members and threads indexes are rebuilt one guild at a time and require guild_id, and all rebuilds every index, one at a time. Queueing all while one is running returns the running refresh ID. Requires GUILD_LOOKUP permission.",
 				"security": [{"adminApiKey": []}],
 				"parameters": [
 					{
@@ -6190,9 +6190,9 @@
 								"audit_logs",
 								"channel_messages",
 								"guild_members",
-								"favorite_memes",
 								"discovery",
-								"threads"
+								"threads",
+								"all"
 							],
 							"x-enumDescriptions": [
 								"Guild search index",
@@ -6201,9 +6201,9 @@
 								"Audit log search index",
 								"Channel message search index",
 								"Guild member search index",
-								"Favourite meme search index",
 								"Discovery guild search index",
-								"Thread search index"
+								"Thread search index",
+								"Every search index, with messages in every channel and DM"
 							],
 							"enum": [
 								"guilds",
@@ -6212,9 +6212,9 @@
 								"audit_logs",
 								"channel_messages",
 								"guild_members",
-								"favorite_memes",
 								"discovery",
-								"threads"
+								"threads",
+								"all"
 							],
 							"type": "string"
 						},
@@ -6276,7 +6276,7 @@
 						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
 					}
 				},
-				"description": "Queue a worker job that delivers the same content to every listed user, or to every user when all_users is set, as a direct message from the system account. Progress is observable through the Jobs admin resource (task_type=sendSystemDm), and an in-flight broadcast is stopped by cancelling that job. Requires SYSTEM_DM_SEND permission.",
+				"description": "Queue a worker job that delivers the same content to every listed user, or to every user when all_users is set, as a direct message from the system account. Progress is observable through the Jobs admin resource (task_type=sendSystemDm), and an in-flight broadcast is stopped by cancelling that job. Returns 400 DIRECT_MESSAGES_DISABLED when the instance has direct messages turned off, because nobody would see the message. Requires SYSTEM_DM_SEND permission.",
 				"security": [{"adminApiKey": []}],
 				"requestBody": {
 					"required": true,
@@ -8145,7 +8145,7 @@
 						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
 					}
 				},
-				"description": "Create a one-time password reset link on an instance where people sign in with a username. Hand the link to the user yourself. It works once and expires after an hour. Deletes the recovery kit of the account. Creates audit log entry. Requires USER_CREATE_PASSWORD_RESET_LINK permission and every ACL the target account holds. Fails with USERNAME_SIGN_IN_ONLY on email instances.",
+				"description": "Create a one-time password reset link on a username instance, or an email instance where email delivery is disabled. Hand the link to the user yourself. It works once and expires after an hour. Deletes the recovery kit of the account. Creates an audit log entry. Requires USER_CREATE_PASSWORD_RESET_LINK permission and every ACL the target account holds. Fails with USERNAME_SIGN_IN_ONLY on email instances that send email.",
 				"security": [{"adminApiKey": []}],
 				"parameters": [
 					{
@@ -10893,6 +10893,10 @@
 						"maximum": 365,
 						"description": "Days until the account is deleted. Raised to 14, or to 74 when a rule was broken so an appeal can be reviewed first. Self-hosted instances have no appeals and raise every basis to 14"
 					},
+					"immediate": {
+						"description": "Delete the account immediately. Self-hosted instances only; no deletion notice is sent and this cannot be undone",
+						"type": "boolean"
+					},
 					"replace_pending_deletion_at": {
 						"description": "pending_deletion_at of the deletion this request replaces. Required when a deletion is already scheduled for the account",
 						"type": "string",
@@ -11117,10 +11121,6 @@
 					"guild_id": {
 						"description": "Specific guild ID to reindex",
 						"allOf": [{"$ref": "#/components/schemas/SnowflakeType"}]
-					},
-					"user_id": {
-						"description": "Specific user ID to reindex",
-						"allOf": [{"$ref": "#/components/schemas/SnowflakeType"}]
 					}
 				}
 			},
@@ -11153,6 +11153,10 @@
 								"type": "string"
 							},
 							"index_type": {"type": "string", "description": "Type of index being refreshed"},
+							"phase": {
+								"description": "The index an `all` rebuild is working on, or queued before it starts",
+								"type": "string"
+							},
 							"total": {"description": "Total number of items to index", "type": "number"},
 							"indexed": {"description": "Number of items indexed so far", "type": "number"},
 							"started_at": {"description": "ISO 8601 timestamp when the job started", "type": "string"},
@@ -12051,6 +12055,21 @@
 							"enabled": {"type": "boolean"},
 							"enforced": {"type": "boolean"},
 							"display_name": {"nullable": true, "type": "string"},
+							"button_label": {"nullable": true, "type": "string", "maxLength": 64},
+							"groups_claim": {"type": "string", "minLength": 1, "maxLength": 128},
+							"group_role_mappings": {
+								"maxItems": 100,
+								"type": "array",
+								"items": {
+									"type": "object",
+									"properties": {
+										"group": {"type": "string", "minLength": 1, "maxLength": 128},
+										"role_id": {"$ref": "#/components/schemas/SnowflakeStringType"}
+									},
+									"required": ["group", "role_id"],
+									"additionalProperties": false
+								}
+							},
 							"issuer": {"nullable": true, "type": "string"},
 							"authorization_url": {"nullable": true, "type": "string"},
 							"token_url": {"nullable": true, "type": "string"},
@@ -12067,6 +12086,9 @@
 							"enabled",
 							"enforced",
 							"display_name",
+							"button_label",
+							"groups_claim",
+							"group_role_mappings",
 							"issuer",
 							"authorization_url",
 							"token_url",
@@ -12079,6 +12101,12 @@
 							"auto_provision",
 							"redirect_uri"
 						],
+						"additionalProperties": false
+					},
+					"accounts": {
+						"type": "object",
+						"properties": {"inactivity_deletion_threshold_days": {"type": "integer", "minimum": 1, "maximum": 3650}},
+						"required": ["inactivity_deletion_threshold_days"],
 						"additionalProperties": false
 					},
 					"gateway_rollout": {"$ref": "#/components/schemas/GatewayRolloutConfigResponse"},
@@ -12180,8 +12208,10 @@
 									"theme_color": {"nullable": true, "type": "string"},
 									"status_page_url": {"nullable": true, "type": "string"},
 									"status_page_incident_history_url": {"nullable": true, "type": "string"},
+									"custom_css": {"nullable": true, "type": "string"},
 									"premium_product_name": {"type": "string"},
-									"premium_info_url": {"nullable": true, "type": "string"}
+									"premium_info_url": {"nullable": true, "type": "string"},
+									"trusted_domains": {"type": "array", "items": {"type": "string"}}
 								},
 								"required": [
 									"product_name",
@@ -12193,8 +12223,10 @@
 									"theme_color",
 									"status_page_url",
 									"status_page_incident_history_url",
+									"custom_css",
 									"premium_product_name",
-									"premium_info_url"
+									"premium_info_url",
+									"trusted_domains"
 								],
 								"additionalProperties": false
 							},
@@ -12230,7 +12262,9 @@
 							"single_community_enabled": {"type": "boolean"},
 							"single_community_guild_id": {"nullable": true, "type": "string"},
 							"direct_messages_disabled": {"type": "boolean"},
+							"friends_disabled": {"type": "boolean"},
 							"direct_messages_locked": {"type": "boolean"},
+							"personal_notes_enabled": {"type": "boolean"},
 							"guild_create_access": {"type": "boolean"},
 							"premium_mode": {"type": "string", "enum": ["mirror", "everyone"]},
 							"services": {
@@ -12268,7 +12302,9 @@
 							"single_community_enabled",
 							"single_community_guild_id",
 							"direct_messages_disabled",
+							"friends_disabled",
 							"direct_messages_locked",
+							"personal_notes_enabled",
 							"guild_create_access",
 							"premium_mode",
 							"services",
@@ -12486,10 +12522,16 @@
 						"required": ["attachment_decay"],
 						"additionalProperties": false
 					},
-					"billing": {"$ref": "#/components/schemas/InstanceBillingResponse"}
+					"billing": {"$ref": "#/components/schemas/InstanceBillingResponse"},
+					"notice": {
+						"nullable": true,
+						"description": "Notice shown to everyone on the instance, or null",
+						"allOf": [{"$ref": "#/components/schemas/InstanceNoticeSchema"}]
+					}
 				},
 				"required": [
 					"sso",
+					"accounts",
 					"gateway_rollout",
 					"push_relay",
 					"domain_migration",
@@ -12503,7 +12545,8 @@
 					"policy",
 					"integrations",
 					"media",
-					"billing"
+					"billing",
+					"notice"
 				],
 				"additionalProperties": false
 			},
@@ -12576,7 +12619,7 @@
 						],
 						"additionalProperties": false
 					},
-					"code": {"type": "string", "minLength": 1, "maxLength": 256},
+					"code": {"type": "string", "minLength": 1, "maxLength": 128},
 					"url": {"type": "string"}
 				},
 				"required": ["registration_url", "code", "url"],
@@ -12645,6 +12688,11 @@
 			"InstanceConfigUpdateRequest": {
 				"type": "object",
 				"properties": {
+					"accounts": {
+						"nullable": true,
+						"type": "object",
+						"properties": {"inactivity_deletion_threshold_days": {"type": "integer", "minimum": 1, "maximum": 3650}}
+					},
 					"gateway_rollout": {
 						"nullable": true,
 						"allOf": [{"$ref": "#/components/schemas/GatewayRolloutConfigUpdateRequest"}]
@@ -12675,6 +12723,20 @@
 							"enabled": {"type": "boolean"},
 							"enforced": {"type": "boolean"},
 							"display_name": {"nullable": true, "type": "string"},
+							"button_label": {"nullable": true, "type": "string", "maxLength": 64},
+							"groups_claim": {"nullable": true, "type": "string", "minLength": 1, "maxLength": 128},
+							"group_role_mappings": {
+								"maxItems": 100,
+								"type": "array",
+								"items": {
+									"type": "object",
+									"properties": {
+										"group": {"type": "string", "minLength": 1, "maxLength": 128},
+										"role_id": {"$ref": "#/components/schemas/SnowflakeStringType"}
+									},
+									"required": ["group", "role_id"]
+								}
+							},
 							"issuer": {"nullable": true, "type": "string"},
 							"authorization_url": {"nullable": true, "type": "string"},
 							"token_url": {"nullable": true, "type": "string"},
@@ -12708,8 +12770,13 @@
 									},
 									"status_page_url": {"nullable": true, "type": "string", "maxLength": 2048},
 									"status_page_incident_history_url": {"nullable": true, "type": "string", "maxLength": 2048},
+									"custom_css": {"nullable": true, "type": "string", "maxLength": 32768},
 									"premium_product_name": {"nullable": true, "type": "string", "minLength": 1, "maxLength": 40},
-									"premium_info_url": {"nullable": true, "type": "string", "maxLength": 2048}
+									"premium_info_url": {"nullable": true, "type": "string", "maxLength": 2048},
+									"trusted_domains": {
+										"nullable": true,
+										"allOf": [{"$ref": "#/components/schemas/TrustedDomainsUpdateSchema"}]
+									}
 								}
 							},
 							"setup": {"nullable": true, "type": "object", "properties": {"configured": {"type": "boolean"}}},
@@ -12856,7 +12923,9 @@
 							"single_community_enabled": {"type": "boolean"},
 							"single_community_name": {"type": "string", "minLength": 1, "maxLength": 100},
 							"direct_messages_disabled": {"type": "boolean"},
+							"friends_disabled": {"type": "boolean"},
 							"direct_messages_locked": {"type": "boolean", "enum": [false]},
+							"personal_notes_enabled": {"type": "boolean"},
 							"premium_mode": {"type": "string", "enum": ["mirror", "everyone"]},
 							"guild_create_access": {"type": "boolean"},
 							"services": {
@@ -12870,7 +12939,42 @@
 							}
 						}
 					},
-					"billing": {"nullable": true, "allOf": [{"$ref": "#/components/schemas/InstanceBillingUpdateRequest"}]}
+					"billing": {"nullable": true, "allOf": [{"$ref": "#/components/schemas/InstanceBillingUpdateRequest"}]},
+					"notice": {
+						"description": "Notice shown to everyone on the instance, such as planned maintenance",
+						"nullable": true,
+						"type": "object",
+						"properties": {
+							"message": {
+								"nullable": true,
+								"description": "Notice text. Empty or null removes the notice and ignores the other fields",
+								"type": "string",
+								"maxLength": 1000
+							},
+							"url": {
+								"description": "Optional http or https link",
+								"nullable": true,
+								"type": "string",
+								"maxLength": 2048,
+								"format": "uri"
+							},
+							"starts_at": {
+								"description": "When clients start showing the notice",
+								"nullable": true,
+								"type": "string",
+								"format": "date-time",
+								"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+							},
+							"ends_at": {
+								"description": "When clients stop showing the notice",
+								"nullable": true,
+								"type": "string",
+								"format": "date-time",
+								"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+							}
+						},
+						"required": ["message"]
+					}
 				}
 			},
 			"ListGuildThreadsResponse": {
@@ -13343,13 +13447,22 @@
 					"count": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Number of gift codes to generate"},
 					"duration_type": {
 						"description": "Duration unit for the generated gift codes",
-						"allOf": [{"$ref": "#/components/schemas/GiftCodeDurationTypeSchema"}]
+						"x-enumNames": ["days", "weeks", "months", "years", "lifetime"],
+						"x-enumDescriptions": [
+							"Gift duration in days",
+							"Gift duration in weeks",
+							"Gift duration in months",
+							"Gift duration in years",
+							"Lifetime premium that never ends. duration_quantity is ignored"
+						],
+						"enum": ["days", "weeks", "months", "years", "lifetime"],
+						"type": "string"
 					},
 					"duration_quantity": {
 						"type": "integer",
 						"minimum": 1,
 						"maximum": 3650,
-						"description": "Duration quantity for the selected unit. Lifetime gifts are not supported."
+						"description": "Duration quantity for the selected unit. Ignored for lifetime gifts."
 					}
 				},
 				"required": ["count", "duration_type", "duration_quantity"]
@@ -13427,7 +13540,7 @@
 							"properties": {
 								"node_id": {"type": "string", "minLength": 1, "maxLength": 256},
 								"status": {"type": "string", "minLength": 1, "maxLength": 256},
-								"sessions": {"$ref": "#/components/schemas/Int32Type"},
+								"sessions": {"nullable": true, "allOf": [{"$ref": "#/components/schemas/Int32Type"}]},
 								"session_resumes_total": {
 									"nullable": true,
 									"type": "integer",
@@ -13446,22 +13559,22 @@
 									"minimum": 0,
 									"maximum": 9007199254740991
 								},
-								"guilds": {"$ref": "#/components/schemas/Int32Type"},
-								"presences": {"$ref": "#/components/schemas/Int32Type"},
-								"calls": {"$ref": "#/components/schemas/Int32Type"},
+								"guilds": {"nullable": true, "allOf": [{"$ref": "#/components/schemas/Int32Type"}]},
+								"presences": {"nullable": true, "allOf": [{"$ref": "#/components/schemas/Int32Type"}]},
+								"calls": {"nullable": true, "allOf": [{"$ref": "#/components/schemas/Int32Type"}]},
 								"memory": {
 									"type": "object",
 									"properties": {
-										"total": {"$ref": "#/components/schemas/Int64StringType"},
-										"processes": {"$ref": "#/components/schemas/Int64StringType"},
-										"system": {"$ref": "#/components/schemas/Int64StringType"}
+										"total": {"nullable": true, "allOf": [{"$ref": "#/components/schemas/Int64StringType"}]},
+										"processes": {"nullable": true, "allOf": [{"$ref": "#/components/schemas/Int64StringType"}]},
+										"system": {"nullable": true, "allOf": [{"$ref": "#/components/schemas/Int64StringType"}]}
 									},
 									"required": ["total", "processes", "system"],
 									"additionalProperties": false
 								},
-								"process_count": {"$ref": "#/components/schemas/Int32Type"},
-								"process_limit": {"$ref": "#/components/schemas/Int32Type"},
-								"uptime_seconds": {"$ref": "#/components/schemas/Int32Type"},
+								"process_count": {"nullable": true, "allOf": [{"$ref": "#/components/schemas/Int32Type"}]},
+								"process_limit": {"nullable": true, "allOf": [{"$ref": "#/components/schemas/Int32Type"}]},
+								"uptime_seconds": {"nullable": true, "allOf": [{"$ref": "#/components/schemas/Int32Type"}]},
 								"cluster_metrics": {
 									"type": "object",
 									"properties": {
@@ -17200,18 +17313,6 @@
 				"additionalProperties": false
 			},
 			"Int64StringType": {"type": "string", "pattern": "^-?\\d+$", "format": "int64"},
-			"GiftCodeDurationTypeSchema": {
-				"description": "Gift code duration unit",
-				"x-enumNames": ["days", "weeks", "months", "years"],
-				"x-enumDescriptions": [
-					"Gift duration in days",
-					"Gift duration in weeks",
-					"Gift duration in months",
-					"Gift duration in years"
-				],
-				"enum": ["days", "weeks", "months", "years"],
-				"type": "string"
-			},
 			"GuildAdminResponse": {
 				"type": "object",
 				"properties": {
@@ -17787,6 +17888,7 @@
 					"legacy_prices": {"nullable": true, "allOf": [{"$ref": "#/components/schemas/BillingLegacyPricesSchema"}]}
 				}
 			},
+			"TrustedDomainsUpdateSchema": {"maxItems": 50, "type": "array", "items": {"type": "string", "maxLength": 255}},
 			"InstanceRegistrationModeSchema": {
 				"description": "Registration mode",
 				"x-enumNames": ["open", "approval", "closed"],
@@ -17938,6 +18040,34 @@
 					"invite_code"
 				],
 				"additionalProperties": false
+			},
+			"InstanceNoticeSchema": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "Changes whenever the notice text changes, so clients can remember a dismissal"
+					},
+					"message": {"type": "string", "description": "Notice text written by the instance administrator"},
+					"url": {"nullable": true, "description": "Optional link shown with the notice", "type": "string"},
+					"starts_at": {
+						"nullable": true,
+						"description": "When clients start showing the notice, or null for now",
+						"type": "string",
+						"format": "date-time",
+						"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+					},
+					"ends_at": {
+						"nullable": true,
+						"description": "When clients stop showing the notice, or null for no end",
+						"type": "string",
+						"format": "date-time",
+						"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+					}
+				},
+				"required": ["id", "message", "url", "starts_at", "ends_at"],
+				"additionalProperties": false,
+				"description": "Notice from the instance administrator shown to everyone, such as planned maintenance"
 			},
 			"InstanceBillingResponse": {
 				"type": "object",
@@ -18287,6 +18417,15 @@
 					"premium_until": {"nullable": true, "type": "string"},
 					"premium_grace_ends_at": {"nullable": true, "type": "string"},
 					"premium_lifetime_sequence": {"nullable": true, "allOf": [{"$ref": "#/components/schemas/Int32Type"}]},
+					"account_tier": {
+						"nullable": true,
+						"description": "Null when the caller cannot view email verification state",
+						"allOf": [{"$ref": "#/components/schemas/AccountTierSchema"}]
+					},
+					"date_of_birth_required": {
+						"type": "boolean",
+						"description": "Whether the instance still requires a date of birth for this account"
+					},
 					"temp_banned_until": {"nullable": true, "type": "string"},
 					"pending_deletion_at": {"nullable": true, "type": "string"},
 					"pending_bulk_message_deletion_at": {"nullable": true, "type": "string"},
@@ -18319,6 +18458,8 @@
 					"acls": {"maxItems": 109, "type": "array", "items": {"type": "string"}},
 					"traits": {"maxItems": 100, "type": "array", "items": {"type": "string"}},
 					"has_totp": {"type": "boolean"},
+					"has_password": {"type": "boolean", "description": "Whether the account has a password credential"},
+					"claimed": {"type": "boolean", "description": "Whether the account has a sign-in credential or SSO identity"},
 					"authenticator_types": {"maxItems": 10, "type": "array", "items": {"$ref": "#/components/schemas/Int32Type"}},
 					"last_active_at": {"nullable": true, "type": "string"},
 					"last_active_ip": {"nullable": true, "type": "string"},
@@ -18349,6 +18490,8 @@
 					"premium_until",
 					"premium_grace_ends_at",
 					"premium_lifetime_sequence",
+					"account_tier",
+					"date_of_birth_required",
 					"temp_banned_until",
 					"pending_deletion_at",
 					"pending_bulk_message_deletion_at",
@@ -18361,6 +18504,8 @@
 					"acls",
 					"traits",
 					"has_totp",
+					"has_password",
+					"claimed",
 					"authenticator_types",
 					"last_active_at",
 					"last_active_ip",
@@ -18410,6 +18555,11 @@
 					"UNDERAGE_ACCOUNT",
 					"COPYRIGHT"
 				]
+			},
+			"AccountTierSchema": {
+				"type": "string",
+				"enum": ["unclaimed", "unverified", "verified"],
+				"description": "Whether the account has a verified sign-in identity"
 			},
 			"PremiumFlags": {
 				"type": "integer",
@@ -18899,6 +19049,7 @@
 					"DISCOVERY_INSUFFICIENT_MEMBERS",
 					"DISCOVERY_NOT_DISCOVERABLE",
 					"DISCRIMINATOR_REQUIRED",
+					"EMAIL_DELIVERY_OFF",
 					"EMAIL_SERVICE_NOT_TESTABLE",
 					"EMAIL_UNAVAILABLE_ON_INSTANCE",
 					"EMAIL_VERIFICATION_REQUIRED",
@@ -19070,6 +19221,7 @@
 					"STRIPE_WEBHOOK_SIGNATURE_INVALID",
 					"STRIPE_WEBHOOK_SIGNATURE_MISSING",
 					"DIRECT_MESSAGES_DISABLED",
+					"FRIENDS_DISABLED",
 					"NEW_CONVERSATIONS_LIMITED",
 					"DONATION_AMOUNT_INVALID",
 					"DONATION_MAGIC_LINK_EXPIRED",
@@ -19083,7 +19235,7 @@
 					"THREAD_ALREADY_CREATED_FOR_MESSAGE",
 					"THREAD_ARCHIVED",
 					"THREAD_LOCKED",
-					"TWO_FA_NOT_ENABLED",
+					"TWO_FA_ALREADY_ENABLED",
 					"TWO_FACTOR_REQUIRED",
 					"UNAUTHORIZED",
 					"UNCLAIMED_ACCOUNT_CANNOT_ACCEPT_FRIEND_REQUESTS",
@@ -19202,6 +19354,7 @@
 					"This community doesn't meet the minimum member count for Discovery.",
 					"This community isn't listed in Discovery.",
 					"Discriminator is required.",
+					"Email delivery is disabled on this instance.",
 					"Email service is temporarily unavailable. Please try again later.",
 					"This instance doesn't use email.",
 					"Email verification is required for this action.",
@@ -19349,7 +19502,7 @@
 					"This instance policy change is not allowed.",
 					"Slowmode rate limited.",
 					"The search index isn't ready yet. Try again in a moment.",
-					"Invalid request.",
+					"{reason, select, managed_credentials {This instance requires single sign-on, so your SSO provider manages your email and password.} no_account {This instance only lets existing accounts sign in with SSO, and there's no account for you yet. Ask an admin of this instance for access.} other {This instance requires single sign-on. Sign in with the SSO button on the sign-in page.}}",
 					"In-app purchases are unavailable right now. Try again later.",
 					"The notification signature is invalid.",
 					"This purchase could not be verified.",
@@ -19373,6 +19526,7 @@
 					"Stripe webhook signature is invalid.",
 					"Stripe webhook signature is missing.",
 					"Direct messages and friend requests are disabled on this instance.",
+					"Friend requests are disabled on this instance.",
 					"You can't start new conversations right now. Please try again later.",
 					"Donation amount is invalid.",
 					"Magic link has expired.",
@@ -19386,7 +19540,7 @@
 					"A thread has already been created for this message.",
 					"This thread is archived.",
 					"This thread is locked.",
-					"Two-factor authentication isn't enabled.",
+					"Two-factor authentication is already enabled.",
 					"Two-factor authentication is required.",
 					"Unauthorized.",
 					"You're not friends with this user.",

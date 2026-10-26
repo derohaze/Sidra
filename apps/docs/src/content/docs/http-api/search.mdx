@@ -277,6 +277,8 @@ The `all_guilds`, `all`, and `open_dms_and_all_guilds` scopes include only guild
 
 Searchable text is the message content plus the collected embed text, which covers embed titles, descriptions, URLs, author names, provider names, footer text, and field names and values, including nested embeds.
 
+Every word in a message search query must match searchable text.
+
 Content moderation scans every string in the body whose field name does not end in `_id` or `_ids`. A scanned value of at least three characters that matches the instance phrase blocklist or has a blocked URL returns 403 `CONTENT_BLOCKED`.
 
 ### Response

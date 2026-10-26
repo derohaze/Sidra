@@ -116,7 +116,7 @@ export interface EmailTemplateVariables {
 	ip_authorization: {
 		username: string;
 		authUrl: string;
-		ipAddress: string;
+		ipAddress: string | null;
 		location: string;
 	};
 	mfa_backup_codes_view: {
@@ -132,6 +132,8 @@ export interface EmailTemplateVariables {
 	password_reset: {
 		username: string;
 		resetUrl: string;
+		ipAddress: string;
+		location: string;
 	};
 	report_received: {
 		reportId: string;

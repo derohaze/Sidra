@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {type RehypePlugin, unified} from '@astrojs/markdown-remark';
 import mdx from '@astrojs/mdx';
 import node from '@astrojs/node';
+import sitemap from '@astrojs/sitemap';
 import starlight from '@astrojs/starlight';
 import {defineConfig} from 'astro/config';
 import type {Root, RootContent} from 'hast';
@@ -336,6 +337,7 @@ export default defineConfig({
 			title: 'Sidra API',
 		}),
 		mdx(),
+		sitemap(),
 	],
 	markdown: {
 		processor: unified({

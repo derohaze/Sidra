@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {AttachmentDecayRepository} from '@app/api/attachment/AttachmentDecayRepository';
-import type {IpAuthorizationTicketCache} from '@app/api/auth/AuthLogin';
-import {getTicketCacheKey} from '@app/api/auth/AuthLogin';
+import { AttachmentDecayRepository } from "@app/api/attachment/AttachmentDecayRepository";
+import type { IpAuthorizationTicketCache } from "@app/api/auth/AuthLogin";
+import { getTicketCacheKey } from "@app/api/auth/AuthLogin";
 import {
 	createApplicationID,
 	createAttachmentID,
@@ -12,12 +12,12 @@ import {
 	createUserID,
 	type MessageID,
 	type UserID,
-} from '@app/api/BrandedTypes';
-import {Config} from '@app/api/Config';
-import {ChannelRepository} from '@app/api/channel/ChannelRepository';
-import {BatchBuilder, deleteOneOrMany, fetchMany, fetchOne} from '@app/api/database/CassandraQueryExecution';
-import {defineTable} from '@app/api/database/CassandraTableDsl';
-import type {ChannelRow} from '@app/api/database/types/ChannelTypes';
+} from "@app/api/BrandedTypes";
+import { Config } from "@app/api/Config";
+import { ChannelRepository } from "@app/api/channel/ChannelRepository";
+import { BatchBuilder, deleteOneOrMany, fetchMany, fetchOne } from "@app/api/database/CassandraQueryExecution";
+import { defineTable } from "@app/api/database/CassandraTableDsl";
+import type { ChannelRow } from "@app/api/database/types/ChannelTypes";
 import {
 	CHANNEL_EMPTY_BUCKET_COLUMNS,
 	CHANNEL_MESSAGE_BUCKET_COLUMNS,
@@ -29,61 +29,61 @@ import {
 	MESSAGE_COLUMNS,
 	type MessageByAuthorRow,
 	type MessageRow,
-} from '@app/api/database/types/MessageTypes';
-import type {GiftCodeDurationType} from '@app/api/database/types/PaymentTypes';
-import {GuildRepository} from '@app/api/guild/repositories/GuildRepository';
-import type {ISnowflakeService} from '@app/api/infrastructure/ISnowflakeService';
-import {KVAccountDeletionQueueService} from '@app/api/infrastructure/KVAccountDeletionQueueService';
-import {KVActivityTracker} from '@app/api/infrastructure/KVActivityTracker';
-import {Logger} from '@app/api/Logger';
-import {getKVClient, getSnowflakeService} from '@app/api/middleware/ServiceRegistry';
-import {mapGiftDurationMonthsToFields} from '@app/api/models/GiftCode';
-import {OAuth2TokenRepository} from '@app/api/oauth/repositories/OAuth2TokenRepository';
-import {IpAuthorizationTokens, OAuth2AccessTokensByUser} from '@app/api/Tables';
-import type {HonoApp, HonoEnv} from '@app/api/types/HonoEnv';
-import {UserSearchRepository} from '@app/api/user/repositories/account/crud/UserSearchRepository';
-import type {UserDeletionScheduleUpdate} from '@app/api/user/repositories/account/UserAccountRepository';
-import {AuthSessionRepository} from '@app/api/user/repositories/auth/AuthSessionRepository';
-import {UserChannelRepository} from '@app/api/user/repositories/UserChannelRepository';
-import {UserRepository} from '@app/api/user/repositories/UserRepository';
-import {processUserDeletion} from '@app/api/user/services/UserDeletionService';
-import {parseReportedClientOs} from '@app/api/utils/SessionClientIdentity';
-import {processInactivityDeletionsCore} from '@app/api/worker/tasks/ProcessInactivityDeletions';
-import {setWorkerDependencies} from '@app/api/worker/WorkerContext';
-import {initializeWorkerDependencies} from '@app/api/worker/WorkerDependencies';
-import {ChannelTypes} from '@sidra/constants/src/ChannelConstants';
-import {MAX_GUILD_MEMBERS_VERY_LARGE_GUILD} from '@sidra/constants/src/LimitConstants';
-import {PremiumFlags, UserFlags} from '@sidra/constants/src/UserConstants';
-import {ValidationErrorCodes} from '@sidra/constants/src/ValidationErrorCodes';
-import {EmailServiceNotTestableError} from '@sidra/errors/src/domains/auth/EmailServiceNotTestableError';
-import {AclsMustBeNonEmptyError} from '@sidra/errors/src/domains/core/AclsMustBeNonEmptyError';
-import {DeletionFailedError} from '@sidra/errors/src/domains/core/DeletionFailedError';
-import {InputValidationError} from '@sidra/errors/src/domains/core/InputValidationError';
-import {InvalidAclsFormatError} from '@sidra/errors/src/domains/core/InvalidAclsFormatError';
-import {InvalidFlagsFormatError} from '@sidra/errors/src/domains/core/InvalidFlagsFormatError';
-import {InvalidSystemFlagError} from '@sidra/errors/src/domains/core/InvalidSystemFlagError';
-import {InvalidTimestampError} from '@sidra/errors/src/domains/core/InvalidTimestampError';
-import {NoPendingDeletionError} from '@sidra/errors/src/domains/core/NoPendingDeletionError';
-import {ProcessingFailedError} from '@sidra/errors/src/domains/core/ProcessingFailedError';
-import {TestHarnessDisabledError} from '@sidra/errors/src/domains/core/TestHarnessDisabledError';
-import {TestHarnessForbiddenError} from '@sidra/errors/src/domains/core/TestHarnessForbiddenError';
-import {UpdateFailedError} from '@sidra/errors/src/domains/core/UpdateFailedError';
-import {UnknownGuildError} from '@sidra/errors/src/domains/guild/UnknownGuildError';
-import {InvalidBotFlagError} from '@sidra/errors/src/domains/oauth/InvalidBotFlagError';
-import {UnknownUserError} from '@sidra/errors/src/domains/user/UnknownUserError';
-import {UnknownUserFlagError} from '@sidra/errors/src/domains/user/UnknownUserFlagError';
-import {RpcRequest} from '@sidra/schema/src/domains/rpc/RpcSchemas';
-import {createSnowflakeFromTimestamp, snowflakeToDate} from '@sidra/snowflake/src/Snowflake';
-import * as BucketUtils from '@sidra/snowflake/src/SnowflakeBuckets';
-import type {IEmailService} from '@pkgs/email/src/IEmailService';
-import type {SentEmailRecord, TestEmailService} from '@pkgs/email/src/TestEmailService';
-import type {Context} from 'hono';
-import {seconds} from 'itty-time';
+} from "@app/api/database/types/MessageTypes";
+import type { GiftCodeDurationType } from "@app/api/database/types/PaymentTypes";
+import { GuildRepository } from "@app/api/guild/repositories/GuildRepository";
+import type { ISnowflakeService } from "@app/api/infrastructure/ISnowflakeService";
+import { KVAccountDeletionQueueService } from "@app/api/infrastructure/KVAccountDeletionQueueService";
+import { KVActivityTracker } from "@app/api/infrastructure/KVActivityTracker";
+import { Logger } from "@app/api/Logger";
+import { getKVClient, getSnowflakeService } from "@app/api/middleware/ServiceRegistry";
+import { mapGiftDurationMonthsToFields } from "@app/api/models/GiftCode";
+import { OAuth2TokenRepository } from "@app/api/oauth/repositories/OAuth2TokenRepository";
+import { IpAuthorizationTokens, OAuth2AccessTokensByUser } from "@app/api/Tables";
+import type { HonoApp, HonoEnv } from "@app/api/types/HonoEnv";
+import { UserSearchRepository } from "@app/api/user/repositories/account/crud/UserSearchRepository";
+import type { UserDeletionScheduleUpdate } from "@app/api/user/repositories/account/UserAccountRepository";
+import { AuthSessionRepository } from "@app/api/user/repositories/auth/AuthSessionRepository";
+import { UserChannelRepository } from "@app/api/user/repositories/UserChannelRepository";
+import { UserRepository } from "@app/api/user/repositories/UserRepository";
+import { processUserDeletion } from "@app/api/user/services/UserDeletionService";
+import { parseReportedClientOs } from "@app/api/utils/SessionClientIdentity";
+import { processInactivityDeletionsCore } from "@app/api/worker/tasks/ProcessInactivityDeletions";
+import { setWorkerDependencies } from "@app/api/worker/WorkerContext";
+import { initializeWorkerDependencies } from "@app/api/worker/WorkerDependencies";
+import { ChannelTypes } from "@sidra/constants/src/ChannelConstants";
+import { MAX_GUILD_MEMBERS_VERY_LARGE_GUILD } from "@sidra/constants/src/LimitConstants";
+import { PremiumFlags, UserFlags } from "@sidra/constants/src/UserConstants";
+import { ValidationErrorCodes } from "@sidra/constants/src/ValidationErrorCodes";
+import { EmailServiceNotTestableError } from "@sidra/errors/src/domains/auth/EmailServiceNotTestableError";
+import { AclsMustBeNonEmptyError } from "@sidra/errors/src/domains/core/AclsMustBeNonEmptyError";
+import { DeletionFailedError } from "@sidra/errors/src/domains/core/DeletionFailedError";
+import { InputValidationError } from "@sidra/errors/src/domains/core/InputValidationError";
+import { InvalidAclsFormatError } from "@sidra/errors/src/domains/core/InvalidAclsFormatError";
+import { InvalidFlagsFormatError } from "@sidra/errors/src/domains/core/InvalidFlagsFormatError";
+import { InvalidSystemFlagError } from "@sidra/errors/src/domains/core/InvalidSystemFlagError";
+import { InvalidTimestampError } from "@sidra/errors/src/domains/core/InvalidTimestampError";
+import { NoPendingDeletionError } from "@sidra/errors/src/domains/core/NoPendingDeletionError";
+import { ProcessingFailedError } from "@sidra/errors/src/domains/core/ProcessingFailedError";
+import { TestHarnessDisabledError } from "@sidra/errors/src/domains/core/TestHarnessDisabledError";
+import { TestHarnessForbiddenError } from "@sidra/errors/src/domains/core/TestHarnessForbiddenError";
+import { UpdateFailedError } from "@sidra/errors/src/domains/core/UpdateFailedError";
+import { UnknownGuildError } from "@sidra/errors/src/domains/guild/UnknownGuildError";
+import { InvalidBotFlagError } from "@sidra/errors/src/domains/oauth/InvalidBotFlagError";
+import { UnknownUserError } from "@sidra/errors/src/domains/user/UnknownUserError";
+import { UnknownUserFlagError } from "@sidra/errors/src/domains/user/UnknownUserFlagError";
+import { RpcRequest } from "@sidra/schema/src/domains/rpc/RpcSchemas";
+import { createSnowflakeFromTimestamp, snowflakeToDate } from "@sidra/snowflake/src/Snowflake";
+import * as BucketUtils from "@sidra/snowflake/src/SnowflakeBuckets";
+import type { IEmailService } from "@pkgs/email/src/IEmailService";
+import type { SentEmailRecord, TestEmailService } from "@pkgs/email/src/TestEmailService";
+import type { Context } from "hono";
+import { seconds } from "itty-time";
 
-const TEST_EMAIL_ENDPOINT = '/test/emails';
-const TEST_AUTH_HEADER = 'x-test-token';
+const TEST_EMAIL_ENDPOINT = "/test/emails";
+const TEST_AUTH_HEADER = "x-test-token";
 const MAX_TEST_PRIVATE_CHANNELS = 1000;
-const GIFT_DURATION_TYPES = new Set<GiftCodeDurationType>(['days', 'weeks', 'months', 'years']);
+const GIFT_DURATION_TYPES = new Set<GiftCodeDurationType>(["days", "weeks", "months", "years"]);
 
 interface GiftDurationInput {
 	duration_months?: number;
@@ -105,25 +105,25 @@ function parseGiftDurationInput(body: GiftDurationInput): ParsedGiftDuration {
 	const durationQuantityInput = body.duration_quantity;
 	if (durationTypeInput !== undefined || durationQuantityInput !== undefined) {
 		if (durationTypeInput === undefined || durationQuantityInput === undefined) {
-			throw new Error('duration_type and duration_quantity must both be provided');
+			throw new Error("duration_type and duration_quantity must both be provided");
 		}
 		if (!isGiftCodeDurationType(durationTypeInput)) {
-			throw new Error('duration_type must be one of: days, weeks, months, years');
+			throw new Error("duration_type must be one of: days, weeks, months, years");
 		}
 		if (
-			typeof durationQuantityInput !== 'number' ||
+			typeof durationQuantityInput !== "number" ||
 			!Number.isInteger(durationQuantityInput) ||
 			durationQuantityInput < 0
 		) {
-			throw new Error('duration_quantity must be a non-negative integer');
+			throw new Error("duration_quantity must be a non-negative integer");
 		}
 		return {
 			durationType: durationTypeInput,
 			durationQuantity: durationQuantityInput,
 		};
 	}
-	if (typeof body.duration_months !== 'number' || !Number.isInteger(body.duration_months) || body.duration_months < 0) {
-		throw new Error('duration_months is required when duration_type and duration_quantity are not provided');
+	if (typeof body.duration_months !== "number" || !Number.isInteger(body.duration_months) || body.duration_months < 0) {
+		throw new Error("duration_months is required when duration_type and duration_quantity are not provided");
 	}
 	const legacyDuration = mapGiftDurationMonthsToFields(body.duration_months);
 	return {
@@ -132,47 +132,47 @@ function parseGiftDurationInput(body: GiftDurationInput): ParsedGiftDuration {
 	};
 }
 
-const Messages = defineTable<MessageRow, 'channel_id' | 'bucket' | 'message_id'>({
-	name: 'messages',
+const Messages = defineTable<MessageRow, "channel_id" | "bucket" | "message_id">({
+	name: "messages",
 	columns: MESSAGE_COLUMNS,
-	primaryKey: ['channel_id', 'bucket', 'message_id'],
-	partitionKey: ['channel_id', 'bucket'],
+	primaryKey: ["channel_id", "bucket", "message_id"],
+	partitionKey: ["channel_id", "bucket"],
 });
-const ChannelState = defineTable<ChannelStateRow, 'channel_id'>({
-	name: 'channel_state',
+const ChannelState = defineTable<ChannelStateRow, "channel_id">({
+	name: "channel_state",
 	columns: CHANNEL_STATE_COLUMNS,
-	primaryKey: ['channel_id'],
+	primaryKey: ["channel_id"],
 });
-const ChannelMessageBuckets = defineTable<ChannelMessageBucketRow, 'channel_id' | 'bucket', 'channel_id'>({
-	name: 'channel_message_buckets',
+const ChannelMessageBuckets = defineTable<ChannelMessageBucketRow, "channel_id" | "bucket", "channel_id">({
+	name: "channel_message_buckets",
 	columns: CHANNEL_MESSAGE_BUCKET_COLUMNS,
-	primaryKey: ['channel_id', 'bucket'],
-	partitionKey: ['channel_id'],
+	primaryKey: ["channel_id", "bucket"],
+	partitionKey: ["channel_id"],
 });
-const ChannelEmptyBuckets = defineTable<ChannelEmptyBucketRow, 'channel_id' | 'bucket', 'channel_id'>({
-	name: 'channel_empty_buckets',
+const ChannelEmptyBuckets = defineTable<ChannelEmptyBucketRow, "channel_id" | "bucket", "channel_id">({
+	name: "channel_empty_buckets",
 	columns: CHANNEL_EMPTY_BUCKET_COLUMNS,
-	primaryKey: ['channel_id', 'bucket'],
-	partitionKey: ['channel_id'],
+	primaryKey: ["channel_id", "bucket"],
+	partitionKey: ["channel_id"],
 });
-const MessagesByAuthorV2 = defineTable<MessageByAuthorRow, 'author_id' | 'message_id'>({
-	name: 'messages_by_author_id_v2',
+const MessagesByAuthorV2 = defineTable<MessageByAuthorRow, "author_id" | "message_id">({
+	name: "messages_by_author_id_v2",
 	columns: MESSAGE_BY_AUTHOR_COLUMNS,
-	primaryKey: ['author_id', 'message_id'],
-	partitionKey: ['author_id'],
+	primaryKey: ["author_id", "message_id"],
+	partitionKey: ["author_id"],
 });
 const FETCH_CHANNEL_STATE = ChannelState.select({
-	where: ChannelState.where.eq('channel_id'),
+	where: ChannelState.where.eq("channel_id"),
 	limit: 1,
 });
 
 function ensureHarnessAccess(ctx: Context<HonoEnv>) {
-	if (!Config.dev.testModeEnabled && Config.nodeEnv !== 'development') {
+	if (!Config.dev.testModeEnabled && Config.nodeEnv !== "development") {
 		throw new TestHarnessDisabledError();
 	}
 	if (Config.dev.testHarnessToken) {
-		const headerValue = ctx.req.header(TEST_AUTH_HEADER) || ctx.req.header('authorization') || '';
-		const bearer = headerValue.startsWith('Bearer ') ? headerValue.slice('Bearer '.length) : headerValue;
+		const headerValue = ctx.req.header(TEST_AUTH_HEADER) || ctx.req.header("authorization") || "";
+		const bearer = headerValue.startsWith("Bearer ") ? headerValue.slice("Bearer ".length) : headerValue;
 		if (bearer !== Config.dev.testHarnessToken) {
 			throw new TestHarnessForbiddenError();
 		}
@@ -180,7 +180,7 @@ function ensureHarnessAccess(ctx: Context<HonoEnv>) {
 }
 
 function isTestEmailService(service: IEmailService): service is TestEmailService {
-	return typeof (service as TestEmailService).listSentEmails === 'function';
+	return typeof (service as TestEmailService).listSentEmails === "function";
 }
 
 const serializeEmails = (emails: Array<SentEmailRecord>) =>
@@ -191,7 +191,7 @@ const serializeEmails = (emails: Array<SentEmailRecord>) =>
 
 async function initializeWorkerDepsWithHarnessEmail(ctx: Context<HonoEnv>, snowflakeService: ISnowflakeService) {
 	const workerDeps = await initializeWorkerDependencies(snowflakeService);
-	const harnessEmailService = ctx.get('emailService');
+	const harnessEmailService = ctx.get("emailService");
 	if (isTestEmailService(harnessEmailService) && harnessEmailService !== workerDeps.emailService) {
 		workerDeps.emailService = harnessEmailService;
 	}
@@ -226,80 +226,80 @@ function parsePremiumFlagNames(names: Array<string>): number | null {
 export function TestHarnessController(app: HonoApp) {
 	app.get(TEST_EMAIL_ENDPOINT, (ctx) => {
 		ensureHarnessAccess(ctx);
-		const emailService = ctx.get('emailService');
+		const emailService = ctx.get("emailService");
 		if (!isTestEmailService(emailService)) {
 			throw new EmailServiceNotTestableError();
 		}
 		const emails = emailService.listSentEmails();
-		const filter = ctx.req.query('recipient');
+		const filter = ctx.req.query("recipient");
 		let filtered = emails;
 		if (filter) {
 			filtered = emails.filter((email) => email.to === filter);
 		}
-		return ctx.json({emails: serializeEmails(filtered), count: filtered.length});
+		return ctx.json({ emails: serializeEmails(filtered), count: filtered.length });
 	});
 	app.delete(TEST_EMAIL_ENDPOINT, (ctx) => {
 		ensureHarnessAccess(ctx);
-		const emailService = ctx.get('emailService');
+		const emailService = ctx.get("emailService");
 		if (!isTestEmailService(emailService)) {
 			throw new EmailServiceNotTestableError();
 		}
 		emailService.clearSentEmails();
 		return ctx.body(null, 204);
 	});
-	app.patch('/test/users/:userId/flags', async (ctx) => {
+	app.patch("/test/users/:userId/flags", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			userId?: string;
 		};
-		const userIdParam = typeof params === 'object' && params !== null ? params.userId : undefined;
-		if (!userIdParam || userIdParam === 'undefined') {
+		const userIdParam = typeof params === "object" && params !== null ? params.userId : undefined;
+		if (!userIdParam || userIdParam === "undefined") {
 			throw new Error(
 				`Missing userId parameter. path=${ctx.req.path}, paramsType=${typeof params}, params=${JSON.stringify(params)}`,
 			);
 		}
 		const userId = createUserID(BigInt(userIdParam));
 		const body = await ctx.req.json();
-		const {flags} = body;
-		if (typeof flags !== 'string' && typeof flags !== 'number') {
+		const { flags } = body;
+		if (typeof flags !== "string" && typeof flags !== "number") {
 			throw new InvalidFlagsFormatError();
 		}
-		const userRepository = ctx.get('userRepository');
+		const userRepository = ctx.get("userRepository");
 		const user = await userRepository.findUnique(userId);
 		if (!user) {
 			throw new UnknownUserError();
 		}
-		await userRepository.patchUpsert(userId, {flags: BigInt(flags)}, user.toRow());
-		return ctx.json({success: true});
+		await userRepository.patchUpsert(userId, { flags: BigInt(flags) }, user.toRow());
+		return ctx.json({ success: true });
 	});
-	app.patch('/test/users/:userId/premium-flags', async (ctx) => {
+	app.patch("/test/users/:userId/premium-flags", async (ctx) => {
 		ensureHarnessAccess(ctx);
-		const params = ctx.req.param() as {userId?: string};
-		const userIdParam = typeof params === 'object' && params !== null ? params.userId : undefined;
-		if (!userIdParam || userIdParam === 'undefined') {
-			throw new Error('Missing userId parameter');
+		const params = ctx.req.param() as { userId?: string };
+		const userIdParam = typeof params === "object" && params !== null ? params.userId : undefined;
+		if (!userIdParam || userIdParam === "undefined") {
+			throw new Error("Missing userId parameter");
 		}
 		const userId = createUserID(BigInt(userIdParam));
 		const body = await ctx.req.json();
-		const {premium_flags: premiumFlags} = body;
-		if (typeof premiumFlags !== 'string' && typeof premiumFlags !== 'number') {
+		const { premium_flags: premiumFlags } = body;
+		if (typeof premiumFlags !== "string" && typeof premiumFlags !== "number") {
 			throw new InvalidFlagsFormatError();
 		}
-		const userRepository = ctx.get('userRepository');
+		const userRepository = ctx.get("userRepository");
 		const user = await userRepository.findUnique(userId);
 		if (!user) {
 			throw new UnknownUserError();
 		}
-		await userRepository.patchUpsert(userId, {premium_flags: Number(premiumFlags)}, user.toRow());
-		return ctx.json({success: true});
+		await userRepository.patchUpsert(userId, { premium_flags: Number(premiumFlags) }, user.toRow());
+		return ctx.json({ success: true });
 	});
-	app.patch('/test/users/:userId/discriminator', async (ctx) => {
+	app.patch("/test/users/:userId/discriminator", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			userId?: string;
 		};
-		const userIdParam = typeof params === 'object' && params !== null ? params.userId : undefined;
-		if (!userIdParam || userIdParam === 'undefined') {
+		const userIdParam = typeof params === "object" && params !== null ? params.userId : undefined;
+		if (!userIdParam || userIdParam === "undefined") {
 			throw new Error(
 				`Missing userId parameter. path=${ctx.req.path}, paramsType=${typeof params}, params=${JSON.stringify(params)}`,
 			);
@@ -310,44 +310,44 @@ export function TestHarnessController(app: HonoApp) {
 		};
 		const raw = body.discriminator;
 		if (raw === undefined || raw === null) {
-			throw InputValidationError.fromCode('discriminator', ValidationErrorCodes.DISCRIMINATOR_INVALID_FORMAT);
+			throw InputValidationError.fromCode("discriminator", ValidationErrorCodes.DISCRIMINATOR_INVALID_FORMAT);
 		}
 		let discriminator: number;
-		if (typeof raw === 'number') {
+		if (typeof raw === "number") {
 			discriminator = raw;
-		} else if (typeof raw === 'string') {
+		} else if (typeof raw === "string") {
 			if (!/^\d{1,4}$/.test(raw)) {
-				throw InputValidationError.fromCode('discriminator', ValidationErrorCodes.DISCRIMINATOR_INVALID_FORMAT);
+				throw InputValidationError.fromCode("discriminator", ValidationErrorCodes.DISCRIMINATOR_INVALID_FORMAT);
 			}
 			discriminator = Number.parseInt(raw, 10);
 		} else {
-			throw InputValidationError.fromCode('discriminator', ValidationErrorCodes.DISCRIMINATOR_INVALID_FORMAT);
+			throw InputValidationError.fromCode("discriminator", ValidationErrorCodes.DISCRIMINATOR_INVALID_FORMAT);
 		}
 		if (!Number.isInteger(discriminator) || discriminator < 0 || discriminator > 9999) {
-			throw InputValidationError.fromCode('discriminator', ValidationErrorCodes.DISCRIMINATOR_OUT_OF_RANGE);
+			throw InputValidationError.fromCode("discriminator", ValidationErrorCodes.DISCRIMINATOR_OUT_OF_RANGE);
 		}
-		const userRepository = ctx.get('userRepository');
+		const userRepository = ctx.get("userRepository");
 		const user = await userRepository.findUnique(userId);
 		if (!user) {
 			throw new UnknownUserError();
 		}
-		await userRepository.patchUpsert(userId, {discriminator}, user.toRow());
-		const userCacheService = ctx.get('userCacheService');
+		await userRepository.patchUpsert(userId, { discriminator }, user.toRow());
+		const userCacheService = ctx.get("userCacheService");
 		await userCacheService.invalidateUserCache(userId);
-		return ctx.json({success: true, discriminator});
+		return ctx.json({ success: true, discriminator });
 	});
-	app.post('/test/users/:userId/acls', async (ctx) => {
+	app.post("/test/users/:userId/acls", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			userId?: string;
 		};
 		const userIdParam = params.userId;
 		if (!userIdParam) {
-			throw new Error('Missing userId parameter');
+			throw new Error("Missing userId parameter");
 		}
 		const userId = createUserID(BigInt(userIdParam));
 		const body = await ctx.req.json();
-		const {acls} = body;
+		const { acls } = body;
 		if (acls !== null && !Array.isArray(acls)) {
 			throw new InvalidAclsFormatError();
 		}
@@ -355,30 +355,30 @@ export function TestHarnessController(app: HonoApp) {
 		if (Array.isArray(acls)) {
 			normalized = new Set<string>();
 			for (const acl of acls) {
-				if (typeof acl !== 'string' || !acl.trim()) {
+				if (typeof acl !== "string" || !acl.trim()) {
 					throw new AclsMustBeNonEmptyError();
 				}
 				normalized.add(acl);
 			}
 		}
-		const userRepository = ctx.get('userRepository');
+		const userRepository = ctx.get("userRepository");
 		const user = await userRepository.findUnique(userId);
 		if (!user) {
 			throw new UnknownUserError();
 		}
-		await userRepository.patchUpsert(userId, {acls: normalized}, user.toRow());
-		const userCacheService = ctx.get('userCacheService');
+		await userRepository.patchUpsert(userId, { acls: normalized }, user.toRow());
+		const userCacheService = ctx.get("userCacheService");
 		await userCacheService.invalidateUserCache(userId);
-		return ctx.json({success: true, count: normalized?.size ?? 0});
+		return ctx.json({ success: true, count: normalized?.size ?? 0 });
 	});
-	app.post('/test/users/:userId/security-flags', async (ctx) => {
+	app.post("/test/users/:userId/security-flags", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			userId?: string;
 		};
 		const userIdParam = params.userId;
 		if (!userIdParam) {
-			throw new Error('Missing userId parameter');
+			throw new Error("Missing userId parameter");
 		}
 		const userId = createUserID(BigInt(userIdParam));
 		const body = await ctx.req.json();
@@ -397,77 +397,77 @@ export function TestHarnessController(app: HonoApp) {
 			email_bounced?: boolean;
 			email_verified?: boolean;
 		};
-		const userRepository = ctx.get('userRepository');
+		const userRepository = ctx.get("userRepository");
 		const user = await userRepository.findUnique(userId);
 		if (!user) {
 			throw new UnknownUserError();
 		}
 		let nextFlags = user.flags ?? 0n;
 		const pendingUpdates: Record<string, unknown> = {};
-		const applyFlagList = (names: Array<string> | undefined, op: 'set' | 'clear') => {
+		const applyFlagList = (names: Array<string> | undefined, op: "set" | "clear") => {
 			if (!names) return true;
 			const mask = parseUserFlagNames(names);
 			if (mask === null) {
 				return false;
 			}
-			nextFlags = op === 'set' ? nextFlags | mask : nextFlags & ~mask;
+			nextFlags = op === "set" ? nextFlags | mask : nextFlags & ~mask;
 			return true;
 		};
-		if (!applyFlagList(setFlags, 'set') || !applyFlagList(clearFlags, 'clear')) {
+		if (!applyFlagList(setFlags, "set") || !applyFlagList(clearFlags, "clear")) {
 			throw new UnknownUserFlagError();
 		}
 		if (setFlags || clearFlags) {
-			pendingUpdates['flags'] = nextFlags;
+			pendingUpdates["flags"] = nextFlags;
 		}
 		let nextPremiumFlags = user.premiumFlags ?? 0;
-		const applyPremiumFlagList = (names: Array<string> | undefined, op: 'set' | 'clear') => {
+		const applyPremiumFlagList = (names: Array<string> | undefined, op: "set" | "clear") => {
 			if (!names) return true;
 			const mask = parsePremiumFlagNames(names);
 			if (mask === null) return false;
-			nextPremiumFlags = op === 'set' ? nextPremiumFlags | mask : nextPremiumFlags & ~mask;
+			nextPremiumFlags = op === "set" ? nextPremiumFlags | mask : nextPremiumFlags & ~mask;
 			return true;
 		};
-		if (!applyPremiumFlagList(setPremiumFlags, 'set') || !applyPremiumFlagList(clearPremiumFlags, 'clear')) {
+		if (!applyPremiumFlagList(setPremiumFlags, "set") || !applyPremiumFlagList(clearPremiumFlags, "clear")) {
 			throw new UnknownUserFlagError();
 		}
 		if (setPremiumFlags || clearPremiumFlags) {
-			pendingUpdates['premium_flags'] = nextPremiumFlags;
+			pendingUpdates["premium_flags"] = nextPremiumFlags;
 		}
 		if (emailBounced !== undefined) {
-			if (typeof emailBounced !== 'boolean') {
+			if (typeof emailBounced !== "boolean") {
 				throw new InvalidFlagsFormatError();
 			}
-			pendingUpdates['email_bounced'] = emailBounced;
+			pendingUpdates["email_bounced"] = emailBounced;
 		}
 		if (emailVerified !== undefined) {
-			if (typeof emailVerified !== 'boolean') {
+			if (typeof emailVerified !== "boolean") {
 				throw new InvalidFlagsFormatError();
 			}
-			pendingUpdates['email_verified'] = emailVerified;
+			pendingUpdates["email_verified"] = emailVerified;
 		}
 		if (Object.keys(pendingUpdates).length === 0) {
-			return ctx.json({success: true, updated: false});
+			return ctx.json({ success: true, updated: false });
 		}
 		await userRepository.patchUpsert(userId, pendingUpdates, user.toRow());
 		return ctx.json({
 			success: true,
 			updated: true,
-			flags: (pendingUpdates['flags'] as bigint | undefined)?.toString() ?? user.flags?.toString(),
-			email_bounced: pendingUpdates['email_bounced'] ?? user.emailBounced,
-			email_verified: pendingUpdates['email_verified'] ?? user.emailVerified,
+			flags: (pendingUpdates["flags"] as bigint | undefined)?.toString() ?? user.flags?.toString(),
+			email_bounced: pendingUpdates["email_bounced"] ?? user.emailBounced,
+			email_verified: pendingUpdates["email_verified"] ?? user.emailVerified,
 		});
 	});
-	app.post('/test/users/:userId/unclaim', async (ctx) => {
+	app.post("/test/users/:userId/unclaim", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			userId?: string;
 		};
 		const userIdParam = params.userId;
 		if (!userIdParam) {
-			throw new Error('Missing userId parameter');
+			throw new Error("Missing userId parameter");
 		}
 		const userId = createUserID(BigInt(userIdParam));
-		const userRepository = ctx.get('userRepository');
+		const userRepository = ctx.get("userRepository");
 		const user = await userRepository.findUnique(userId);
 		if (!user) {
 			throw new UnknownUserError();
@@ -485,20 +485,20 @@ export function TestHarnessController(app: HonoApp) {
 			},
 			user.toRow(),
 		);
-		return ctx.json({success: true});
+		return ctx.json({ success: true });
 	});
-	app.post('/test/users/:userId/set-pending-deletion', async (ctx) => {
+	app.post("/test/users/:userId/set-pending-deletion", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			userId?: string;
 		};
 		const userIdParam = params.userId;
 		if (!userIdParam) {
-			throw new Error('Missing userId parameter');
+			throw new Error("Missing userId parameter");
 		}
 		const userId = createUserID(BigInt(userIdParam));
 		const body = await ctx.req.json();
-		const {pending_deletion_at: pendingDeletionAt, set_self_deleted_flag: setSelfDeletedFlag} = body as {
+		const { pending_deletion_at: pendingDeletionAt, set_self_deleted_flag: setSelfDeletedFlag } = body as {
 			pending_deletion_at?: string;
 			set_self_deleted_flag?: boolean;
 		};
@@ -516,11 +516,11 @@ export function TestHarnessController(app: HonoApp) {
 		} catch {
 			throw new InvalidTimestampError();
 		}
-		const updates: UserDeletionScheduleUpdate = {pending_deletion_at: date};
+		const updates: UserDeletionScheduleUpdate = { pending_deletion_at: date };
 		const shouldSetSelfDeleted = setSelfDeletedFlag !== false;
 		if (shouldSetSelfDeleted) {
 			const nextFlags = (user.flags ?? 0n) | UserFlags.SELF_DELETED;
-			updates['flags'] = nextFlags;
+			updates["flags"] = nextFlags;
 		}
 		const updated = await userRepository.updateDeletionSchedule(user, updates);
 		const kvClient = getKVClient();
@@ -534,14 +534,14 @@ export function TestHarnessController(app: HonoApp) {
 				success: true,
 				pending_deletion_at: date.toISOString(),
 				flags:
-					(updates['flags'] as bigint | undefined)?.toString() ?? updated?.flags?.toString() ?? user.flags?.toString(),
+					(updates["flags"] as bigint | undefined)?.toString() ?? updated?.flags?.toString() ?? user.flags?.toString(),
 			},
 			200,
 		);
 	});
-	app.post('/test/auth/ip-authorization', async (ctx) => {
+	app.post("/test/auth/ip-authorization", async (ctx) => {
 		ensureHarnessAccess(ctx);
-		const cacheService = ctx.get('cacheService');
+		const cacheService = ctx.get("cacheService");
 		const body = await ctx.req.json();
 		const {
 			ticket,
@@ -559,12 +559,12 @@ export function TestHarnessController(app: HonoApp) {
 			ttl_seconds: ttlSeconds,
 		} = body as Record<string, unknown>;
 		if (!ticket || !token || !userId || !email || !username || !clientIp || !userAgent || !clientLocation) {
-			return ctx.json({error: 'missing required fields'}, 400);
+			return ctx.json({ error: "missing required fields" }, 400);
 		}
 		let createdAt = Date.now();
-		if (typeof createdAtInput === 'number') {
+		if (typeof createdAtInput === "number") {
 			createdAt = createdAtInput;
-		} else if (typeof createdAtInput === 'string') {
+		} else if (typeof createdAtInput === "string") {
 			const parsed = new Date(createdAtInput);
 			if (!Number.isNaN(parsed.getTime())) {
 				createdAt = parsed.getTime();
@@ -585,9 +585,9 @@ export function TestHarnessController(app: HonoApp) {
 			resendUsed: Boolean(resendUsed),
 			createdAt,
 		};
-		const ttl = typeof ttlSeconds === 'number' && ttlSeconds > 0 ? ttlSeconds : seconds('15 minutes');
+		const ttl = typeof ttlSeconds === "number" && ttlSeconds > 0 ? ttlSeconds : seconds("15 minutes");
 		await cacheService.set(getTicketCacheKey(String(ticket)), payload, ttl);
-		await cacheService.set(`ip-auth-token:${token}`, {ticket: String(ticket)}, ttl);
+		await cacheService.set(`ip-auth-token:${token}`, { ticket: String(ticket) }, ttl);
 		return ctx.json(
 			{
 				success: true,
@@ -598,9 +598,9 @@ export function TestHarnessController(app: HonoApp) {
 			200,
 		);
 	});
-	app.post('/test/auth/ip-authorization/publish', async (ctx) => {
+	app.post("/test/auth/ip-authorization/publish", async (ctx) => {
 		ensureHarnessAccess(ctx);
-		const cacheService = ctx.get('cacheService');
+		const cacheService = ctx.get("cacheService");
 		const body = await ctx.req.json();
 		const {
 			ticket,
@@ -612,23 +612,23 @@ export function TestHarnessController(app: HonoApp) {
 			user_id?: string;
 		};
 		if (!ticket || !token || !userId) {
-			return ctx.json({error: 'ticket, token, and user_id are required'}, 400);
+			return ctx.json({ error: "ticket, token, and user_id are required" }, 400);
 		}
-		const payload = JSON.stringify({token, user_id: userId});
+		const payload = JSON.stringify({ token, user_id: userId });
 		await cacheService.publish(`ip-auth:${ticket}`, payload);
 		await cacheService.set(`ip-auth-result:${ticket}`, payload, 60);
-		return ctx.json({success: true});
+		return ctx.json({ success: true });
 	});
-	app.post('/test/auth/ip-authorization/expire', async (ctx) => {
+	app.post("/test/auth/ip-authorization/expire", async (ctx) => {
 		ensureHarnessAccess(ctx);
-		const cacheService = ctx.get('cacheService');
+		const cacheService = ctx.get("cacheService");
 		const body = await ctx.req.json();
-		const {ticket, token} = body as {
+		const { ticket, token } = body as {
 			ticket?: string;
 			token?: string;
 		};
 		if (!ticket && !token) {
-			return ctx.json({error: 'ticket or token is required'}, 400);
+			return ctx.json({ error: "ticket or token is required" }, 400);
 		}
 		if (ticket) {
 			await cacheService.delete(getTicketCacheKey(String(ticket)));
@@ -638,16 +638,16 @@ export function TestHarnessController(app: HonoApp) {
 			await cacheService.delete(`ip-auth-token:${token}`);
 			await deleteOneOrMany(
 				IpAuthorizationTokens.deleteCql({
-					where: IpAuthorizationTokens.where.eq('token_'),
+					where: IpAuthorizationTokens.where.eq("token_"),
 				}),
-				{token_: token},
+				{ token_: token },
 			);
 		}
-		return ctx.json({success: true}, 200);
+		return ctx.json({ success: true }, 200);
 	});
-	app.post('/test/auth/mfa-ticket', async (ctx) => {
+	app.post("/test/auth/mfa-ticket", async (ctx) => {
 		ensureHarnessAccess(ctx);
-		const cacheService = ctx.get('cacheService');
+		const cacheService = ctx.get("cacheService");
 		const userRepository = new UserRepository();
 		const body = await ctx.req.json();
 		const {
@@ -660,14 +660,14 @@ export function TestHarnessController(app: HonoApp) {
 			ttl_seconds?: number;
 		};
 		if (!ticket || !userIdInput) {
-			return ctx.json({error: 'ticket and user_id are required'}, 400);
+			return ctx.json({ error: "ticket and user_id are required" }, 400);
 		}
 		const userId = createUserID(BigInt(userIdInput));
 		const user = await userRepository.findUnique(userId);
 		if (!user) {
 			throw new UnknownUserError();
 		}
-		const ttl = typeof ttlSeconds === 'number' && ttlSeconds > 0 ? ttlSeconds : seconds('5 minutes');
+		const ttl = typeof ttlSeconds === "number" && ttlSeconds > 0 ? ttlSeconds : seconds("5 minutes");
 		await cacheService.set(`mfa-ticket:${ticket}`, userId.toString(), ttl);
 		return ctx.json(
 			{
@@ -679,14 +679,14 @@ export function TestHarnessController(app: HonoApp) {
 			200,
 		);
 	});
-	app.post('/test/users/:userId/premium', async (ctx) => {
+	app.post("/test/users/:userId/premium", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			userId?: string;
 		};
 		const userIdParam = params.userId;
 		if (!userIdParam) {
-			throw new Error('Missing userId parameter');
+			throw new Error("Missing userId parameter");
 		}
 		const userId = createUserID(BigInt(userIdParam));
 		const body = await ctx.req.json();
@@ -715,74 +715,74 @@ export function TestHarnessController(app: HonoApp) {
 			first_refund_at?: string | null;
 			has_ever_purchased?: boolean | null;
 		};
-		const userRepository = ctx.get('userRepository');
+		const userRepository = ctx.get("userRepository");
 		const user = await userRepository.findUnique(userId);
 		if (!user) {
 			throw new UnknownUserError();
 		}
 		const updates: Record<string, unknown> = {};
 		if (premiumType !== undefined) {
-			updates['premium_type'] = premiumType;
+			updates["premium_type"] = premiumType;
 		}
 		if (premiumUntil !== undefined) {
-			updates['premium_until'] = premiumUntil ? new Date(premiumUntil) : null;
+			updates["premium_until"] = premiumUntil ? new Date(premiumUntil) : null;
 		}
 		if (premiumGiftExtensionEndsAt !== undefined) {
-			updates['premium_gift_extension_ends_at'] = premiumGiftExtensionEndsAt
+			updates["premium_gift_extension_ends_at"] = premiumGiftExtensionEndsAt
 				? new Date(premiumGiftExtensionEndsAt)
 				: null;
 		}
 		if (premiumSince !== undefined) {
-			updates['premium_since'] = premiumSince ? new Date(premiumSince) : null;
+			updates["premium_since"] = premiumSince ? new Date(premiumSince) : null;
 		}
 		if (stripeSubscriptionId !== undefined) {
-			updates['stripe_subscription_id'] = stripeSubscriptionId;
+			updates["stripe_subscription_id"] = stripeSubscriptionId;
 		}
 		if (stripeCustomerId !== undefined) {
-			updates['stripe_customer_id'] = stripeCustomerId;
+			updates["stripe_customer_id"] = stripeCustomerId;
 		}
 		if (premiumWillCancel !== undefined) {
-			updates['premium_will_cancel'] = premiumWillCancel;
+			updates["premium_will_cancel"] = premiumWillCancel;
 		}
 		if (premiumBillingCycle !== undefined) {
-			updates['premium_billing_cycle'] = premiumBillingCycle;
+			updates["premium_billing_cycle"] = premiumBillingCycle;
 		}
 		if (premiumLifetimeSequence !== undefined) {
-			updates['premium_lifetime_sequence'] = premiumLifetimeSequence;
+			updates["premium_lifetime_sequence"] = premiumLifetimeSequence;
 		}
 		if (firstRefundAt !== undefined) {
-			updates['first_refund_at'] = firstRefundAt ? new Date(firstRefundAt) : null;
+			updates["first_refund_at"] = firstRefundAt ? new Date(firstRefundAt) : null;
 		}
 		if (hasEverPurchased !== undefined) {
-			updates['has_ever_purchased'] = hasEverPurchased;
+			updates["has_ever_purchased"] = hasEverPurchased;
 		}
 		if (premiumType !== null && premiumType !== undefined && premiumType > 0) {
-			if (!user.premiumSince && updates['premium_since'] === undefined) {
-				updates['premium_since'] = new Date();
+			if (!user.premiumSince && updates["premium_since"] === undefined) {
+				updates["premium_since"] = new Date();
 			}
 		}
 		if (Object.keys(updates).length === 0) {
-			return ctx.json({success: true, updated: false});
+			return ctx.json({ success: true, updated: false });
 		}
 		await userRepository.patchUpsert(userId, updates, user.toRow());
 		return ctx.json({
 			success: true,
 			updated: true,
-			premium_type: updates['premium_type'] ?? user.premiumType,
-			premium_until: updates['premium_until']
-				? (updates['premium_until'] as Date).toISOString()
+			premium_type: updates["premium_type"] ?? user.premiumType,
+			premium_until: updates["premium_until"]
+				? (updates["premium_until"] as Date).toISOString()
 				: (user.premiumUntil?.toISOString() ?? null),
-			has_ever_purchased: updates['has_ever_purchased'] ?? user.hasEverPurchased,
+			has_ever_purchased: updates["has_ever_purchased"] ?? user.hasEverPurchased,
 		});
 	});
-	app.post('/test/gifts/:code', async (ctx) => {
+	app.post("/test/gifts/:code", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			code?: string;
 		};
 		const code = params.code;
 		if (!code) {
-			throw new Error('Missing code parameter');
+			throw new Error("Missing code parameter");
 		}
 		const body = await ctx.req.json();
 		const {
@@ -798,16 +798,16 @@ export function TestHarnessController(app: HonoApp) {
 			created_by_user_id?: string;
 			visionary_sequence_number?: number | null;
 		};
-		const {durationType, durationQuantity} = parseGiftDurationInput({
+		const { durationType, durationQuantity } = parseGiftDurationInput({
 			duration_months: durationMonths,
 			duration_type: durationTypeInput,
 			duration_quantity: durationQuantityInput,
 		});
 		if (!createdByUserIdParam) {
-			throw new Error('Missing created_by_user_id');
+			throw new Error("Missing created_by_user_id");
 		}
 		const createdByUserId = createUserID(BigInt(createdByUserIdParam));
-		const userRepository = ctx.get('userRepository');
+		const userRepository = ctx.get("userRepository");
 		await userRepository.createGiftCode({
 			code,
 			duration_months: null,
@@ -822,16 +822,16 @@ export function TestHarnessController(app: HonoApp) {
 			checkout_session_id: null,
 			version: 1,
 		});
-		return ctx.json({success: true, code});
+		return ctx.json({ success: true, code });
 	});
-	app.post('/test/users/:userId/extend-subscription-trial', async (ctx) => {
+	app.post("/test/users/:userId/extend-subscription-trial", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			userId?: string;
 		};
 		const userIdParam = params.userId;
 		if (!userIdParam) {
-			throw new Error('Missing userId parameter');
+			throw new Error("Missing userId parameter");
 		}
 		const userId = createUserID(BigInt(userIdParam));
 		const body = (await ctx.req.json()) as {
@@ -842,15 +842,15 @@ export function TestHarnessController(app: HonoApp) {
 		};
 		const idempotencyKey = body.idempotency_key;
 		if (!idempotencyKey) {
-			throw new Error('Missing idempotency_key');
+			throw new Error("Missing idempotency_key");
 		}
-		const {durationType, durationQuantity} = parseGiftDurationInput(body);
-		const userRepository = ctx.get('userRepository');
+		const { durationType, durationQuantity } = parseGiftDurationInput(body);
+		const userRepository = ctx.get("userRepository");
 		const user = await userRepository.findUnique(userId);
 		if (!user) {
 			throw new UnknownUserError();
 		}
-		const stripeService = ctx.get('stripeService');
+		const stripeService = ctx.get("stripeService");
 		await stripeService.subscriptions.extendSubscriptionWithGiftTrialDuration(
 			user,
 			durationType,
@@ -859,14 +859,14 @@ export function TestHarnessController(app: HonoApp) {
 		);
 		return ctx.body(null, 204);
 	});
-	app.post('/test/users/:userId/private-channels', async (ctx) => {
+	app.post("/test/users/:userId/private-channels", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			userId?: string;
 		};
 		const userIdParam = params.userId;
 		if (!userIdParam) {
-			throw new Error('Missing userId parameter');
+			throw new Error("Missing userId parameter");
 		}
 		const userId = createUserID(BigInt(userIdParam));
 		const body = (await ctx.req.json()) as Record<string, unknown>;
@@ -874,7 +874,7 @@ export function TestHarnessController(app: HonoApp) {
 			if (value === undefined || value === null) {
 				return 0;
 			}
-			if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > MAX_TEST_PRIVATE_CHANNELS) {
+			if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > MAX_TEST_PRIVATE_CHANNELS) {
 				throw InputValidationError.fromCode(name, ValidationErrorCodes.VALUE_MUST_BE_INTEGER_IN_RANGE, {
 					name,
 					minValue: 0,
@@ -883,30 +883,30 @@ export function TestHarnessController(app: HonoApp) {
 			}
 			return value;
 		};
-		const dmCount = parseCount(body['dm_count'], 'dm_count');
-		const groupDmCount = parseCount(body['group_dm_count'], 'group_dm_count');
-		const recipientsInput = Array.isArray(body['recipients']) ? body['recipients'] : [];
+		const dmCount = parseCount(body["dm_count"], "dm_count");
+		const groupDmCount = parseCount(body["group_dm_count"], "group_dm_count");
+		const recipientsInput = Array.isArray(body["recipients"]) ? body["recipients"] : [];
 		if ((dmCount > 0 || groupDmCount > 0) && recipientsInput.length === 0) {
-			throw InputValidationError.fromCode('recipients', ValidationErrorCodes.AT_LEAST_ONE_RECIPIENT_REQUIRED);
+			throw InputValidationError.fromCode("recipients", ValidationErrorCodes.AT_LEAST_ONE_RECIPIENT_REQUIRED);
 		}
 		const recipients = recipientsInput.map((raw) => {
-			if (typeof raw !== 'string') {
-				throw InputValidationError.fromCode('recipients', ValidationErrorCodes.RECIPIENT_IDS_MUST_BE_STRINGS);
+			if (typeof raw !== "string") {
+				throw InputValidationError.fromCode("recipients", ValidationErrorCodes.RECIPIENT_IDS_MUST_BE_STRINGS);
 			}
 			const trimmed = raw.trim();
-			if (trimmed === '') {
-				throw InputValidationError.fromCode('recipients', ValidationErrorCodes.RECIPIENT_IDS_CANNOT_BE_EMPTY);
+			if (trimmed === "") {
+				throw InputValidationError.fromCode("recipients", ValidationErrorCodes.RECIPIENT_IDS_CANNOT_BE_EMPTY);
 			}
 			try {
 				return createUserID(BigInt(trimmed));
 			} catch {
-				throw InputValidationError.fromCode('recipients', ValidationErrorCodes.RECIPIENT_IDS_MUST_BE_VALID_SNOWFLAKES);
+				throw InputValidationError.fromCode("recipients", ValidationErrorCodes.RECIPIENT_IDS_MUST_BE_VALID_SNOWFLAKES);
 			}
 		});
-		const clearExisting = Boolean(body['clear_existing']);
+		const clearExisting = Boolean(body["clear_existing"]);
 		const channelRepository = new ChannelRepository();
-		const userRepository = ctx.get('userRepository');
-		const snowflakeService = ctx.get('snowflakeService');
+		const userRepository = ctx.get("userRepository");
+		const snowflakeService = ctx.get("snowflakeService");
 		if (clearExisting) {
 			await userRepository.deleteAllPrivateChannels(userId);
 		}
@@ -1001,18 +1001,18 @@ export function TestHarnessController(app: HonoApp) {
 			group_dms: groupDmChannels,
 		});
 	});
-	app.post('/test/guilds/:guildId/features', async (ctx) => {
+	app.post("/test/guilds/:guildId/features", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			guildId?: string;
 		};
 		const guildIdParam = params.guildId;
 		if (!guildIdParam) {
-			throw new Error('Missing guildId parameter');
+			throw new Error("Missing guildId parameter");
 		}
 		const guildId = createGuildID(BigInt(guildIdParam));
 		const body = await ctx.req.json();
-		const {add_features: addFeatures, remove_features: removeFeatures} = body as {
+		const { add_features: addFeatures, remove_features: removeFeatures } = body as {
 			add_features?: Array<string>;
 			remove_features?: Array<string>;
 		};
@@ -1024,32 +1024,32 @@ export function TestHarnessController(app: HonoApp) {
 		const newFeatures = new Set(guild.features);
 		if (Array.isArray(addFeatures)) {
 			for (const feature of addFeatures) {
-				if (typeof feature === 'string' && feature.trim()) {
+				if (typeof feature === "string" && feature.trim()) {
 					newFeatures.add(feature);
 				}
 			}
 		}
 		if (Array.isArray(removeFeatures)) {
 			for (const feature of removeFeatures) {
-				if (typeof feature === 'string') {
+				if (typeof feature === "string") {
 					newFeatures.delete(feature);
 				}
 			}
 		}
-		await guildRepository.upsertPartial(guildId, {features: newFeatures}, guild.toRow());
+		await guildRepository.upsertPartial(guildId, { features: newFeatures }, guild.toRow());
 		return ctx.json({
 			success: true,
 			features: Array.from(newFeatures),
 		});
 	});
-	app.post('/test/guilds/:guildId/member-count', async (ctx) => {
+	app.post("/test/guilds/:guildId/member-count", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			guildId?: string;
 		};
 		const guildIdParam = params.guildId;
 		if (!guildIdParam) {
-			throw new Error('Missing guildId parameter');
+			throw new Error("Missing guildId parameter");
 		}
 		const guildId = createGuildID(BigInt(guildIdParam));
 		const body = await ctx.req.json();
@@ -1059,13 +1059,13 @@ export function TestHarnessController(app: HonoApp) {
 			}
 		).member_count;
 		if (
-			typeof memberCount !== 'number' ||
+			typeof memberCount !== "number" ||
 			!Number.isInteger(memberCount) ||
 			memberCount < 0 ||
 			memberCount > MAX_GUILD_MEMBERS_VERY_LARGE_GUILD
 		) {
-			throw InputValidationError.fromCode('member_count', ValidationErrorCodes.VALUE_MUST_BE_INTEGER_IN_RANGE, {
-				name: 'member_count',
+			throw InputValidationError.fromCode("member_count", ValidationErrorCodes.VALUE_MUST_BE_INTEGER_IN_RANGE, {
+				name: "member_count",
 				minValue: 0,
 				maxValue: MAX_GUILD_MEMBERS_VERY_LARGE_GUILD,
 			});
@@ -1075,38 +1075,38 @@ export function TestHarnessController(app: HonoApp) {
 		if (!guild) {
 			throw new UnknownGuildError();
 		}
-		await guildRepository.upsertPartial(guildId, {member_count: memberCount}, guild.toRow());
+		await guildRepository.upsertPartial(guildId, { member_count: memberCount }, guild.toRow());
 		return ctx.json({
 			success: true,
 			member_count: memberCount,
 		});
 	});
-	app.get('/test/users/:userId/data-exists', async (ctx) => {
+	app.get("/test/users/:userId/data-exists", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			userId?: string;
 		};
 		const userIdParam = params.userId;
 		if (!userIdParam) {
-			throw new Error('Missing userId parameter');
+			throw new Error("Missing userId parameter");
 		}
 		const userId = createUserID(BigInt(userIdParam));
-		Logger.info({userId: userId.toString()}, '[test/users/:userId/data-exists] Request received');
+		Logger.info({ userId: userId.toString() }, "[test/users/:userId/data-exists] Request received");
 		const userRepository = new UserRepository();
 		const userChannelRepository = new UserChannelRepository();
 		const authSessionRepository = new AuthSessionRepository();
 		const user = await userRepository.findUnique(userId);
 		if (!user) {
-			Logger.info({userId: userId.toString()}, '[test/users/:userId/data-exists] User not found');
-			return ctx.json({user_exists: false}, 200);
+			Logger.info({ userId: userId.toString() }, "[test/users/:userId/data-exists] User not found");
+			return ctx.json({ user_exists: false }, 200);
 		}
 		Logger.info(
 			{
 				userId: userId.toString(),
-				flags: user.flags?.toString() ?? 'null',
-				pendingDeletionAt: user.pendingDeletionAt?.toISOString() ?? 'null',
+				flags: user.flags?.toString() ?? "null",
+				pendingDeletionAt: user.pendingDeletionAt?.toISOString() ?? "null",
 			},
-			'[test/users/:userId/data-exists] User found',
+			"[test/users/:userId/data-exists] User found",
 		);
 		const [relationships, sessions, oauthAccessTokens, pinnedDms, savedMessages] = await Promise.all([
 			userRepository.listRelationships(userId),
@@ -1115,10 +1115,10 @@ export function TestHarnessController(app: HonoApp) {
 				token_: string;
 			}>(
 				OAuth2AccessTokensByUser.selectCql({
-					columns: ['token_'],
-					where: OAuth2AccessTokensByUser.where.eq('user_id'),
+					columns: ["token_"],
+					where: OAuth2AccessTokensByUser.where.eq("user_id"),
 				}),
-				{user_id: userId},
+				{ user_id: userId },
 			),
 			userChannelRepository.getPinnedDms(userId),
 			userRepository.listSavedMessages(userId),
@@ -1128,13 +1128,13 @@ export function TestHarnessController(app: HonoApp) {
 		Logger.info(
 			{
 				userId: userId.toString(),
-				rawFlags: user.flags?.toString() ?? 'null',
+				rawFlags: user.flags?.toString() ?? "null",
 				SELF_DELETED_FLAG_VALUE: UserFlags.SELF_DELETED.toString(),
 				DELETED_FLAG_VALUE: UserFlags.DELETED.toString(),
 				hasSelfDeletedFlag,
 				hasDeletedFlag,
 			},
-			'[test/users/:userId/data-exists] Flag check results',
+			"[test/users/:userId/data-exists] Flag check results",
 		);
 		const response = {
 			user_exists: true,
@@ -1151,26 +1151,26 @@ export function TestHarnessController(app: HonoApp) {
 			pinned_dms_count: pinnedDms.length,
 			saved_messages_count: savedMessages.length,
 		};
-		Logger.info({userId: userId.toString(), response}, '[test/users/:userId/data-exists] Returning response');
+		Logger.info({ userId: userId.toString(), response }, "[test/users/:userId/data-exists] Returning response");
 		return ctx.json(response, 200);
 	});
-	app.get('/test/users/:userId/messages/count', async (ctx) => {
+	app.get("/test/users/:userId/messages/count", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			userId?: string;
 		};
 		const userIdParam = params.userId;
 		if (!userIdParam) {
-			throw new Error('Missing userId parameter');
+			throw new Error("Missing userId parameter");
 		}
 		const userId = createUserID(BigInt(userIdParam));
 		const channelRepository = new ChannelRepository();
 		const messages = await channelRepository.messages.listMessagesByAuthor(userId);
-		return ctx.json({count: messages.length}, 200);
+		return ctx.json({ count: messages.length }, 200);
 	});
-	app.post('/test/worker/process-pending-deletions', async (ctx) => {
+	app.post("/test/worker/process-pending-deletions", async (ctx) => {
 		ensureHarnessAccess(ctx);
-		Logger.info({}, '[test/worker/process-pending-deletions] Request received');
+		Logger.info({}, "[test/worker/process-pending-deletions] Request received");
 		const userRepository = new UserRepository();
 		const kvClient = getKVClient();
 		const kvDeletionQueue = new KVAccountDeletionQueueService(kvClient, userRepository);
@@ -1178,13 +1178,13 @@ export function TestHarnessController(app: HonoApp) {
 		const workerDeps = await initializeWorkerDepsWithHarnessEmail(ctx, snowflakeService);
 		const now = Date.now();
 		Logger.info(
-			{now: new Date(now).toISOString()},
-			'[test/worker/process-pending-deletions] Looking for ready deletions',
+			{ now: new Date(now).toISOString() },
+			"[test/worker/process-pending-deletions] Looking for ready deletions",
 		);
 		const readyDeletions = await kvDeletionQueue.getReadyDeletions(now, 100);
 		Logger.info(
-			{count: readyDeletions.length},
-			'[test/worker/process-pending-deletions] Found ready deletions from KV',
+			{ count: readyDeletions.length },
+			"[test/worker/process-pending-deletions] Found ready deletions from KV",
 		);
 		let processed = 0;
 		const errors: Array<{
@@ -1195,8 +1195,8 @@ export function TestHarnessController(app: HonoApp) {
 			try {
 				const userId = createUserID(deletion.userId);
 				Logger.info(
-					{userId: userId.toString(), deletionReasonCode: deletion.deletionReasonCode},
-					'[test/worker/process-pending-deletions] Processing deletion',
+					{ userId: userId.toString(), deletionReasonCode: deletion.deletionReasonCode },
+					"[test/worker/process-pending-deletions] Processing deletion",
 				);
 				const user = await userRepository.findUnique(userId);
 				if (!user?.pendingDeletionAt) {
@@ -1206,20 +1206,20 @@ export function TestHarnessController(app: HonoApp) {
 							userFound: !!user,
 							hasPendingDeletion: !!user?.pendingDeletionAt,
 						},
-						'[test/worker/process-pending-deletions] User not found or no pending deletion',
+						"[test/worker/process-pending-deletions] User not found or no pending deletion",
 					);
 					continue;
 				}
 				const pendingDeletionAt = user.pendingDeletionAt;
 				await processUserDeletion(userId, pendingDeletionAt, deletion.deletionReasonCode, workerDeps);
 				await kvDeletionQueue.removeFromQueue(userId);
-				Logger.info({userId: userId.toString()}, '[test/worker/process-pending-deletions] Deletion completed');
+				Logger.info({ userId: userId.toString() }, "[test/worker/process-pending-deletions] Deletion completed");
 				processed++;
 			} catch (error) {
 				const errorMessage = error instanceof Error ? error.message : String(error);
 				Logger.error(
-					{userId: deletion.userId.toString(), error: errorMessage},
-					'[test/worker/process-pending-deletions] Error processing deletion',
+					{ userId: deletion.userId.toString(), error: errorMessage },
+					"[test/worker/process-pending-deletions] Error processing deletion",
 				);
 				errors.push({
 					userId: deletion.userId.toString(),
@@ -1227,7 +1227,7 @@ export function TestHarnessController(app: HonoApp) {
 				});
 			}
 		}
-		Logger.info({processed, total: readyDeletions.length}, '[test/worker/process-pending-deletions] Completed');
+		Logger.info({ processed, total: readyDeletions.length }, "[test/worker/process-pending-deletions] Completed");
 		await snowflakeService.shutdown();
 		return ctx.json(
 			{
@@ -1238,27 +1238,27 @@ export function TestHarnessController(app: HonoApp) {
 			200,
 		);
 	});
-	app.post('/test/worker/process-pending-deletion/:userId', async (ctx) => {
+	app.post("/test/worker/process-pending-deletion/:userId", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			userId?: string;
 		};
 		const userIdParam = params.userId;
 		if (!userIdParam) {
-			throw new Error('Missing userId parameter');
+			throw new Error("Missing userId parameter");
 		}
 		const userId = createUserID(BigInt(userIdParam));
-		Logger.info({userId: userId.toString()}, '[test/worker/process-pending-deletion/:userId] Request received');
+		Logger.info({ userId: userId.toString() }, "[test/worker/process-pending-deletion/:userId] Request received");
 		const userRepository = new UserRepository();
 		const user = await userRepository.findUnique(userId);
 		if (!user) {
-			Logger.info({userId: userId.toString()}, '[test/worker/process-pending-deletion/:userId] User not found');
+			Logger.info({ userId: userId.toString() }, "[test/worker/process-pending-deletion/:userId] User not found");
 			throw new UnknownUserError();
 		}
 		if (!user.pendingDeletionAt) {
 			Logger.info(
-				{userId: userId.toString()},
-				'[test/worker/process-pending-deletion/:userId] User has no pending deletion',
+				{ userId: userId.toString() },
+				"[test/worker/process-pending-deletion/:userId] User has no pending deletion",
 			);
 			throw new NoPendingDeletionError();
 		}
@@ -1269,15 +1269,15 @@ export function TestHarnessController(app: HonoApp) {
 				deletionReasonCode,
 				pendingDeletionAt: user.pendingDeletionAt.toISOString(),
 			},
-			'[test/worker/process-pending-deletion/:userId] Running deletion synchronously',
+			"[test/worker/process-pending-deletion/:userId] Running deletion synchronously",
 		);
 		try {
 			const snowflakeService = getSnowflakeService();
 			const workerDeps = await initializeWorkerDepsWithHarnessEmail(ctx, snowflakeService);
 			await processUserDeletion(userId, user.pendingDeletionAt, deletionReasonCode, workerDeps);
 			Logger.info(
-				{userId: userId.toString()},
-				'[test/worker/process-pending-deletion/:userId] Deletion completed successfully',
+				{ userId: userId.toString() },
+				"[test/worker/process-pending-deletion/:userId] Deletion completed successfully",
 			);
 			return ctx.json(
 				{
@@ -1289,15 +1289,15 @@ export function TestHarnessController(app: HonoApp) {
 			);
 		} catch (error) {
 			Logger.error(
-				{userId: userId.toString(), error: error instanceof Error ? error.message : String(error)},
-				'[test/worker/process-pending-deletion/:userId] Deletion failed',
+				{ userId: userId.toString(), error: error instanceof Error ? error.message : String(error) },
+				"[test/worker/process-pending-deletion/:userId] Deletion failed",
 			);
 			throw new DeletionFailedError(error instanceof Error ? error.message : String(error));
 		}
 	});
-	app.post('/test/worker/process-inactivity-deletions', async (ctx) => {
+	app.post("/test/worker/process-inactivity-deletions", async (ctx) => {
 		ensureHarnessAccess(ctx);
-		Logger.info({}, '[test/worker/process-inactivity-deletions] Request received');
+		Logger.info({}, "[test/worker/process-inactivity-deletions] Request received");
 		const snowflakeService = getSnowflakeService();
 		try {
 			const workerDeps = await initializeWorkerDepsWithHarnessEmail(ctx, snowflakeService);
@@ -1309,6 +1309,8 @@ export function TestHarnessController(app: HonoApp) {
 				gatewayService: workerDeps.gatewayService,
 				emailService: workerDeps.emailService,
 				isEmailEnabled: () => workerDeps.instanceConfigRepository.isEmailEnabled(),
+				inactivityDeletionThresholdDays: (await workerDeps.instanceConfigRepository.getAccountsConfig())
+					.inactivity_deletion_threshold_days,
 				activityTracker: workerDeps.activityTracker,
 				deletionEligibilityService: workerDeps.deletionEligibilityService,
 				userUpdateDeps: {
@@ -1318,7 +1320,7 @@ export function TestHarnessController(app: HonoApp) {
 					guildRepository: workerDeps.guildRepository,
 				},
 			});
-			Logger.info(result, '[test/worker/process-inactivity-deletions] Completed successfully');
+			Logger.info(result, "[test/worker/process-inactivity-deletions] Completed successfully");
 			return ctx.json(
 				{
 					success: true,
@@ -1332,28 +1334,28 @@ export function TestHarnessController(app: HonoApp) {
 			);
 		} catch (error) {
 			Logger.error(
-				{error: error instanceof Error ? error.message : String(error)},
-				'[test/worker/process-inactivity-deletions] Failed',
+				{ error: error instanceof Error ? error.message : String(error) },
+				"[test/worker/process-inactivity-deletions] Failed",
 			);
 			throw new ProcessingFailedError(error instanceof Error ? error.message : String(error));
 		} finally {
 			await snowflakeService.shutdown();
 		}
 	});
-	app.get('/test/attachment-decay/:attachment_id', async (ctx) => {
+	app.get("/test/attachment-decay/:attachment_id", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			attachment_id?: string;
 		};
 		const attachmentIdParam = params.attachment_id;
 		if (!attachmentIdParam) {
-			throw new Error('Missing attachment_id parameter');
+			throw new Error("Missing attachment_id parameter");
 		}
 		const attachmentId = createAttachmentID(BigInt(attachmentIdParam));
 		const repo = new AttachmentDecayRepository();
 		const row = await repo.fetchById(attachmentId);
 		if (!row) {
-			return ctx.json({row: null}, 200);
+			return ctx.json({ row: null }, 200);
 		}
 		return ctx.json(
 			{
@@ -1374,22 +1376,22 @@ export function TestHarnessController(app: HonoApp) {
 			200,
 		);
 	});
-	app.post('/test/users/:userId/set-last-active-at', async (ctx) => {
+	app.post("/test/users/:userId/set-last-active-at", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			userId?: string;
 		};
 		const userIdParam = params.userId;
 		if (!userIdParam) {
-			throw new Error('Missing userId parameter');
+			throw new Error("Missing userId parameter");
 		}
 		const userId = createUserID(BigInt(userIdParam));
 		const body = await ctx.req.json();
-		const {timestamp} = body as {
+		const { timestamp } = body as {
 			timestamp?: string;
 		};
 		if (!timestamp) {
-			throw new InvalidTimestampError('Timestamp is required');
+			throw new InvalidTimestampError("Timestamp is required");
 		}
 		let date: Date;
 		try {
@@ -1401,8 +1403,8 @@ export function TestHarnessController(app: HonoApp) {
 			throw new InvalidTimestampError();
 		}
 		Logger.info(
-			{userId: userId.toString(), timestamp: date.toISOString()},
-			'[test/users/:userId/set-last-active-at] Request received',
+			{ userId: userId.toString(), timestamp: date.toISOString() },
+			"[test/users/:userId/set-last-active-at] Request received",
 		);
 		try {
 			const userRepository = new UserRepository();
@@ -1422,8 +1424,8 @@ export function TestHarnessController(app: HonoApp) {
 				const activityTracker = new KVActivityTracker(kvClient);
 				await activityTracker.updateActivity(userId, date);
 				Logger.info(
-					{userId: userId.toString(), timestamp: date.toISOString()},
-					'[test/users/:userId/set-last-active-at] Updated successfully',
+					{ userId: userId.toString(), timestamp: date.toISOString() },
+					"[test/users/:userId/set-last-active-at] Updated successfully",
 				);
 				return ctx.json(
 					{
@@ -1437,30 +1439,30 @@ export function TestHarnessController(app: HonoApp) {
 			}
 		} catch (error) {
 			Logger.error(
-				{userId: userId.toString(), error: error instanceof Error ? error.message : String(error)},
-				'[test/users/:userId/set-last-active-at] Failed',
+				{ userId: userId.toString(), error: error instanceof Error ? error.message : String(error) },
+				"[test/users/:userId/set-last-active-at] Failed",
 			);
 			throw new UpdateFailedError(error instanceof Error ? error.message : String(error));
 		}
 	});
-	app.post('/test/users/:userId/set-bot-flag', async (ctx) => {
+	app.post("/test/users/:userId/set-bot-flag", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			userId?: string;
 		};
 		const userIdParam = params.userId;
 		if (!userIdParam) {
-			throw new Error('Missing userId parameter');
+			throw new Error("Missing userId parameter");
 		}
 		const userId = createUserID(BigInt(userIdParam));
 		const body = await ctx.req.json();
-		const {is_bot: isBot} = body as {
+		const { is_bot: isBot } = body as {
 			is_bot?: boolean;
 		};
-		if (typeof isBot !== 'boolean') {
+		if (typeof isBot !== "boolean") {
 			throw new InvalidBotFlagError();
 		}
-		Logger.info({userId: userId.toString(), isBot}, '[test/users/:userId/set-bot-flag] Request received');
+		Logger.info({ userId: userId.toString(), isBot }, "[test/users/:userId/set-bot-flag] Request received");
 		try {
 			const userRepository = new UserRepository();
 			const user = await userRepository.findUnique(userId);
@@ -1474,7 +1476,7 @@ export function TestHarnessController(app: HonoApp) {
 				},
 				user.toRow(),
 			);
-			Logger.info({userId: userId.toString(), isBot}, '[test/users/:userId/set-bot-flag] Updated successfully');
+			Logger.info({ userId: userId.toString(), isBot }, "[test/users/:userId/set-bot-flag] Updated successfully");
 			return ctx.json(
 				{
 					success: true,
@@ -1485,30 +1487,30 @@ export function TestHarnessController(app: HonoApp) {
 			);
 		} catch (error) {
 			Logger.error(
-				{userId: userId.toString(), error: error instanceof Error ? error.message : String(error)},
-				'[test/users/:userId/set-bot-flag] Failed',
+				{ userId: userId.toString(), error: error instanceof Error ? error.message : String(error) },
+				"[test/users/:userId/set-bot-flag] Failed",
 			);
 			throw new UpdateFailedError(error instanceof Error ? error.message : String(error));
 		}
 	});
-	app.post('/test/users/:userId/set-system-flag', async (ctx) => {
+	app.post("/test/users/:userId/set-system-flag", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			userId?: string;
 		};
 		const userIdParam = params.userId;
 		if (!userIdParam) {
-			throw new Error('Missing userId parameter');
+			throw new Error("Missing userId parameter");
 		}
 		const userId = createUserID(BigInt(userIdParam));
 		const body = await ctx.req.json();
-		const {is_system: isSystem} = body as {
+		const { is_system: isSystem } = body as {
 			is_system?: boolean;
 		};
-		if (typeof isSystem !== 'boolean') {
+		if (typeof isSystem !== "boolean") {
 			throw new InvalidSystemFlagError();
 		}
-		Logger.info({userId: userId.toString(), isSystem}, '[test/users/:userId/set-system-flag] Request received');
+		Logger.info({ userId: userId.toString(), isSystem }, "[test/users/:userId/set-system-flag] Request received");
 		try {
 			const userRepository = new UserRepository();
 			const user = await userRepository.findUnique(userId);
@@ -1522,7 +1524,7 @@ export function TestHarnessController(app: HonoApp) {
 				},
 				user.toRow(),
 			);
-			Logger.info({userId: userId.toString(), isSystem}, '[test/users/:userId/set-system-flag] Updated successfully');
+			Logger.info({ userId: userId.toString(), isSystem }, "[test/users/:userId/set-system-flag] Updated successfully");
 			return ctx.json(
 				{
 					success: true,
@@ -1533,13 +1535,13 @@ export function TestHarnessController(app: HonoApp) {
 			);
 		} catch (error) {
 			Logger.error(
-				{userId: userId.toString(), error: error instanceof Error ? error.message : String(error)},
-				'[test/users/:userId/set-system-flag] Failed',
+				{ userId: userId.toString(), error: error instanceof Error ? error.message : String(error) },
+				"[test/users/:userId/set-system-flag] Failed",
 			);
 			throw new UpdateFailedError(error instanceof Error ? error.message : String(error));
 		}
 	});
-	app.post('/test/messages/seed', async (ctx) => {
+	app.post("/test/messages/seed", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		interface SeedMessageInput {
 			message_id?: string;
@@ -1556,17 +1558,17 @@ export function TestHarnessController(app: HonoApp) {
 		}
 		const body = (await ctx.req.json()) as SeedMessagesRequest;
 		if (!body.channel_id) {
-			throw InputValidationError.fromCode('channel_id', ValidationErrorCodes.CHANNEL_ID_IS_REQUIRED);
+			throw InputValidationError.fromCode("channel_id", ValidationErrorCodes.CHANNEL_ID_IS_REQUIRED);
 		}
 		if (!body.messages || !Array.isArray(body.messages) || body.messages.length === 0) {
-			throw InputValidationError.fromCode('messages', ValidationErrorCodes.MESSAGES_ARRAY_REQUIRED_AND_NOT_EMPTY);
+			throw InputValidationError.fromCode("messages", ValidationErrorCodes.MESSAGES_ARRAY_REQUIRED_AND_NOT_EMPTY);
 		}
 		const channelId = createChannelID(BigInt(body.channel_id));
 		const defaultAuthorId = body.author_id ? createUserID(BigInt(body.author_id)) : null;
 		const skipBucketIndex = body.skip_bucket_index ?? false;
 		if (body.clear_existing) {
-			await deleteOneOrMany(ChannelMessageBuckets.deletePartition({channel_id: channelId}));
-			await deleteOneOrMany(ChannelEmptyBuckets.deletePartition({channel_id: channelId}));
+			await deleteOneOrMany(ChannelMessageBuckets.deletePartition({ channel_id: channelId }));
+			await deleteOneOrMany(ChannelEmptyBuckets.deletePartition({ channel_id: channelId }));
 		}
 		const seededMessages: Array<{
 			message_id: string;
@@ -1665,7 +1667,7 @@ export function TestHarnessController(app: HonoApp) {
 		}
 		if (latestMessageId !== null && latestBucket !== null) {
 			const createdBucket = Math.min(BucketUtils.makeBucket(channelId), ...bucketsPopulated);
-			const existingState = await fetchOne<ChannelStateRow>(FETCH_CHANNEL_STATE.bind({channel_id: channelId}));
+			const existingState = await fetchOne<ChannelStateRow>(FETCH_CHANNEL_STATE.bind({ channel_id: channelId }));
 			const finalCreatedBucket =
 				existingState?.created_bucket !== undefined
 					? Math.min(createdBucket, existingState.created_bucket)
@@ -1701,23 +1703,23 @@ export function TestHarnessController(app: HonoApp) {
 			200,
 		);
 	});
-	app.post('/test/channels/:channelId/mark-indexed', async (ctx) => {
+	app.post("/test/channels/:channelId/mark-indexed", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			channelId?: string;
 		};
 		const channelIdParam = params.channelId;
 		if (!channelIdParam) {
-			throw new Error('Missing channelId parameter');
+			throw new Error("Missing channelId parameter");
 		}
 		const channelId = createChannelID(BigInt(channelIdParam));
 		const channelRepository = new ChannelRepository();
 		const userRepository = new UserRepository();
 		const channel = await channelRepository.channelData.findUnique(channelId);
 		if (!channel) {
-			return ctx.json({error: 'Channel not found'}, 404);
+			return ctx.json({ error: "Channel not found" }, 404);
 		}
-		const {getMessageSearchService} = await import('@app/api/SearchFactory');
+		const { getMessageSearchService } = await import("@app/api/SearchFactory");
 		const searchService = getMessageSearchService();
 		let messagesIndexed = 0;
 		if (searchService) {
@@ -1760,23 +1762,23 @@ export function TestHarnessController(app: HonoApp) {
 			200,
 		);
 	});
-	app.post('/test/guilds/:guildId/mark-members-indexed', async (ctx) => {
+	app.post("/test/guilds/:guildId/mark-members-indexed", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			guildId?: string;
 		};
 		const guildIdParam = params.guildId;
 		if (!guildIdParam) {
-			throw new Error('Missing guildId parameter');
+			throw new Error("Missing guildId parameter");
 		}
 		const guildId = createGuildID(BigInt(guildIdParam));
 		const guildRepository = new GuildRepository();
 		const userRepository = new UserRepository();
 		const guild = await guildRepository.findUnique(guildId);
 		if (!guild) {
-			return ctx.json({error: 'Guild not found'}, 404);
+			return ctx.json({ error: "Guild not found" }, 404);
 		}
-		const {getGuildMemberSearchService} = await import('@app/api/SearchFactory');
+		const { getGuildMemberSearchService } = await import("@app/api/SearchFactory");
 		const searchService = getGuildMemberSearchService();
 		let membersIndexed = 0;
 		if (searchService) {
@@ -1785,7 +1787,7 @@ export function TestHarnessController(app: HonoApp) {
 			for (const member of members) {
 				const user = await userRepository.findUnique(member.userId);
 				if (user) {
-					membersWithUsers.push({member, user});
+					membersWithUsers.push({ member, user });
 				}
 			}
 			if (membersWithUsers.length > 0) {
@@ -1793,7 +1795,7 @@ export function TestHarnessController(app: HonoApp) {
 				membersIndexed = membersWithUsers.length;
 			}
 		}
-		await guildRepository.upsertPartial(guildId, {members_indexed_at: new Date()}, guild.toRow());
+		await guildRepository.upsertPartial(guildId, { members_indexed_at: new Date() }, guild.toRow());
 		return ctx.json(
 			{
 				guild_id: guildId.toString(),
@@ -1803,7 +1805,7 @@ export function TestHarnessController(app: HonoApp) {
 			200,
 		);
 	});
-	app.post('/test/oauth2/access-token', async (ctx) => {
+	app.post("/test/oauth2/access-token", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const body = await ctx.req.json();
 		const {
@@ -1816,7 +1818,7 @@ export function TestHarnessController(app: HonoApp) {
 			application_id?: string;
 		};
 		if (!userIdInput) {
-			return ctx.json({error: 'user_id is required'}, 400);
+			return ctx.json({ error: "user_id is required" }, 400);
 		}
 		const userId = createUserID(BigInt(userIdInput));
 		const userRepository = new UserRepository();
@@ -1824,11 +1826,11 @@ export function TestHarnessController(app: HonoApp) {
 		if (!user) {
 			throw new UnknownUserError();
 		}
-		const scopeSet = new Set(scopesInput ?? ['identify', 'email']);
+		const scopeSet = new Set(scopesInput ?? ["identify", "email"]);
 		const applicationId = applicationIdInput
 			? createApplicationID(BigInt(applicationIdInput))
 			: createApplicationID(BigInt(1));
-		const snowflakeService = ctx.get('snowflakeService');
+		const snowflakeService = ctx.get("snowflakeService");
 		const tokenId = await snowflakeService.generate();
 		const token = `test_oauth_${tokenId.toString()}`;
 		const oauth2TokenRepository = new OAuth2TokenRepository();
@@ -1849,18 +1851,18 @@ export function TestHarnessController(app: HonoApp) {
 			200,
 		);
 	});
-	app.post('/test/users/:userId/set-contact-info', async (ctx) => {
+	app.post("/test/users/:userId/set-contact-info", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const params = ctx.req.param() as {
 			userId?: string;
 		};
 		const userIdParam = params.userId;
 		if (!userIdParam) {
-			throw new Error('Missing userId parameter');
+			throw new Error("Missing userId parameter");
 		}
 		const userId = createUserID(BigInt(userIdParam));
 		const body = await ctx.req.json();
-		const {email} = body as {
+		const { email } = body as {
 			email?: string | null;
 		};
 		const userRepository = new UserRepository();
@@ -1870,10 +1872,10 @@ export function TestHarnessController(app: HonoApp) {
 		}
 		const updates: Record<string, unknown> = {};
 		if (email !== undefined) {
-			updates['email'] = email;
+			updates["email"] = email;
 		}
 		if (Object.keys(updates).length === 0) {
-			return ctx.json({success: true, updated: false});
+			return ctx.json({ success: true, updated: false });
 		}
 		await userRepository.patchUpsert(userId, updates, user.toRow());
 		const updatedUser = await userRepository.findUnique(userId);
@@ -1884,25 +1886,25 @@ export function TestHarnessController(app: HonoApp) {
 		return ctx.json({
 			success: true,
 			updated: true,
-			email: updates['email'] ?? user.email,
+			email: updates["email"] ?? user.email,
 		});
 	});
-	app.post('/test/cache-clear', async (ctx) => {
+	app.post("/test/cache-clear", async (ctx) => {
 		ensureHarnessAccess(ctx);
-		const cacheService = ctx.get('cacheService');
+		const cacheService = ctx.get("cacheService");
 		let totalDeleted = 0;
 		let deleted: number;
 		do {
-			deleted = await cacheService.deletePattern('*');
+			deleted = await cacheService.deletePattern("*");
 			totalDeleted += deleted;
 		} while (deleted > 0);
-		Logger.info({totalDeleted}, 'Cleared KV cache via test harness');
-		return ctx.json({cleared: true, deleted_count: totalDeleted});
+		Logger.info({ totalDeleted }, "Cleared KV cache via test harness");
+		return ctx.json({ cleared: true, deleted_count: totalDeleted });
 	});
-	app.post('/test/rpc-session-init', async (ctx) => {
+	app.post("/test/rpc-session-init", async (ctx) => {
 		ensureHarnessAccess(ctx);
 		const request = RpcRequest.parse(await ctx.req.json());
-		const response = await ctx.get('rpcService').handleRpcRequest({request, requestCache: ctx.get('requestCache')});
+		const response = await ctx.get("rpcService").handleRpcRequest({ request, requestCache: ctx.get("requestCache") });
 		return ctx.json(response);
 	});
 }

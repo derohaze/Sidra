@@ -2,7 +2,6 @@
 
 import RuntimeCrash from '@app/features/app/state/RuntimeCrash';
 import {openClaimAccountModal} from '@app/features/auth/components/modals/ClaimAccountModal';
-import {useSudo} from '@app/features/auth/hooks/useSudo';
 import NewDeviceMonitoring from '@app/features/auth/state/NewDeviceMonitoring';
 import SudoPrompt from '@app/features/auth/state/SudoPrompt';
 import * as PrivateChannelCommands from '@app/features/channel/commands/PrivateChannelCommands';
@@ -115,7 +114,6 @@ const RESETTING_PREMIUM_STATE_DESCRIPTOR = msg({
 });
 export const ToolsMenu: React.FC<{onClose: () => void}> = observer(({onClose}) => {
 	const {i18n} = useLingui();
-	const sudo = useSudo();
 	const [isForgettingAuthorizedIps, setIsForgettingAuthorizedIps] = useState(false);
 	const [isClearingTrustedDomains, setIsClearingTrustedDomains] = useState(false);
 	const [isResettingPremiumState, setIsResettingPremiumState] = useState(false);
@@ -124,9 +122,7 @@ export const ToolsMenu: React.FC<{onClose: () => void}> = observer(({onClose}) =
 	const handleForgetAuthorizedIps = useCallback(async () => {
 		setIsForgettingAuthorizedIps(true);
 		try {
-			const sudoPayload = await sudo.require();
-			await UserCommands.forgetAuthorizedIps(sudoPayload);
-			sudo.finalize();
+			await UserCommands.forgetAuthorizedIps();
 			ToastCommands.createToast({
 				type: 'success',
 				children: i18n._(AUTHORIZED_IPS_CLEARED_NEW_LOGINS_WILL_REQUIRE_EMAIL_DESCRIPTOR),
@@ -142,7 +138,7 @@ export const ToolsMenu: React.FC<{onClose: () => void}> = observer(({onClose}) =
 		} finally {
 			setIsForgettingAuthorizedIps(false);
 		}
-	}, [sudo, i18n]);
+	}, [i18n]);
 	const handleForgetAuthorizedIpsClick = useCallback(() => {
 		openDangerConfirmation({
 			onClose,

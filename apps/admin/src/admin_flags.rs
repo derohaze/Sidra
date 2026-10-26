@@ -5,6 +5,7 @@ use crate::api::generated::types::EnforcementKindType;
 pub struct U64Flag {
     pub name: &'static str,
     pub value: u64,
+    pub help: &'static str,
 }
 
 pub struct I32Flag {
@@ -40,86 +41,107 @@ pub const USER_FLAGS: &[U64Flag] = &[
     U64Flag {
         name: "STAFF",
         value: user_flag_bits::STAFF,
+        help: "Shows the staff badge and lifts some limits. Admin panel access comes from ACLs.",
     },
     U64Flag {
         name: "PARTNER",
         value: user_flag_bits::PARTNER,
+        help: "Shows the partner badge on the profile.",
     },
     U64Flag {
         name: "BUG_HUNTER",
         value: user_flag_bits::BUG_HUNTER,
+        help: "Shows the bug hunter badge on the profile.",
     },
     U64Flag {
         name: "FRIENDLY_BOT",
         value: user_flag_bits::FRIENDLY_BOT,
+        help: "On a bot account, accepts friend requests automatically.",
     },
     U64Flag {
         name: "FRIENDLY_BOT_MANUAL_APPROVAL",
         value: user_flag_bits::FRIENDLY_BOT_MANUAL_APPROVAL,
+        help: "On a friendly bot, leaves friend requests for the bot to accept.",
     },
     U64Flag {
         name: "SPAMMER",
         value: user_flag_bits::SPAMMER,
+        help: "Marks the account as a spammer. Enforcement actions set this flag.",
     },
     U64Flag {
         name: "PROFILE_HIDDEN",
         value: user_flag_bits::PROFILE_HIDDEN,
+        help: "Hides profile details from other people.",
     },
     U64Flag {
         name: "HIGH_GLOBAL_RATE_LIMIT",
         value: user_flag_bits::HIGH_GLOBAL_RATE_LIMIT,
+        help: "Gives the account a higher global API rate limit.",
     },
     U64Flag {
         name: "DELETED",
         value: user_flag_bits::DELETED,
+        help: "Set by the account deletion flow after an admin deletion.",
     },
     U64Flag {
         name: "SELF_DELETED",
         value: user_flag_bits::SELF_DELETED,
+        help: "Set by the account deletion flow when the account holder requested deletion.",
     },
     U64Flag {
         name: "DISABLED",
         value: user_flag_bits::DISABLED,
+        help: "Prevents sign-in. Suspensions set this flag.",
     },
     U64Flag {
         name: "HAS_SESSION_STARTED",
         value: user_flag_bits::HAS_SESSION_STARTED,
+        help: "Set when the account first connects. Do not change by hand.",
     },
     U64Flag {
         name: "RATE_LIMIT_BYPASS",
         value: user_flag_bits::RATE_LIMIT_BYPASS,
+        help: "Skips request rate limits. Use only for trusted automation.",
     },
     U64Flag {
         name: "REPORT_BANNED",
         value: user_flag_bits::REPORT_BANNED,
+        help: "Prevents the account from filing reports.",
     },
     U64Flag {
         name: "VERIFIED_NOT_UNDERAGE",
         value: user_flag_bits::VERIFIED_NOT_UNDERAGE,
+        help: "Records that the account passed an age check.",
     },
     U64Flag {
         name: "ACCOUNT_LIMITED",
         value: user_flag_bits::ACCOUNT_LIMITED,
+        help: "Limits a new or suspicious account until it is reviewed.",
     },
     U64Flag {
         name: "HAS_DISMISSED_PREMIUM_ONBOARDING",
         value: user_flag_bits::HAS_DISMISSED_PREMIUM_ONBOARDING,
+        help: "Set by the app when the person closes the premium introduction.",
     },
     U64Flag {
         name: "APP_STORE_REVIEWER",
         value: user_flag_bits::APP_STORE_REVIEWER,
+        help: "For reviewer accounts: skips new IP checks and blocks direct messages from strangers.",
     },
     U64Flag {
         name: "STAFF_HIDDEN",
         value: user_flag_bits::STAFF_HIDDEN,
+        help: "Hides the staff badge while keeping the staff flag.",
     },
     U64Flag {
         name: "AGE_VERIFIED_ADULT",
         value: user_flag_bits::AGE_VERIFIED_ADULT,
+        help: "Records that the account passed adult age verification.",
     },
     U64Flag {
         name: "LIMIT_EXEMPT",
         value: user_flag_bits::LIMIT_EXEMPT,
+        help: "Exempts the account from account limits and the new conversation limit.",
     },
 ];
 
@@ -605,6 +627,7 @@ mod tests {
                 "{name} ({value}) is missing from USER_FLAGS"
             );
         }
+        assert!(USER_FLAGS.iter().all(|flag| !flag.help.is_empty()));
     }
 
     #[test]

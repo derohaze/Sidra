@@ -4,7 +4,7 @@ title: Instance
 description: Instance discovery, client geolocation, the limit key registry, the served OpenAPI document, and the setup sign-in method.
 ---
 
-import RouteHeader from '@/components/RouteHeader.astro';
+import RouteHeader from "@/components/RouteHeader.astro";
 
 Discover a deployment's endpoints, available features, and [limits](#limit-keys), look up the client's approximate location, download its OpenAPI document, or choose how members of a new deployment sign in.
 
@@ -20,25 +20,39 @@ The discovery document is the complete public description of one deployment. Eve
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| codename? | string | The protocol generation the deployment speaks |
-| api_code_version<sup>1</sup> | integer | The version of the API server code this deployment runs |
-| endpoints | [instance endpoints](#instance-endpoints-object) object | Public service endpoints for this deployment |
-| captcha | [captcha configuration](#captcha-configuration-object) object | Public CAPTCHA configuration |
-| features | [instance features](#instance-features-object) object | Public deployment feature state |
-| gif | [GIF provider](#gif-provider-object) object | The active GIF provider and its attribution requirement |
-| sso | [SSO status](/http-api/authentication/#sso-status-object) object | Public single sign-on state |
-| registration | [registration policy](#registration-policy-object) object | Public registration policy |
-| community | [community policy](#community-policy-object) object | Community defaults and direct message policy |
-| services | [service availability](#service-availability-object) object | Resolved third-party integration availability |
-| limits | [limit configuration](#limit-configuration-object) object | Ordered limit rules and the trait names the deployment declares |
-| push | [push configuration](#push-configuration-object) object | Public Web Push identity |
-| app_public | [public application configuration](#public-application-configuration-object) object | Public client configuration |
-| age_policy? | [age policy](#age-policy-object) object | Regional age policy for the deployment |
-| domain_migration? | [domain migration](#domain-migration-object) object | Web domain migration switch and logged-out rollout |
+| Field                        | Type                                                                                | Description                                                     |
+| ---------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| codename?                    | string                                                                              | The protocol generation the deployment speaks                   |
+| api_code_version<sup>1</sup> | integer                                                                             | The version of the API server code this deployment runs         |
+| endpoints                    | [instance endpoints](#instance-endpoints-object) object                             | Public service endpoints for this deployment                    |
+| captcha                      | [captcha configuration](#captcha-configuration-object) object                       | Public CAPTCHA configuration                                    |
+| features                     | [instance features](#instance-features-object) object                               | Public deployment feature state                                 |
+| gif                          | [GIF provider](#gif-provider-object) object                                         | The active GIF provider and its attribution requirement         |
+| sso                          | [SSO status](/http-api/authentication/#sso-status-object) object                    | Public single sign-on state                                     |
+| registration                 | [registration policy](#registration-policy-object) object                           | Public registration policy                                      |
+| community                    | [community policy](#community-policy-object) object                                 | Community defaults and direct message policy                    |
+| services                     | [service availability](#service-availability-object) object                         | Resolved third-party integration availability                   |
+| limits                       | [limit configuration](#limit-configuration-object) object                           | Ordered limit rules and the trait names the deployment declares |
+| push                         | [push configuration](#push-configuration-object) object                             | Public Web Push identity                                        |
+| app_public                   | [public application configuration](#public-application-configuration-object) object | Public client configuration                                     |
+| notice?                      | [instance notice](#instance-notice-object) object or null                           | Administrator announcement active now                           |
+| age_policy?                  | [age policy](#age-policy-object) object                                             | Regional age policy for the deployment                          |
+| domain_migration?            | [domain migration](#domain-migration-object) object                                 | Web domain migration switch and logged-out rollout              |
 
-<sup>1</sup> The value is a plain integer that increases when the API introduces a change a client is expected to notice, and the current value is `1`
+<sup>1</sup> The value is a plain integer that increases when the API introduces a change a client is expected to
+notice, and the current value is `1`
+
+## Instance notice object
+
+An optional announcement configured by the instance administrator. The discovery response returns null before the notice start time, after its end time, and when no notice is configured. Older clients and servers may omit the field.
+
+| Field     | Type    | Description                                                                  |
+| --------- | ------- | ---------------------------------------------------------------------------- |
+| id        | string  | Stable identifier while the notice text, link, and schedule remain unchanged |
+| message   | string  | Announcement text                                                            |
+| url       | ?string | Optional HTTP or HTTPS destination                                           |
+| starts_at | ?string | ISO 8601 UTC start time, or null for immediate display                       |
+| ends_at   | ?string | ISO 8601 UTC end time, or null for no scheduled end                          |
 
 ## Instance endpoints object
 
@@ -46,41 +60,45 @@ Each value is an absolute URL supplied by the operator. A value can be a bare or
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| api<sup>1</sup> | string | Base URL for authenticated API requests |
-| api_client<sup>1</sup> | string | Base URL for client API requests |
-| api_public | string | Base URL for public API requests |
-| gateway<sup>2</sup> | string | The [main Gateway](/gateway/overview/) WebSocket URL |
-| media | string | [Media Proxy](/media-proxy/overview/) base URL |
-| upload_relay? | string | Attachment [upload relay](/media-proxy/upload-relay/) base URL |
-| static_cdn<sup>3</sup> | string | Static asset base URL |
-| marketing | string | Marketing site base URL |
-| admin | string | Admin application base URL |
-| invite | string | Invite link base URL |
-| gift | string | Gift link base URL |
-| webapp | string | Web application base URL |
-| docs? | string | Documentation website base URL |
+| Field                  | Type   | Description                                                    |
+| ---------------------- | ------ | -------------------------------------------------------------- |
+| api<sup>1</sup>        | string | Base URL for authenticated API requests                        |
+| api_client<sup>1</sup> | string | Base URL for client API requests                               |
+| api_public             | string | Base URL for public API requests                               |
+| gateway<sup>2</sup>    | string | The [main Gateway](/gateway/overview/) WebSocket URL           |
+| media                  | string | [Media Proxy](/media-proxy/overview/) base URL                 |
+| upload_relay?          | string | Attachment [upload relay](/media-proxy/upload-relay/) base URL |
+| static_cdn<sup>3</sup> | string | Static asset base URL                                          |
+| marketing              | string | Marketing site base URL                                        |
+| admin                  | string | Admin application base URL                                     |
+| invite                 | string | Invite link base URL                                           |
+| gift                   | string | Gift link base URL                                             |
+| webapp                 | string | Web application base URL                                       |
+| docs?                  | string | Documentation website base URL                                 |
 
-<sup>1</sup> Both fields are the same configured client API endpoint, which the first-party web application reads. `api_public` is the separately configured public API endpoint, which a bot, a library, or any other third-party client reads. A deployment can serve the client API and the public API from one origin, and the instance Sidra hosts serves them from different origins
+<sup>1</sup> Both fields are the same configured client API endpoint, which the first-party web application reads.
+`api_public` is the separately configured public API endpoint, which a bot, a library, or any other third-party client
+reads. A deployment can serve the client API and the public API from one origin, and the instance Sidra hosts serves
+them from different origins
 
 <sup>2</sup> The value is the configured Gateway endpoint and its scheme is `ws` or `wss` as the operator configured it
 
-<sup>3</sup> When a deployment configures a separate static asset domain, the value is `https://` followed by that domain, with no port
+<sup>3</sup> When a deployment configures a separate static asset domain, the value is `https://` followed by that
+domain, with no port
 
 Every value is the exact origin the deployment advertises, including its scheme and any explicit port, and a deliberately plain HTTP deployment publishes `http` and `ws` values here.
 
 The operator configures one canonical public origin with an exact `http` or `https` scheme, a host, and an optional explicit port. The web application is served at that origin itself, and the other endpoints default to a path under it:
 
-| Endpoint | Default path |
-| --- | --- |
-| HTTP API | `/api` |
-| Media Proxy | `/media` |
-| Admin application | `/admin` |
-| Marketing site | `/marketing` |
-| Invite links | `/invite` |
-| Gift links | `/gift` |
-| Gateway | `/gateway` |
+| Endpoint          | Default path |
+| ----------------- | ------------ |
+| HTTP API          | `/api`       |
+| Media Proxy       | `/media`     |
+| Admin application | `/admin`     |
+| Marketing site    | `/marketing` |
+| Invite links      | `/invite`    |
+| Gift links        | `/gift`      |
+| Gateway           | `/gateway`   |
 
 The Gateway scheme is `ws` or `wss`. A port that equals the default for its scheme is omitted.
 
@@ -114,16 +132,16 @@ Whether this deployment asks for a CAPTCHA on gated operations.
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
+| Field    | Type   | Description                                       |
+| -------- | ------ | ------------------------------------------------- |
 | provider | string | The [CAPTCHA provider](#captcha-providers) in use |
 
 ### CAPTCHA providers
 
-| Value | Description |
-| --- | --- |
+| Value  | Description                                                             |
+| ------ | ----------------------------------------------------------------------- |
 | altcha | An ALTCHA proof-of-work challenge gates the operations that require one |
-| none | The deployment requires no CAPTCHA |
+| none   | The deployment requires no CAPTCHA                                      |
 
 The complete challenge handshake, including the `X-Captcha-Token` request header, is defined in [CAPTCHA handling](/topics/captcha/).
 
@@ -133,49 +151,59 @@ Deployment-wide switches a client reads before it offers a feature, plus whether
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| voice_enabled | boolean | Whether voice and video calling is enabled |
-| stripe_enabled<sup>2</sup> | boolean | Whether premium purchases through Stripe [billing](/http-api/billing/) are available |
-| premium_enabled<sup>3</sup> | boolean | Whether the deployment has a premium tier, so premium state, gifts and perks apply |
-| stripe_serviceable<sup>4</sup> | boolean | Whether existing Stripe subscriptions can be managed, cancelled and billed |
-| self_hosted | boolean | Whether this deployment identifies itself as self-hosted |
-| presigned_attachment_uploads | boolean | Whether a client can request presigned attachment upload URLs |
-| emails_enabled<sup>1</sup> | boolean | Whether the deployment sends email |
-| phone_verification_enabled | boolean | Deprecated. Always false |
-| account_identity<sup>5</sup> | string | How members sign in, one of the [account identity modes](#account-identity-modes) |
-| tag_style<sup>6</sup> | string | How usernames are tagged, one of the [tag styles](#tag-styles) |
-| desktop_modules_enabled? | boolean | Whether desktop clients may load downloadable modules |
+| Field                                | Type    | Description                                                                          |
+| ------------------------------------ | ------- | ------------------------------------------------------------------------------------ |
+| voice_enabled                        | boolean | Whether voice and video calling is enabled                                           |
+| stripe_enabled<sup>2</sup>           | boolean | Whether premium purchases through Stripe [billing](/http-api/billing/) are available |
+| premium_enabled<sup>3</sup>          | boolean | Whether the deployment has a premium tier, so premium state, gifts and perks apply   |
+| stripe_serviceable<sup>4</sup>       | boolean | Whether existing Stripe subscriptions can be managed, cancelled and billed           |
+| self_hosted                          | boolean | Whether this deployment identifies itself as self-hosted                             |
+| presigned_attachment_uploads         | boolean | Whether a client can request presigned attachment upload URLs                        |
+| emails_enabled<sup>1</sup>           | boolean | Whether the deployment sends email                                                   |
+| phone_verification_enabled           | boolean | Deprecated. Always false                                                             |
+| account_identity<sup>5</sup>         | string  | How members sign in, one of the [account identity modes](#account-identity-modes)    |
+| tag_style<sup>6</sup>                | string  | How usernames are tagged, one of the [tag styles](#tag-styles)                       |
+| desktop_modules_enabled?             | boolean | Whether desktop clients may load downloadable modules                                |
+| discovery_enabled?<sup>7</sup>       | boolean | Whether Explore is enabled                                                           |
 | account_deletion_grace_period_hours? | integer | Hours between a deletion request and the permanent deletion of the account (1-8,760) |
-| max_background_gateway_connections? | integer | Maximum Gateway connections a client may keep open for background accounts (0-64) |
+| max_background_gateway_connections?  | integer | Maximum Gateway connections a client may keep open for background accounts (0-64)    |
 
-<sup>1</sup> The value is true only when email is switched on and the transport is completely configured. It is always false on a `username` deployment
+<sup>1</sup> The value is true only when email is switched on and the transport is completely configured. It is always
+false on a `username` deployment
 
-<sup>2</sup> True only when billing is switched on, a Stripe secret key is set, at least one currency has both a monthly and a yearly price, and `premium_enabled` is true. It is computed on each request
+<sup>2</sup> True only when billing is switched on, a Stripe secret key is set, at least one currency has both a monthly
+and a yearly price, and `premium_enabled` is true. It is computed on each request
 
-<sup>3</sup> Always true on a hosted deployment. A self-hosted deployment reports true only while its [premium mode](/admin-api/instance/#premium-modes) is `mirror`
+<sup>3</sup> Always true on a hosted deployment. A self-hosted deployment reports true only while its [premium
+mode](/admin-api/instance/#premium-modes) is `mirror`
 
-<sup>4</sup> On a hosted deployment, true while billing is switched on and a Stripe secret key is set. A self-hosted deployment reports true while a Stripe secret key is set and `premium_enabled` is true, even after billing is switched off
+<sup>4</sup> On a hosted deployment, true while billing is switched on and a Stripe secret key is set. A self-hosted
+deployment reports true while a Stripe secret key is set and `premium_enabled` is true, even after billing is switched
+off
 
-<sup>5</sup> Always `email` on a hosted deployment. A client treats a missing value as `email`, which is what a deployment from before the field existed means
+<sup>5</sup> Always `email` on a hosted deployment. A client treats a missing value as `email`, which is what a
+deployment from before the field existed means
 
-<sup>6</sup> Always `none` on a `username` deployment. Always `random` on a hosted deployment and on an instance that existed before the field. A client treats a missing value as `random`
+<sup>6</sup> Always `none` on a `username` deployment. Always `random` on a hosted deployment and on an instance that
+existed before the field. A client treats a missing value as `random`
+
+<sup>7</sup> A client treats a missing value as true
 
 A deployment that reports `emails_enabled` as false sends no verification, password recovery, or IP authorisation message, and the flows that depend on one are unusable there. [Deployment availability](/http-api/deployment-availability/) states which routes a self-hosted deployment does not serve at all.
 
 ### Account identity modes
 
-| Value | Description |
-| --- | --- |
-| email | Members register and sign in with an email address |
+| Value    | Description                                                                                |
+| -------- | ------------------------------------------------------------------------------------------ |
+| email    | Members register and sign in with an email address                                         |
 | username | Members register and sign in with a username, and the deployment collects no email address |
 
 ### Tag styles
 
-| Value | Description |
-| --- | --- |
-| none | Usernames are unique and shown without a tag. Every account that is not a bot has the discriminator `0000` |
-| random | Every account gets a random tag. Tags are shown and can be changed |
+| Value  | Description                                                                                                |
+| ------ | ---------------------------------------------------------------------------------------------------------- |
+| none   | Usernames are unique and shown without a tag. Every account that is not a bot has the discriminator `0000` |
+| random | Every account gets a random tag. Tags are shown and can be changed                                         |
 
 A `username` deployment answers its email routes with 400 `EMAIL_UNAVAILABLE_ON_INSTANCE`. [Authentication](/http-api/authentication/#shared-behaviour) and [Email and password changes](/http-api/users/email-and-password/) list them. Routes that exist only for username sign-in, such as [recover an account](/http-api/authentication/#recover-an-account), answer 400 `USERNAME_SIGN_IN_ONLY` on an `email` deployment.
 
@@ -185,13 +213,14 @@ The GIF provider this deployment has bound, and whether a client shows its attri
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| provider | string | Stable machine name of the active GIF provider |
-| display_name | string | Human-readable provider name a client shows |
+| Field                            | Type    | Description                                     |
+| -------------------------------- | ------- | ----------------------------------------------- |
+| provider                         | string  | Stable machine name of the active GIF provider  |
+| display_name                     | string  | Human-readable provider name a client shows     |
 | attribution_required<sup>1</sup> | boolean | Whether a client shows the provider attribution |
 
-<sup>1</sup> A client that renders GIF results displays the provider's attribution mark alongside them when this value is true
+<sup>1</sup> A client that renders GIF results displays the provider's attribution mark alongside them when this value
+is true
 
 The fields describe the provider a deployment has bound even when [service availability](#service-availability-object) reports `gif_enabled` as false. A client reads `gif_enabled` to decide whether to offer the picker at all. A deployment that has bound no GIF provider still publishes the stock values `klipy`, `Klipy`, and false.
 
@@ -201,20 +230,22 @@ Who can register an account on this deployment.
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| mode | string | The [registration mode](#registration-modes) |
+| Field                                       | Type    | Description                                                       |
+| ------------------------------------------- | ------- | ----------------------------------------------------------------- |
+| mode                                        | string  | The [registration mode](#registration-modes)                      |
 | admin_registration_urls_enabled<sup>1</sup> | boolean | Whether an administrator-issued registration URL code is accepted |
 
-<sup>1</sup> When true, [Register an account](/http-api/authentication/#register-an-account) accepts `registration_url_code`, a valid code admits registration even while `mode` is `closed`, and the code's own approval requirement replaces the one the mode would set
+<sup>1</sup> When true, [Register an account](/http-api/authentication/#register-an-account) accepts
+`registration_url_code`, a valid code admits registration even while `mode` is `closed`, and the code's own approval
+requirement replaces the one the mode would set
 
 ### Registration modes
 
-| Value | Description |
-| --- | --- |
-| open | Anyone can register and receives a session immediately |
+| Value    | Description                                                                                  |
+| -------- | -------------------------------------------------------------------------------------------- |
+| open     | Anyone can register and receives a session immediately                                       |
 | approval | Registration succeeds but the account waits for administrator approval before it can sign in |
-| closed | Public registration is refused |
+| closed   | Public registration is refused                                                               |
 
 ## Community policy object
 
@@ -222,14 +253,16 @@ Whether this deployment runs as one community, and whether direct messages exist
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| single_community | boolean | Whether this deployment runs as one community that every account joins |
-| single_community_guild_id<sup>1</sup> | ?snowflake | The ID of the guild every account joins in single-community mode, or null |
-| direct_messages_disabled | boolean | Whether direct messages and friend requests are disabled for the whole deployment |
-| guild_create_access | boolean | Whether every account can create communities, or only admins and holders of the `feature_guild_create` limit |
+| Field                                 | Type       | Description                                                                                                  |
+| ------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------ |
+| single_community                      | boolean    | Whether this deployment runs as one community that every account joins                                       |
+| single_community_guild_id<sup>1</sup> | ?snowflake | The ID of the guild every account joins in single-community mode, or null                                    |
+| direct_messages_disabled              | boolean    | Whether direct messages are disabled for the whole deployment                                                |
+| friends_disabled                      | boolean    | Whether new friend requests are disabled for the whole deployment; existing friendships remain               |
+| guild_create_access                   | boolean    | Whether every account can create communities, or only admins and holders of the `feature_guild_create` limit |
 
-<sup>1</sup> The identifier is published only while `single_community` is true and the deployment has designated a community guild
+<sup>1</sup> The identifier is published only while `single_community` is true and the deployment has designated a
+community guild
 
 ## Service availability object
 
@@ -237,10 +270,10 @@ Each field reports whether one optional integration is available on this deploym
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| gif_enabled | boolean | Whether the GIF picker is available |
-| youtube_enabled | boolean | Whether YouTube link enrichment is available |
+| Field           | Type    | Description                                                         |
+| --------------- | ------- | ------------------------------------------------------------------- |
+| gif_enabled     | boolean | Whether the GIF picker is available                                 |
+| youtube_enabled | boolean | Whether YouTube link enrichment is available                        |
 | bluesky_enabled | boolean | Whether Bluesky [connections](/http-api/connections/) are available |
 
 ## Push configuration object
@@ -249,13 +282,13 @@ This deployment's public Web Push identity.
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| public_vapid_key<sup>1</sup> | ?string | The deployment's Web Push VAPID public key, or null |
-| delivery_mode? | string | How push notifications reach devices, one of `direct`, `external_relay`, or `hybrid` |
-| event_resolution_path? | string | API path a client calls to resolve the payload of a push event |
-| external_relay_url? | ?string | URL of the external push relay, or null when there is none |
-| relay_signing_key_hashes? | ?array[string] | Hashes of the keys the external push relay signs with, or null |
+| Field                        | Type           | Description                                                                          |
+| ---------------------------- | -------------- | ------------------------------------------------------------------------------------ |
+| public_vapid_key<sup>1</sup> | ?string        | The deployment's Web Push VAPID public key, or null                                  |
+| delivery_mode?               | string         | How push notifications reach devices, one of `direct`, `external_relay`, or `hybrid` |
+| event_resolution_path?       | string         | API path a client calls to resolve the payload of a push event                       |
+| external_relay_url?          | ?string        | URL of the external push relay, or null when there is none                           |
+| relay_signing_key_hashes?    | ?array[string] | Hashes of the keys the external push relay signs with, or null                       |
 
 <sup>1</sup> Null when the deployment has configured no Web Push identity
 
@@ -265,16 +298,19 @@ The ordered rules a client evaluates to work out the limits that apply to an acc
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| version | integer | The wire format version, always `2` |
-| traitDefinitions<sup>1</sup> | array[string] | The trait names this deployment declares |
-| rules | array[[limit rule](#limit-rule-object) object] | The rules to evaluate |
-| defaultsHash<sup>2</sup> | string | A hash of the release's built-in default limit values |
+| Field                        | Type                                           | Description                                           |
+| ---------------------------- | ---------------------------------------------- | ----------------------------------------------------- |
+| version                      | integer                                        | The wire format version, always `2`                   |
+| traitDefinitions<sup>1</sup> | array[string]                                  | The trait names this deployment declares              |
+| rules                        | array[[limit rule](#limit-rule-object) object] | The rules to evaluate                                 |
+| defaultsHash<sup>2</sup>     | string                                         | A hash of the release's built-in default limit values |
 
-<sup>1</sup> A stock hosted configuration publishes the single name `premium`, which is computed from the account's premium state
+<sup>1</sup> A stock hosted configuration publishes the single name `premium`, which is computed from the account's
+premium state
 
-<sup>2</sup> The value is computed from the release's default limit values alone, so an operator editing a rule leaves it unchanged. It changes when a release changes the defaults, which invalidates a resolution a client cached against the older ones
+<sup>2</sup> The value is computed from the release's default limit values alone, so an operator editing a rule leaves
+it unchanged. It changes when a release changes the defaults, which invalidates a resolution a client cached against the
+older ones
 
 Each rule publishes only the keys whose values differ from the release defaults. The defaults themselves are not published in this document, so a client MUST hold its own copy of them. Before it resolves anything, a client MUST also rebuild every rule into a full limit map, taking the default value of every [limit key](#limit-keys) and overlaying that rule's `overrides` on it.
 
@@ -284,11 +320,11 @@ A rule that names no trait and no guild feature replaces the current value for e
 
 The evaluation contexts are listed below. A client reads the key's scope and the rule's filters to decide which keys an evaluation applies. The [limit key](#limit-keys) registry states the scope of each key.
 
-| Scope | User evaluation | Guild evaluation |
-| --- | --- | --- |
-| user | Applied | Applied only when the rule has no guild feature filter |
-| guild | Not applied | Applied when the rule has a guild feature filter, or when the rule has no trait filter at all |
-| both | Applied | Applied |
+| Scope | User evaluation | Guild evaluation                                                                              |
+| ----- | --------------- | --------------------------------------------------------------------------------------------- |
+| user  | Applied         | Applied only when the rule has no guild feature filter                                        |
+| guild | Not applied     | Applied when the rule has a guild feature filter, or when the rule has no trait filter at all |
+| both  | Applied         | Applied                                                                                       |
 
 :::note[The operation applies its own authoritative bound]
 The document lets a client present the correct bounds before it attempts an operation. A request that exceeds the resolved value still fails with the operation's own documented error.
@@ -306,11 +342,11 @@ One rule of the limit configuration, with the filters that select it and the val
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| id | string | The stable rule identifier |
-| filters? | [limit filters](#limit-filters-object) object | The traits and guild features that select the rule, omitted when the rule always matches |
-| overrides<sup>1</sup> | map[string, integer] | Integer values keyed by [limit key](#limit-keys) |
+| Field                 | Type                                          | Description                                                                              |
+| --------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| id                    | string                                        | The stable rule identifier                                                               |
+| filters?              | [limit filters](#limit-filters-object) object | The traits and guild features that select the rule, omitted when the rule always matches |
+| overrides<sup>1</sup> | map[string, integer]                          | Integer values keyed by [limit key](#limit-keys)                                         |
 
 <sup>1</sup> An entry whose value is negative or is not a finite number is ignored when the rule is applied
 
@@ -319,7 +355,7 @@ One rule of the limit configuration, with the filters that select it and the val
 ```json
 {
   "id": "premium",
-  "filters": {"traits": ["premium"]},
+  "filters": { "traits": ["premium"] },
   "overrides": {
     "max_message_length": 4000,
     "max_guild_emojis": 250
@@ -333,9 +369,9 @@ The traits and guild features a [limit rule](#limit-rule-object) requires before
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| traits? | array[string] | Trait names that must all be present for the rule to match |
+| Field          | Type          | Description                                                        |
+| -------------- | ------------- | ------------------------------------------------------------------ |
+| traits?        | array[string] | Trait names that must all be present for the rule to match         |
 | guildFeatures? | array[string] | Guild feature names that must all be present for the rule to match |
 
 An empty or omitted collection imposes no condition. A rule whose filters object has neither collection always matches, and it replaces each key's current value exactly as a rule that omits `filters` does.
@@ -344,55 +380,56 @@ An empty or omitted collection imposes no condition. A rule whose filters object
 
 Each key names one limit. A key whose name begins with `feature_` is a feature gate whose value is `0` when the feature is unavailable and `1` when it is available. Every other key's value is a bound in the unit named by its description.
 
-| Value | Description |
-| --- | --- |
-| avatar_max_size | Maximum file size for avatar uploads in bytes, effective up to 104857600, in user scope |
-| emoji_max_size | Maximum file size for emoji uploads in bytes, effective up to 104857600, in guild scope |
-| feature_animated_avatar | Allow animated avatar uploads, in user scope |
-| feature_animated_banner | Allow animated banner uploads, in user scope |
-| feature_custom_discriminator | Allow custom discriminator selection, in user scope. Ignored for people on an instance with the `none` tag style |
-| feature_custom_notification_sounds | Allow custom notification sounds, in user scope |
-| feature_early_access | Access to beta features, in user scope |
-| feature_global_expressions | Use expressions across all guilds, in user scope |
-| feature_guild_create | Create communities while the instance restricts community creation, in user scope |
-| feature_higher_video_quality | Access to higher video streaming quality, in user scope |
-| feature_per_guild_profiles | Different profile per guild, in user scope |
-| feature_voice_entrance_sounds | Play a sound when joining voice, in user scope |
-| max_attachment_file_size | Maximum size of each attachment file in bytes, in user and guild scope |
-| max_attachments_per_message | Maximum number of file attachments per message, in user and guild scope |
-| max_bio_length | Maximum characters in a user biography, in user scope. At most 320 |
-| max_bookmarks | Maximum bookmarked messages, in user scope |
-| max_channels_per_category | Maximum channels per category, in guild scope |
-| max_custom_backgrounds | Maximum custom profile backgrounds, in user scope |
-| max_embeds_per_message | Maximum number of embeds per message, in user and guild scope |
-| max_favorite_meme_tags | Maximum meme tags to track, in user scope |
-| max_favorite_memes | Maximum favourited memes, in user scope |
-| max_group_dm_recipients | Maximum members per group direct message, in user scope |
-| max_group_dms_per_user | Maximum group direct messages a user can own, in user scope |
-| max_guild_channels | Maximum channels per guild, in guild scope |
-| max_guild_emojis | Maximum total emojis per guild, in guild scope |
-| max_guild_emojis_animated<sup>1</sup> | Compatibility alias for older clients, in guild scope |
-| max_guild_emojis_animated_more<sup>1</sup> | Compatibility alias for older clients, in guild scope |
-| max_guild_emojis_static<sup>1</sup> | Compatibility alias for older clients, in guild scope |
-| max_guild_emojis_static_more<sup>1</sup> | Compatibility alias for older clients, in guild scope |
-| max_guild_invites | Maximum active invites per guild, in guild scope |
-| max_guild_members | Maximum members per guild, in guild scope |
-| max_guild_roles | Maximum roles per guild, in guild scope |
-| max_guild_stickers | Maximum stickers per guild, in guild scope |
-| max_guild_stickers_more<sup>2</sup> | Compatibility alias for older clients, in guild scope |
-| max_guilds | Maximum number of guilds a user can join, in user scope |
-| max_message_length | Maximum number of characters per message, in user and guild scope |
-| max_private_channels_per_user | Maximum direct message channels per user, in user scope |
-| max_reactions_per_message | Maximum distinct reactions per message, in guild scope |
-| max_relationships | Maximum friend and blocked relationships, in user scope |
-| max_screen_share_bitrate | Highest screen share video bitrate in bits per second, from 1000000 to 50000000, in user scope |
-| max_users_per_message_reaction | Maximum users who can use the same reaction on a message, in guild scope |
-| max_voice_message_duration | Maximum voice message duration in seconds, in user and guild scope |
-| max_webhooks_per_channel | Maximum webhooks per channel, in guild scope |
-| max_webhooks_per_guild | Maximum webhooks per guild, in guild scope |
-| sticker_max_size | Maximum file size for sticker uploads in bytes, effective up to 104857600, in guild scope |
+| Value                                      | Description                                                                                                      |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| avatar_max_size                            | Maximum file size for avatar uploads in bytes, effective up to 104857600, in user scope                          |
+| emoji_max_size                             | Maximum file size for emoji uploads in bytes, effective up to 104857600, in guild scope                          |
+| feature_animated_avatar                    | Allow animated avatar uploads, in user scope                                                                     |
+| feature_animated_banner                    | Allow animated banner uploads, in user scope                                                                     |
+| feature_custom_discriminator               | Allow custom discriminator selection, in user scope. Ignored for people on an instance with the `none` tag style |
+| feature_custom_notification_sounds         | Allow custom notification sounds, in user scope                                                                  |
+| feature_early_access                       | Access to beta features, in user scope                                                                           |
+| feature_global_expressions                 | Use expressions across all guilds, in user scope                                                                 |
+| feature_guild_create                       | Create communities while the instance restricts community creation, in user scope                                |
+| feature_higher_video_quality               | Access to higher video streaming quality, in user scope                                                          |
+| feature_per_guild_profiles                 | Different profile per guild, in user scope                                                                       |
+| feature_voice_entrance_sounds              | Play a sound when joining voice, in user scope                                                                   |
+| max_attachment_file_size                   | Maximum size of each attachment file in bytes, in user and guild scope                                           |
+| max_attachments_per_message                | Maximum number of file attachments per message, in user and guild scope                                          |
+| max_bio_length                             | Maximum characters in a user biography, in user scope. At most 320                                               |
+| max_bookmarks                              | Maximum bookmarked messages, in user scope                                                                       |
+| max_channels_per_category                  | Maximum channels per category, in guild scope                                                                    |
+| max_custom_backgrounds                     | Maximum custom profile backgrounds, in user scope                                                                |
+| max_embeds_per_message                     | Maximum number of embeds per message, in user and guild scope                                                    |
+| max_favorite_meme_tags                     | Maximum meme tags to track, in user scope                                                                        |
+| max_favorite_memes                         | Maximum favourited memes, in user scope                                                                          |
+| max_group_dm_recipients                    | Maximum members per group direct message, in user scope                                                          |
+| max_group_dms_per_user                     | Maximum group direct messages a user can own, in user scope                                                      |
+| max_guild_channels                         | Maximum channels per guild, in guild scope                                                                       |
+| max_guild_emojis                           | Maximum total emojis per guild, in guild scope                                                                   |
+| max_guild_emojis_animated<sup>1</sup>      | Compatibility alias for older clients, in guild scope                                                            |
+| max_guild_emojis_animated_more<sup>1</sup> | Compatibility alias for older clients, in guild scope                                                            |
+| max_guild_emojis_static<sup>1</sup>        | Compatibility alias for older clients, in guild scope                                                            |
+| max_guild_emojis_static_more<sup>1</sup>   | Compatibility alias for older clients, in guild scope                                                            |
+| max_guild_invites                          | Maximum active invites per guild, in guild scope                                                                 |
+| max_guild_members                          | Maximum members per guild, in guild scope                                                                        |
+| max_guild_roles                            | Maximum roles per guild, in guild scope                                                                          |
+| max_guild_stickers                         | Maximum stickers per guild, in guild scope                                                                       |
+| max_guild_stickers_more<sup>2</sup>        | Compatibility alias for older clients, in guild scope                                                            |
+| max_guilds                                 | Maximum number of guilds a user can join, in user scope                                                          |
+| max_message_length                         | Maximum number of characters per message, in user and guild scope                                                |
+| max_private_channels_per_user              | Maximum direct message channels per user, in user scope                                                          |
+| max_reactions_per_message                  | Maximum distinct reactions per message, in guild scope                                                           |
+| max_relationships                          | Maximum friend and blocked relationships, in user scope                                                          |
+| max_screen_share_bitrate                   | Highest screen share video bitrate in bits per second, from 1000000 to 50000000, in user scope                   |
+| max_users_per_message_reaction             | Maximum users who can use the same reaction on a message, in guild scope                                         |
+| max_voice_message_duration                 | Maximum voice message duration in seconds, in user and guild scope                                               |
+| max_webhooks_per_channel                   | Maximum webhooks per channel, in guild scope                                                                     |
+| max_webhooks_per_guild                     | Maximum webhooks per guild, in guild scope                                                                       |
+| sticker_max_size                           | Maximum file size for sticker uploads in bytes, effective up to 104857600, in guild scope                        |
 
-<sup>1</sup> Emoji limits are enforced as one shared total against `max_guild_emojis`, and the aliases exist only for older clients. The default of each alias equals the `max_guild_emojis` default
+<sup>1</sup> Emoji limits are enforced as one shared total against `max_guild_emojis`, and the aliases exist only for
+older clients. The default of each alias equals the `max_guild_emojis` default
 
 <sup>2</sup> Sticker limits are enforced as one shared total against `max_guild_stickers`
 
@@ -406,11 +443,11 @@ Branding, setup state, legal documents, and registration fields a client reads b
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| branding | [public branding](#public-branding-object) object | Public instance identity |
-| setup | [public setup state](#public-setup-state-object) object | Initial configuration state |
-| legal | [public legal configuration](#public-legal-configuration-object) object | Legal and policy document URLs |
+| Field        | Type                                                                    | Description                          |
+| ------------ | ----------------------------------------------------------------------- | ------------------------------------ |
+| branding     | [public branding](#public-branding-object) object                       | Public instance identity             |
+| setup        | [public setup state](#public-setup-state-object) object                 | Initial configuration state          |
+| legal        | [public legal configuration](#public-legal-configuration-object) object | Legal and policy document URLs       |
 | registration | [public registration fields](#public-registration-fields-object) object | Registration field collection policy |
 
 ## Public branding object
@@ -419,19 +456,20 @@ The instance identity a client renders: its name, its images, its theme colour, 
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| product_name | string | The configured instance name a client displays |
-| icon_url | ?string | Full application icon URL, or null |
-| symbol_url | ?string | Compact application symbol URL, or null |
-| logo_url | ?string | Application logo URL, or null |
-| wordmark_url | ?string | Application wordmark URL, or null |
-| favicon_url | ?string | Browser favicon URL, or null |
-| theme_color | ?string | Brand and browser theme colour as lowercase `#rrggbb`, or null |
-| status_page_url | ?string | Public status page URL, or null |
-| status_page_incident_history_url | ?string | Status page incident history URL, or null |
-| premium_product_name | string | Name of the premium tier a client displays. A self-hosted deployment reports `Premium` until the operator sets a name |
-| premium_info_url | ?string | Absolute URL of a page describing the premium tier, or null |
+| Field                            | Type    | Description                                                                                                           |
+| -------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------- |
+| product_name                     | string  | The configured instance name a client displays                                                                        |
+| icon_url                         | ?string | Full application icon URL, or null                                                                                    |
+| symbol_url                       | ?string | Compact application symbol URL, or null                                                                               |
+| logo_url                         | ?string | Application logo URL, or null                                                                                         |
+| wordmark_url                     | ?string | Application wordmark URL, or null                                                                                     |
+| favicon_url                      | ?string | Browser favicon URL, or null                                                                                          |
+| theme_color                      | ?string | Brand and browser theme colour as lowercase `#rrggbb`, or null                                                        |
+| status_page_url                  | ?string | Public status page URL, or null                                                                                       |
+| status_page_incident_history_url | ?string | Status page incident history URL, or null                                                                             |
+| custom_css?                      | ?string | Optional custom CSS published unchanged for clients that support it, or null                                          |
+| premium_product_name             | string  | Name of the premium tier a client displays. A self-hosted deployment reports `Premium` until the operator sets a name |
+| premium_info_url                 | ?string | Absolute URL of a page describing the premium tier, or null                                                           |
 
 ## Public setup state object
 
@@ -439,14 +477,15 @@ Whether the deployment has finished its initial configuration, and where an oper
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| configured | boolean | Whether initial deployment configuration is complete |
-| admin_url<sup>1</sup> | ?string | The admin application URL used to continue setup, or null |
+| Field                    | Type    | Description                                                                                                 |
+| ------------------------ | ------- | ----------------------------------------------------------------------------------------------------------- |
+| configured               | boolean | Whether initial deployment configuration is complete                                                        |
+| admin_url<sup>1</sup>    | ?string | The admin application URL used to continue setup, or null                                                   |
 | account_identity_locked? | boolean | Whether the sign-in method can no longer change, sent only while a self-hosted deployment is not configured |
-| setup_token_required? | boolean | Whether registration needs the setup token, sent only while a self-hosted deployment is not configured |
+| setup_token_required?    | boolean | Whether registration needs the setup token, sent only while a self-hosted deployment is not configured      |
 
-<sup>1</sup> The value is the deployment's configured admin endpoint, and it is null when no admin endpoint is configured
+<sup>1</sup> The value is the deployment's configured admin endpoint, and it is null when no admin endpoint is
+configured
 
 `account_identity_locked` is true once the first account exists, and on a deployment stored as already in use. [Set the setup sign-in method](#set-the-setup-sign-in-method) returns 409 there.
 
@@ -458,13 +497,15 @@ The public document URLs a client links from its registration form and its repor
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| terms_url | ?string | Public terms of service URL, or null |
-| privacy_url | ?string | Public privacy policy URL, or null |
+| Field                      | Type    | Description                              |
+| -------------------------- | ------- | ---------------------------------------- |
+| terms_url                  | ?string | Public terms of service URL, or null     |
+| privacy_url                | ?string | Public privacy policy URL, or null       |
 | guidelines_url<sup>1</sup> | ?string | Public community guidelines URL, or null |
 
-<sup>1</sup> The URL the operator set. A [report flow](/http-api/reports/#report-flows) and the account enforcement emails link it. When it is null, a hosted instance links its own guidelines page, and a self-hosted instance hides every guidelines link
+<sup>1</sup> The URL the operator set. A [report flow](/http-api/reports/#report-flows) and the account enforcement
+emails link it. When it is null, a hosted instance links its own guidelines page, and a self-hosted instance hides every
+guidelines link
 
 ## Public registration fields object
 
@@ -472,8 +513,8 @@ Which extra fields public registration collects.
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
+| Field                 | Type    | Description                                                        |
+| --------------------- | ------- | ------------------------------------------------------------------ |
 | collect_date_of_birth | boolean | Whether public registration collects and validates a date of birth |
 
 ## Domain migration object
@@ -482,12 +523,12 @@ The public part of the instance [domain migration configuration](/admin-api/inst
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| enabled | boolean | Whether the migration runs at all |
-| anonymous_rollout_basis_points | integer | Share of logged-out devices moved to the new origin, in basis points (0-10000) |
-| rollout_salt | string | Salt of the sampling hash, shared by accounts and devices |
-| standalone_forwarding | boolean | Whether installed desktop web apps forward to the new origin once their data has moved |
+| Field                          | Type    | Description                                                                            |
+| ------------------------------ | ------- | -------------------------------------------------------------------------------------- |
+| enabled                        | boolean | Whether the migration runs at all                                                      |
+| anonymous_rollout_basis_points | integer | Share of logged-out devices moved to the new origin, in basis points (0-10000)         |
+| rollout_salt                   | string  | Salt of the sampling hash, shared by accounts and devices                              |
+| standalone_forwarding          | boolean | Whether installed desktop web apps forward to the new origin once their data has moved |
 
 `enabled` is the instance-wide switch. While it is false, no client starts a migration and a client that already migrated stops forwarding from the legacy origin. No [passkey update](/http-api/users/mfa/#passkey-updates) opens, and the [passkey bridge](/http-api/authentication/#passkey-bridge) keeps working for people already on a new origin.
 
@@ -501,20 +542,20 @@ The regions where the deployment gates access behind an age check or blocks it.
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| geos | array[[age policy region](#age-policy-region-object) object] | Regions with an age policy |
+| Field | Type                                                         | Description                |
+| ----- | ------------------------------------------------------------ | -------------------------- |
+| geos  | array[[age policy region](#age-policy-region-object) object] | Regions with an age policy |
 
 ## Age policy region object
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| country_code | string | The ISO 3166-1 alpha-2 country code |
-| region_code | ?string | The ISO 3166-2 subdivision code, or null when the entry covers the whole country |
-| action | string | `restrict` to require an age check, or `block` to refuse access |
-| card_verification_available | boolean | Whether card age verification is available in the region |
+| Field                       | Type    | Description                                                                      |
+| --------------------------- | ------- | -------------------------------------------------------------------------------- |
+| country_code                | string  | The ISO 3166-1 alpha-2 country code                                              |
+| region_code                 | ?string | The ISO 3166-2 subdivision code, or null when the entry covers the whole country |
+| action                      | string  | `restrict` to require an age check, or `block` to refuse access                  |
+| card_verification_available | boolean | Whether card age verification is available in the region                         |
 
 ## Geolocation object
 
@@ -522,16 +563,17 @@ The approximate location Sidra resolved for the request, together with the regio
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| countryCode<sup>1</sup> <sup>2</sup> | ?string | The detected ISO 3166-1 alpha-2 country code, or null |
-| regionCode<sup>1</sup> <sup>2</sup> | ?string | The detected ISO 3166-2 subdivision code within the country, or null |
-| latitude<sup>1</sup> <sup>3</sup> | ?string | The approximate latitude, or null |
-| longitude<sup>1</sup> <sup>3</sup> | ?string | The approximate longitude, or null |
-| ageRestrictedGeos | array[[geo entry](#geo-entry-object) object] | Locations where mature content requires an age check |
-| ageBlockedGeos | array[[geo entry](#geo-entry-object) object] | Locations where mature content is unavailable |
+| Field                                | Type                                         | Description                                                          |
+| ------------------------------------ | -------------------------------------------- | -------------------------------------------------------------------- |
+| countryCode<sup>1</sup> <sup>2</sup> | ?string                                      | The detected ISO 3166-1 alpha-2 country code, or null                |
+| regionCode<sup>1</sup> <sup>2</sup>  | ?string                                      | The detected ISO 3166-2 subdivision code within the country, or null |
+| latitude<sup>1</sup> <sup>3</sup>    | ?string                                      | The approximate latitude, or null                                    |
+| longitude<sup>1</sup> <sup>3</sup>   | ?string                                      | The approximate longitude, or null                                   |
+| ageRestrictedGeos                    | array[[geo entry](#geo-entry-object) object] | Locations where mature content requires an age check                 |
+| ageBlockedGeos                       | array[[geo entry](#geo-entry-object) object] | Locations where mature content is unavailable                        |
 
-<sup>1</sup> All detected fields are null when the location is unknown. A known location can still omit the subdivision code or coordinates
+<sup>1</sup> All detected fields are null when the location is unknown. A known location can still omit the subdivision
+code or coordinates
 
 <sup>2</sup> The value is upper case
 
@@ -547,7 +589,7 @@ The geo collections are fixed by the release, so they are identical in every res
   "regionCode": "ENG",
   "latitude": "51.5074",
   "longitude": "-0.1278",
-  "ageRestrictedGeos": [{"countryCode": "US", "regionCode": "TX"}],
+  "ageRestrictedGeos": [{ "countryCode": "US", "regionCode": "TX" }],
   "ageBlockedGeos": []
 }
 ```
@@ -558,10 +600,10 @@ A geo entry names a whole country when its `regionCode` is null and names one su
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| countryCode | string | The ISO 3166-1 alpha-2 country code |
-| regionCode | ?string | The ISO 3166-2 subdivision code within the country, or null when the entry covers the whole country |
+| Field       | Type    | Description                                                                                         |
+| ----------- | ------- | --------------------------------------------------------------------------------------------------- |
+| countryCode | string  | The ISO 3166-1 alpha-2 country code                                                                 |
+| regionCode  | ?string | The ISO 3166-2 subdivision code within the country, or null when the entry covers the whole country |
 
 ## Account identity object
 
@@ -569,10 +611,10 @@ The sign-in method a new deployment uses after [set the setup sign-in method](#s
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| mode | string | The [account identity mode](#account-identity-modes) now in effect |
-| tag_style | string | How usernames are tagged, one of the [tag styles](#tag-styles) |
+| Field     | Type   | Description                                                        |
+| --------- | ------ | ------------------------------------------------------------------ |
+| mode      | string | The [account identity mode](#account-identity-modes) now in effect |
+| tag_style | string | How usernames are tagged, one of the [tag styles](#tag-styles)     |
 
 ## Get instance discovery
 
@@ -584,9 +626,9 @@ The path has no `/v1` prefix.
 
 ### Response
 
-| Status | Body | Condition |
-| --- | --- | --- |
-| 200 | [instance discovery](#instance-discovery-object) object | The discovery document was returned |
+| Status | Body                                                    | Condition                           |
+| ------ | ------------------------------------------------------- | ----------------------------------- |
+| 200    | [instance discovery](#instance-discovery-object) object | The discovery document was returned |
 
 ### Rate limit
 
@@ -602,9 +644,9 @@ A lookup that resolves nothing still returns 200 with `countryCode`, `regionCode
 
 ### Response
 
-| Status | Body | Condition |
-| --- | --- | --- |
-| 200 | [geolocation](#geolocation-object) object | The location was resolved, fully, partly, or not at all |
+| Status | Body                                      | Condition                                               |
+| ------ | ----------------------------------------- | ------------------------------------------------------- |
+| 200    | [geolocation](#geolocation-object) object | The location was resolved, fully, partly, or not at all |
 
 ### Rate limit
 
@@ -624,25 +666,27 @@ The route needs no credential. While `setup_token_required` is true in the [publ
 
 ### JSON body
 
-| Field | Type | Description |
-| --- | --- | --- |
-| mode | string | The [account identity mode](#account-identity-modes) to use |
-| tag_style?<sup>1</sup> | string | How usernames are tagged, one of the [tag styles](#tag-styles). Defaults to `none` |
-| setup_token?<sup>2</sup> | ?string | The setup token of the deployment (1-256 characters) |
+| Field                    | Type    | Description                                                                        |
+| ------------------------ | ------- | ---------------------------------------------------------------------------------- |
+| mode                     | string  | The [account identity mode](#account-identity-modes) to use                        |
+| tag_style?<sup>1</sup>   | string  | How usernames are tagged, one of the [tag styles](#tag-styles). Defaults to `none` |
+| setup_token?<sup>2</sup> | ?string | The setup token of the deployment (1-256 characters)                               |
 
-<sup>1</sup> A `username` instance always uses `none`. Sending `random` with `username` returns the field code `TAG_STYLE_REQUIRES_EMAIL_SIGN_IN` on `tag_style`
+<sup>1</sup> A `username` instance always uses `none`. Sending `random` with `username` returns the field code
+`TAG_STYLE_REQUIRES_EMAIL_SIGN_IN` on `tag_style`
 
-<sup>2</sup> Checked the way [Register an account](/http-api/authentication/#register-an-account) checks it, with the same field codes and the same allowance for wrong tokens
+<sup>2</sup> Checked the way [Register an account](/http-api/authentication/#register-an-account) checks it, with the
+same field codes and the same allowance for wrong tokens
 
 ### Response
 
-| Status | Body | Condition |
-| --- | --- | --- |
-| 200 | [account identity](#account-identity-object) object | The mode was stored |
-| 400 | [error response](/http-api/#error-response) | The body is invalid, `random` tags were requested with `username`, or the setup token is missing or wrong |
-| 409 | [error response](/http-api/#error-response) | `ACCOUNT_IDENTITY_LOCKED`, because the sign-in method can no longer change |
-| 423 | [error response](/http-api/#error-response) | `GENERAL_ERROR`, because a registration or another choice held the turn for more than 15 seconds |
-| 429 | [rate limit response](/topics/rate-limits/#rate-limit-response-object) | Route or global bucket denies the request, or the address has used its wrong setup token allowance |
+| Status | Body                                                                   | Condition                                                                                                 |
+| ------ | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 200    | [account identity](#account-identity-object) object                    | The mode was stored                                                                                       |
+| 400    | [error response](/http-api/#error-response)                            | The body is invalid, `random` tags were requested with `username`, or the setup token is missing or wrong |
+| 409    | [error response](/http-api/#error-response)                            | `ACCOUNT_IDENTITY_LOCKED`, because the sign-in method can no longer change                                |
+| 423    | [error response](/http-api/#error-response)                            | `GENERAL_ERROR`, because a registration or another choice held the turn for more than 15 seconds          |
+| 429    | [rate limit response](/topics/rate-limits/#rate-limit-response-object) | Route or global bucket denies the request, or the address has used its wrong setup token allowance        |
 
 ### Side effects
 
@@ -662,9 +706,9 @@ The document has no `ETag`. Its server URL is the deployment's `api_client` [end
 
 ### Response
 
-| Status | Body | Condition |
-| --- | --- | --- |
-| 200 | OpenAPI 3.1 document | The document was returned |
+| Status | Body                 | Condition                 |
+| ------ | -------------------- | ------------------------- |
+| 200    | OpenAPI 3.1 document | The document was returned |
 
 ### Rate limit
 

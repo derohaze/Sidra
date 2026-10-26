@@ -77,7 +77,7 @@
 	},
 	"password_reset": {
 		"subject": "Resetează-ți parola pentru {product_name}",
-		"body": "Salut {username},\n\nAi solicitat o resetare a parolei pentru {product_name}. Folosește linkul de mai jos pentru a seta o nouă parolă:\n\n{resetUrl}\n\nDacă nu ai solicitat acest lucru, poți ignora în siguranță acest e-mail.\n\nAcest link este valabil o oră.\n\n– Echipa {product_name}"
+		"body": "Salut {username},\n\nAi solicitat o resetare a parolei pentru {product_name}. Folosește linkul de mai jos pentru a seta o nouă parolă:\n\n{resetUrl}\n\n{ipAddress, select, null {} other {Adresă IP: {ipAddress}\nLocație: {location}}}\n\nDacă nu ai solicitat acest lucru, poți ignora în siguranță acest e-mail.\n\nAcest link este valabil o oră.\n\n– Echipa {product_name}"
 	},
 	"report_received": {
 		"subject": "Am primit raportul tău de pe {product_name}",

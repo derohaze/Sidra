@@ -8,7 +8,12 @@ import {
 } from '@app/api/auth/tests/AuthTestUtils';
 import {Config} from '@app/api/Config';
 import {createChannelInvite, createGuild, setupTestGuildWithMembers} from '@app/api/guild/tests/GuildTestUtils';
-import {getInstanceConfigRepository} from '@app/api/middleware/ServiceSingletons';
+import {createUserID} from '@app/api/BrandedTypes';
+import {
+	REGISTRATION_PENDING_APPROVAL_TRAIT,
+	REGISTRATION_REJECTED_TRAIT,
+} from '@app/api/instance/InstanceConfigRepository';
+import {getInstanceConfigRepository, getUserRepository} from '@app/api/middleware/ServiceSingletons';
 import type {ApiTestHarness} from '@app/api/test/ApiTestHarness';
 import {createApiTestHarness} from '@app/api/test/ApiTestHarness';
 import {HTTP_STATUS} from '@app/api/test/TestConstants';
@@ -91,7 +96,7 @@ describe('pending registration approval and the stock community', () => {
 			.execute();
 	});
 
-	it('does not add a user who was never pending to the stock community', async () => {
+	it('does not decide a user who was never pending', async () => {
 		const admin = await setUserACLs(harness, await createTestAccount(harness), [
 			AdminACLs.AUTHENTICATE,
 			AdminACLs.REGISTRATION_REVIEW,
@@ -103,16 +108,54 @@ describe('pending registration approval and the stock community', () => {
 			single_community_guild_id: guild.id,
 		});
 
-		await createBuilder(harness, admin.token)
-			.patch(`/admin/instance/pending-registrations/${outsider.userId}`)
-			.body({status: 'approved'})
-			.expect(HTTP_STATUS.OK)
-			.execute();
+		for (const status of ['approved', 'rejected'] as const) {
+			await createBuilder(harness, admin.token)
+				.patch(`/admin/instance/pending-registrations/${outsider.userId}`)
+				.body({status})
+				.expect(HTTP_STATUS.NOT_FOUND)
+				.execute();
+		}
 
 		await createBuilder(harness, owner.token)
 			.get(`/guilds/${guild.id}/members/${outsider.userId}`)
 			.expect(HTTP_STATUS.NOT_FOUND)
 			.execute();
+		await createBuilder(harness, outsider.token).get('/users/@me').expect(HTTP_STATUS.OK).execute();
+	});
+
+	it('decides a listed registration even when its pending trait is missing', async () => {
+		const admin = await setUserACLs(harness, await createTestAccount(harness), [
+			AdminACLs.AUTHENTICATE,
+			AdminACLs.REGISTRATION_REVIEW,
+		]);
+		await getInstanceConfigRepository().setRegistrationConfig({mode: 'approval'});
+		const pending = await createBuilderWithoutAuth<PendingRegistrationResponse>(harness)
+			.post('/auth/register')
+			.body({
+				email: createUniqueEmail('stalependingtrait'),
+				username: createUniqueUsername('stalependingtrait'),
+				global_name: 'Stale pending trait',
+				password: 'approving-since-1999',
+				date_of_birth: '2000-01-01',
+				consent: true,
+			})
+			.execute();
+		const user = await getUserRepository().findUnique(createUserID(BigInt(pending.user_id)));
+		expect(user).not.toBeNull();
+		const traits = new Set(user!.traits);
+		traits.delete(REGISTRATION_PENDING_APPROVAL_TRAIT);
+		await getUserRepository().patchUpsert(user!.id, {traits: traits.size > 0 ? traits : null}, user!.toRow());
+
+		const decided = await createBuilder<PendingRegistrationListResponse>(harness, admin.token)
+			.patch(`/admin/instance/pending-registrations/${pending.user_id}`)
+			.body({status: 'rejected'})
+			.expect(HTTP_STATUS.OK)
+			.execute();
+
+		expect(decided.pending_registrations).toEqual([]);
+		const updated = await getUserRepository().findUnique(createUserID(BigInt(pending.user_id)));
+		expect(updated?.traits.has(REGISTRATION_PENDING_APPROVAL_TRAIT)).toBe(false);
+		expect(updated?.traits.has(REGISTRATION_REJECTED_TRAIT)).toBe(true);
 	});
 
 	it('joins the invited community on approval', async () => {

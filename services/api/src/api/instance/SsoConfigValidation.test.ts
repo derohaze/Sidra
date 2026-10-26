@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {isTestSsoProvider, normalizeAndValidateSsoConfig} from '@app/api/instance/SsoConfigValidation';
+import {
+	isTestSsoProvider,
+	normalizeAndValidateSsoConfig,
+	normalizeTrustedDomains,
+} from '@app/api/instance/SsoConfigValidation';
 import {InputValidationError} from '@sidra/errors/src/domains/core/InputValidationError';
 import {describe, expect, it} from 'vitest';
 
@@ -51,5 +55,36 @@ describe('normalizeAndValidateSsoConfig placeholder endpoints', () => {
 		await expect(
 			normalizeAndValidateSsoConfig(ssoConfig({authorizationUrl: null}), {testModeEnabled: false}),
 		).rejects.toBeInstanceOf(InputValidationError);
+	});
+});
+
+describe('normalizeTrustedDomains', () => {
+	it('normalizes IDNs and wildcard domains and removes duplicates', () => {
+		expect(
+			normalizeTrustedDomains(
+				[' EXAMPLE.com ', '*.example.com', 'bücher.example', 'example.com'],
+				'app_public.branding.trusted_domains',
+			),
+		).toEqual(['example.com', '*.example.com', 'xn--bcher-kva.example']);
+	});
+
+	it.each([
+		'https://example.com',
+		'user@example.com',
+		'example.com/path',
+		'127.0.0.1',
+		'*.com',
+		'bad.*.example.com',
+	])('rejects unsafe entry %s', (domain) => {
+		expect(() => normalizeTrustedDomains([domain], 'app_public.branding.trusted_domains')).toThrow(
+			InputValidationError,
+		);
+	});
+
+	it('limits the list size and entry length', () => {
+		expect(() => normalizeTrustedDomains(Array.from({length: 51}, (_, index) => `host${index}.example`), 'domains')).toThrow(
+			InputValidationError,
+		);
+		expect(() => normalizeTrustedDomains([`${'a'.repeat(250)}.example`], 'domains')).toThrow(InputValidationError);
 	});
 });

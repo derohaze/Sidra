@@ -109,6 +109,7 @@ const {getDesktopDownloadArch} = await import('@electron/main/ShellDownloadForma
 const {BUILD_CHANNEL} = await import('@electron/common/BuildChannel');
 const {decideShellUpdatePlan, resolveShellUpdatePlan} = await import('@electron/main/ShellUpdateCapability');
 const {DOWNLOAD_PAGE_URL} = await import('@electron/main/UpdaterDownloads');
+const {newestFlathubReleaseVersion} = await import('@electron/main/Updater');
 const {armBlockedShellUpdate} = await import('@electron/main/ShellUpdateSplash');
 
 const APPIMAGE_TARGET = {
@@ -136,6 +137,7 @@ function planFor(runtime) {
 		packaged: true,
 		portable: false,
 		flatpak: false,
+		flatpakFromSidraRepository: false,
 		appImage: null,
 		platform: 'linux',
 		...runtime,
@@ -149,7 +151,14 @@ describe('shell update capability', () => {
 			reason: 'unpackaged',
 		});
 		assert.deepEqual(planFor({portable: true, platform: 'win32'}), {capability: 'manual-download', reason: 'platform'});
-		assert.deepEqual(planFor({flatpak: true, platform: 'linux'}), {capability: 'managed-package'});
+		assert.deepEqual(planFor({flatpak: true, platform: 'linux'}), {
+			capability: 'managed-package',
+			releaseFeed: 'flathub',
+		});
+		assert.deepEqual(planFor({flatpak: true, flatpakFromSidraRepository: true, platform: 'linux'}), {
+			capability: 'managed-package',
+			releaseFeed: 'sidra',
+		});
 		assert.deepEqual(planFor({platform: 'win32'}), {capability: 'self-update', updater: 'velopack'});
 		assert.deepEqual(planFor({platform: 'darwin'}), {capability: 'self-update', updater: 'electron'});
 		assert.deepEqual(planFor({platform: 'linux', appImage: APPIMAGE_TARGET}), {
@@ -157,7 +166,7 @@ describe('shell update capability', () => {
 			updater: 'appimage',
 			target: APPIMAGE_TARGET,
 		});
-		assert.deepEqual(planFor({platform: 'linux'}), {capability: 'managed-package'});
+		assert.deepEqual(planFor({platform: 'linux'}), {capability: 'managed-package', releaseFeed: 'sidra'});
 		assert.deepEqual(planFor({platform: 'freebsd'}), {capability: 'manual-download', reason: 'platform'});
 	});
 
@@ -168,10 +177,13 @@ describe('shell update capability', () => {
 			{platform: 'linux', portable: true},
 			{platform: 'linux', portable: true, appImage: APPIMAGE_TARGET},
 			{platform: 'linux', appImage: null},
-			{platform: 'linux', flatpak: true},
 		]) {
-			assert.deepEqual(planFor(runtime), {capability: 'managed-package'}, JSON.stringify(runtime));
+			assert.deepEqual(planFor(runtime), {capability: 'managed-package', releaseFeed: 'sidra'}, JSON.stringify(runtime));
 		}
+		assert.deepEqual(planFor({platform: 'linux', flatpak: true}), {
+			capability: 'managed-package',
+			releaseFeed: 'flathub',
+		});
 		for (const platform of ['win32', 'darwin']) {
 			assert.deepEqual(planFor({platform, portable: true}), {capability: 'manual-download', reason: 'platform'});
 		}
@@ -191,9 +203,13 @@ describe('shell update capability', () => {
 	});
 
 	test('a store runtime outranks a portable marker, so a sandboxed install is never offered a deb or rpm it cannot apply', () => {
-		assert.deepEqual(planFor({portable: true, flatpak: true, platform: 'linux'}), {capability: 'managed-package'});
+		assert.deepEqual(planFor({portable: true, flatpak: true, platform: 'linux'}), {
+			capability: 'managed-package',
+			releaseFeed: 'flathub',
+		});
 		assert.deepEqual(planFor({portable: true, appImage: APPIMAGE_TARGET, platform: 'linux'}), {
 			capability: 'managed-package',
+			releaseFeed: 'sidra',
 		});
 		assert.deepEqual(planFor({packaged: false, flatpak: true, platform: 'linux'}), {
 			capability: 'manual-download',
@@ -209,10 +225,29 @@ describe('shell update capability', () => {
 				packaged: true,
 				portable: false,
 				flatpak: false,
+				flatpakFromSidraRepository: false,
 				appImage: null,
 				platform: process.platform,
 			}),
 		);
+	});
+});
+
+describe('Flathub release versions', () => {
+	test('selects the newest valid semantic version and ignores malformed release entries', () => {
+		assert.equal(
+			newestFlathubReleaseVersion({
+				releases: [
+					{version: '2026.9.0'},
+					{version: 'not-a-version'},
+					{version: '2026.10.0'},
+					{version: null},
+				],
+			}),
+			'2026.10.0',
+		);
+		assert.equal(newestFlathubReleaseVersion({releases: []}), null);
+		assert.equal(newestFlathubReleaseVersion({}), null);
 	});
 });
 

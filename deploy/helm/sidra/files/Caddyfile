@@ -2,8 +2,17 @@
 	servers {
 		trusted_proxies static {$SIDRA_EDGE_TRUSTED_PROXIES:private_ranges}
 		trusted_proxies_strict
+		protocols {$SIDRA_EDGE_PROTOCOLS:h1 h2 h3}
 	}
 	{$SIDRA_EDGE_GLOBAL_OPTIONS}
+}
+
+(upstream) {
+	reverse_proxy {args[0]} {
+		header_up X-Forwarded-For {client_ip}
+		header_up X-Real-IP {client_ip}
+		header_up -Forwarded
+	}
 }
 
 {$SIDRA_EDGE_SITE_ADDRESS} {
@@ -12,7 +21,7 @@
 	route {
 		@admin host {$SIDRA_ADMIN_DOMAIN}
 		handle @admin {
-			reverse_proxy {$SIDRA_ADMIN_UPSTREAM:admin:3020}
+			import upstream {$SIDRA_ADMIN_UPSTREAM:admin:3020}
 		}
 
 		handle /_health {
@@ -20,48 +29,48 @@
 		}
 
 		handle_path /api/* {
-			reverse_proxy api:8080
+			import upstream api:8080
 		}
 
 		handle /gateway {
 			rewrite * /
-			reverse_proxy gateway:8080
+			import upstream gateway:8080
 		}
 
 		handle_path /gateway/* {
-			reverse_proxy gateway:8080
+			import upstream gateway:8080
 		}
 
 		handle_path /media/* {
-			reverse_proxy media-proxy:8080
+			import upstream media-proxy:8080
 		}
 
 		handle_path /livekit/* {
-			reverse_proxy livekit:7880
+			import upstream livekit:7880
 		}
 
 		# Sidra sidecar (services/profile/service): profile effects and other Sidra-only per-user state.
 		handle_path /sidra/* {
-			reverse_proxy sidra-svc:3000
+			import upstream sidra-svc:3000
 		}
 
 		@staticAssets path /web/* /emoji/* /libs/* /avatars/* /app-badges/* /desktop/*
 		handle @staticAssets {
-			reverse_proxy static-proxy:8080
+			import upstream static-proxy:8080
 		}
 
 		handle /.well-known/sidra {
-			reverse_proxy api:8080
+			import upstream api:8080
 		}
 
 		handle {
-			reverse_proxy app-proxy:8080
+			import upstream app-proxy:8080
 		}
 	}
 }
 
 :8088 {
 	handle /.well-known/sidra {
-		reverse_proxy api:8080
+		import upstream api:8080
 	}
 }

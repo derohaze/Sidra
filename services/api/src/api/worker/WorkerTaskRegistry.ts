@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import applicationProcessDeletion from '@app/api/worker/tasks/ApplicationProcessDeletion';
+import backfillDeletedUsers from '@app/api/worker/tasks/BackfillDeletedUsers';
 import bulkAddGuildMembers from '@app/api/worker/tasks/admin_bulk/BulkAddGuildMembers';
 import bulkBanFileShas from '@app/api/worker/tasks/admin_bulk/BulkBanFileShas';
 import bulkDeleteMessagesForUsers from '@app/api/worker/tasks/admin_bulk/BulkDeleteMessagesForUsers';
@@ -69,6 +70,7 @@ import type {WorkerTaskHandler} from '@pkgs/worker/src/contracts/WorkerTask';
 
 export const workerTasks: Record<WorkerTaskName, WorkerTaskHandler> = {
 	applicationProcessDeletion,
+	backfillDeletedUsers,
 	archiveInactiveThreads,
 	deleteChannelThreads,
 	removeThreadMembershipsForGuildMember,

@@ -22,6 +22,7 @@ pub struct DecisionSubmission {
 pub struct ClosureRequest {
     pub basis: generated_types::ModerationBasis,
     pub days_until_deletion: u32,
+    pub immediate: bool,
     pub remove_evidence: bool,
     pub block_networks: Option<generated_types::NetworkBlockRequest>,
     pub replace_pending_deletion_at: Option<chrono::DateTime<chrono::Utc>>,
@@ -97,6 +98,7 @@ impl AdminApiClient {
             )
             .map_err(ApiError::Parse)?
             .into(),
+            immediate: request.immediate.then_some(true),
             remove_evidence: request.remove_evidence.then_some(true),
             replace_pending_deletion_at: request.replace_pending_deletion_at,
         };

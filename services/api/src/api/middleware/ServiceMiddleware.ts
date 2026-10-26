@@ -614,7 +614,11 @@ class RequestServices implements RequestScopedServices {
 	}
 
 	get connectionService(): ConnectionService {
-		this.cachedConnectionService ??= new ConnectionService(getConnectionRepository(), this.gatewayService);
+		this.cachedConnectionService ??= new ConnectionService(
+			getConnectionRepository(),
+			this.gatewayService,
+			getUnfurlerService(),
+		);
 		return this.cachedConnectionService;
 	}
 
@@ -931,7 +935,7 @@ export const ServiceMiddleware = createMiddleware<HonoEnv>(async (ctx, next) => 
 	ctx.set('sudoModeValid', false);
 	getVirusScanServiceInstance();
 	await ensureVoiceResourcesInitialized();
-	const blueskyOAuthService = await resolveBlueskyOAuthService(getInstanceConfigRepository());
+	const blueskyOAuthService = await resolveBlueskyOAuthService(getUnfurlerService(), getInstanceConfigRepository());
 	installLazyServices(ctx, new RequestServices(apiContext, blueskyOAuthService, ctx.get('requestCache')));
 	await next();
 });

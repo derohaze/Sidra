@@ -9,12 +9,12 @@ use axum::{
     http::{Method, Request, StatusCode, Uri, header},
     response::{IntoResponse, Response},
 };
+use serde_json::{Value, json};
 use sidra_admin::{
     build_router,
     config::{AdminConfig, ProxyConfig},
     session,
 };
-use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 use tokio::net::TcpListener;
 use tower::ServiceExt;
@@ -27,6 +27,7 @@ const RESET_URL: &str = "https://chat.example.test/reset#token=one-time-reset-to
 #[derive(Clone)]
 struct MockApi {
     account_identity: &'static str,
+    emails_enabled: bool,
     admin_acls: Vec<&'static str>,
     requests: Arc<Mutex<Vec<String>>>,
 }
@@ -57,6 +58,27 @@ async fn an_htmx_reset_link_request_gets_only_the_result_fragment() {
     assert!(body.contains(&format!(r#"data-copy-value="{RESET_URL}""#)));
     assert!(!body.contains("<html"));
     assert!(!body.contains("Create Password Reset Link"));
+}
+
+#[tokio::test]
+async fn an_email_instance_without_delivery_offers_an_admin_reset_link() {
+    let app = setup_with_email_delivery(true, "email", false, vec!["*"]).await;
+    let page = get(&app, &format!("/users/{TARGET_ID}?tab=account")).await;
+    assert!(page.contains("Create Password Reset Link"));
+    assert!(!page.contains("Send Password Reset"));
+
+    let csrf_token = csrf_token(&app).await;
+    let (status, body) = post_form(
+        &app,
+        &format!("/users/{TARGET_ID}?action=create_password_reset_link&tab=account"),
+        &format!("_csrf={csrf_token}"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains(&format!(r#"data-copy-value="{RESET_URL}""#)));
+    assert!(app.saw(&format!(
+        "POST /admin/users/{TARGET_ID}/password-reset-link"
+    )));
 }
 
 #[tokio::test]
@@ -107,6 +129,8 @@ async fn the_revoke_recovery_kit_action_needs_its_acl_and_a_username_instance() 
     let email = setup(true, "email", vec!["*"]).await;
     let page = get(&email, &format!("/users/{TARGET_ID}?tab=account")).await;
     assert!(!page.contains("Revoke Recovery Kit"));
+    assert!(!page.contains("Create Password Reset Link"));
+    assert!(page.contains("Send Password Reset"));
 }
 
 #[tokio::test]
@@ -139,9 +163,19 @@ async fn setup(
     account_identity: &'static str,
     admin_acls: Vec<&'static str>,
 ) -> TestApp {
+    setup_with_email_delivery(self_hosted, account_identity, true, admin_acls).await
+}
+
+async fn setup_with_email_delivery(
+    self_hosted: bool,
+    account_identity: &'static str,
+    emails_enabled: bool,
+    admin_acls: Vec<&'static str>,
+) -> TestApp {
     let requests = Arc::new(Mutex::new(Vec::new()));
     let api_endpoint = spawn_mock_api(MockApi {
         account_identity,
+        emails_enabled,
         admin_acls,
         requests: Arc::clone(&requests),
     })
@@ -273,7 +307,8 @@ async fn mock_api(State(mock): State<MockApi>, method: Method, uri: Uri) -> Resp
         (Method::GET, "/.well-known/sidra") => Json(json!({
             "features": {
                 "premium_enabled": false,
-                "account_identity": mock.account_identity
+                "account_identity": mock.account_identity,
+                "emails_enabled": mock.emails_enabled
             }
         }))
         .into_response(),
@@ -324,6 +359,8 @@ fn user(id: &str, username: &str, acls: &[&str]) -> Value {
         "premium_until": null,
         "premium_grace_ends_at": null,
         "premium_lifetime_sequence": null,
+        "has_password": true,
+        "claimed": true,
         "has_totp": false,
         "authenticator_types": [],
         "temp_banned_until": null,
@@ -348,6 +385,7 @@ fn test_config(api_endpoint: String, self_hosted: bool) -> AdminConfig {
         secret_key_base: SECRET_KEY.to_owned(),
         base_path: String::new(),
         api_endpoint,
+        api_public_endpoint: String::new(),
         media_endpoint: "https://media.example.test".to_owned(),
         static_cdn_endpoint: "https://static.example.test".to_owned(),
         reports_bucket_origin: String::new(),

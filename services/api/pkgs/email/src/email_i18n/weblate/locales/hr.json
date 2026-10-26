@@ -77,7 +77,7 @@
 	},
 	"password_reset": {
 		"subject": "Poništi svoju lozinku za {product_name}",
-		"body": "Pozdrav {username},\n\nPrimili smo tvoj zahtjev za poništavanje lozinke za {product_name}. Upotrijebi poveznicu ispod za postavljanje nove lozinke:\n\n{resetUrl}\n\nAko ovaj zahtjev ne dolazi od tebe, slobodno zanemari ovu e-poštu.\n\nOva poveznica vrijedi 1 sat.\n\n– Tim {product_name}a"
+		"body": "Pozdrav {username},\n\nPrimili smo tvoj zahtjev za poništavanje lozinke za {product_name}. Upotrijebi poveznicu ispod za postavljanje nove lozinke:\n\n{resetUrl}\n\n{ipAddress, select, null {} other {IP adresa: {ipAddress}\nLokacija: {location}}}\n\nAko ovaj zahtjev ne dolazi od tebe, slobodno zanemari ovu e-poštu.\n\nOva poveznica vrijedi 1 sat.\n\n– Tim {product_name}a"
 	},
 	"report_received": {
 		"subject": "Primili smo tvoju prijavu na platformi {product_name}",

@@ -11,17 +11,18 @@ use crate::{
             CreateRegistrationUrlRequest, DomainMigrationConfigUpdateRequest,
             EXPERIMENT_MAX_ROLLOUT_COUNTRY_CODES, EXPERIMENT_MAX_TARGETED_USERS,
             ExperimentDeliveryConfigUpdateRequest, GatewayRolloutConfigUpdateRequest,
-            GatewayRolloutMode, InstanceAttachmentDecayUpdateRequest,
-            InstanceBlueskyIntegrationUpdateRequest, InstanceBlueskyKeyIntegrationUpdateRequest,
-            InstanceConfigUpdateRequest, InstanceEmailIntegrationUpdateRequest,
-            InstanceEmailSmtpIntegrationUpdateRequest, InstanceEmailSmtpTestResponse,
-            InstanceGifIntegrationUpdateRequest, InstanceIntegrationsUpdateRequest,
-            InstanceMediaUpdateRequest, InstancePolicyUpdateRequest,
+            GatewayRolloutMode, InstanceAccountsConfigUpdateRequest,
+            InstanceAttachmentDecayUpdateRequest, InstanceBlueskyIntegrationUpdateRequest,
+            InstanceBlueskyKeyIntegrationUpdateRequest, InstanceConfigUpdateRequest,
+            InstanceEmailIntegrationUpdateRequest, InstanceEmailSmtpIntegrationUpdateRequest,
+            InstanceEmailSmtpTestResponse, InstanceGifIntegrationUpdateRequest,
+            InstanceIntegrationsUpdateRequest, InstanceMediaUpdateRequest,
+            InstanceNoticeUpdateRequest, InstancePolicyUpdateRequest,
             InstanceRegistrationConfigUpdateRequest, InstanceServicesUpdateRequest,
             InstanceYoutubeIntegrationUpdateRequest, LimitConfigUpdateRequest, LimitKeyMetadata,
             LimitRule, LimitRuleFilters, PremiumMode, PushRelayConfigUpdateRequest,
-            RegistrationMode, SsoConfigUpdateRequest, VOICE_P2P_MAX_PARTICIPANTS_RANGE,
-            VoiceE2eeScope, VoiceP2pConfigUpdateRequest,
+            RegistrationMode, SsoConfigUpdateRequest, SsoGroupRoleMapping,
+            VOICE_P2P_MAX_PARTICIPANTS_RANGE, VoiceE2eeScope, VoiceP2pConfigUpdateRequest,
         },
     },
     config::AdminConfig,
@@ -44,6 +45,7 @@ use maud::Markup;
 use serde::Deserialize;
 
 const BRANDING_ASSET_FORM_BYTES: usize = BRANDING_ASSET_MAX_IMAGE_CHARS * 3 + 64 * 1024;
+const CUSTOM_CSS_MAX_CHARS: usize = 32_768;
 
 #[derive(Deserialize)]
 pub struct ActionQuery {
@@ -180,10 +182,10 @@ pub async fn instance_config_post(
     let client = AdminApiClient::new(state.http_client(), config, &auth.0.session);
     let action = aq.action.as_deref().unwrap_or("");
     let flash = match action {
-        "update_sso" => {
-            let update = build_sso_update(&form);
-            instance_config_result(client.update_instance_config(&update).await)
-        }
+        "update_sso" => match build_sso_update(&form) {
+            Ok(update) => instance_config_result(client.update_instance_config(&update).await),
+            Err(error) => FlashData::error(error),
+        },
         "update_gateway_rollout" => {
             let update = build_gateway_rollout_update(&form);
             instance_config_result(client.update_instance_config(&update).await)
@@ -192,10 +194,27 @@ pub async fn instance_config_post(
             let update = build_registration_update(&form);
             instance_config_result(client.update_instance_config(&update).await)
         }
-        "update_app_public" => {
-            let update = build_app_public_update(&form);
-            instance_config_result(client.update_instance_config(&update).await)
-        }
+        "update_accounts" => match form
+            .parse_u32("accounts_inactivity_deletion_threshold_days")
+            .filter(|days| (1..=3650).contains(days))
+        {
+            Some(days) => {
+                let update = InstanceConfigUpdateRequest {
+                    accounts: Some(InstanceAccountsConfigUpdateRequest {
+                        inactivity_deletion_threshold_days: Some(days),
+                    }),
+                    ..Default::default()
+                };
+                instance_config_result(client.update_instance_config(&update).await)
+            }
+            None => FlashData::error("Choose an inactivity threshold between 1 and 3650 days"),
+        },
+        "update_app_public" => match build_app_public_update(&form) {
+            Ok(update) => instance_config_result(client.update_instance_config(&update).await),
+            Err(message) => {
+                FlashData::error(message.clone()).with_field_error("app_custom_css", message)
+            }
+        },
         "update_app_legal" => {
             let update = build_app_legal_update(&form);
             instance_config_result(client.update_instance_config(&update).await)
@@ -210,6 +229,10 @@ pub async fn instance_config_post(
             remember_premium_branding(&state, &result);
             instance_config_result(result)
         }
+        "update_notice" => match build_notice_update(&form) {
+            Ok(update) => instance_config_result(client.update_instance_config(&update).await),
+            Err(error) => FlashData::error(error),
+        },
         "update_integrations" => {
             let update = build_integrations_update(&form);
             instance_config_result(client.update_instance_config(&update).await)
@@ -445,6 +468,17 @@ fn instance_config_result<T>(result: Result<T, crate::api::client::ApiError>) ->
         Ok(_) => FlashData::success("Instance config updated"),
         Err(error) => {
             tracing::warn!(%error, "admin API request failed: update instance config");
+            if matches!(
+                &error,
+                crate::api::client::ApiError::Http { status: 409, .. }
+            ) {
+                return FlashData::error(
+                    "Instance settings changed while you were editing. Reload the page and try again.",
+                );
+            }
+            if let Some((field, message)) = error.validation_field_error() {
+                return FlashData::error(message.clone()).with_field_error(&field, message);
+            }
             match super::billing_actions::validation_message(&error) {
                 Some(message) => {
                     FlashData::error(format!("Failed to update instance config: {message}"))
@@ -467,7 +501,53 @@ fn smtp_test_flash(response: InstanceEmailSmtpTestResponse) -> FlashData {
     ))
 }
 
-fn build_sso_update(form: &MultiValueForm) -> InstanceConfigUpdateRequest {
+fn parse_sso_group_role_mappings(value: &str) -> Result<Vec<SsoGroupRoleMapping>, String> {
+    let mut mappings: Vec<SsoGroupRoleMapping> = Vec::new();
+    for (index, line) in value.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let Some((group, role_id)) = line.split_once('=') else {
+            return Err(format!(
+                "SSO role mapping {} must use group=role_id",
+                index + 1
+            ));
+        };
+        let group = group.trim();
+        let role_id = role_id.trim();
+        if group.is_empty() || group.len() > 128 {
+            return Err(format!(
+                "SSO role mapping {} needs a group name of 1 to 128 characters",
+                index + 1
+            ));
+        }
+        if role_id.is_empty()
+            || role_id.len() > 20
+            || !role_id.bytes().all(|byte| byte.is_ascii_digit())
+        {
+            return Err(format!(
+                "SSO role mapping {} needs a role ID with 1 to 20 decimal digits",
+                index + 1
+            ));
+        }
+        if mappings.iter().any(|mapping| mapping.group == group) {
+            return Err(format!(
+                "SSO role group \"{group}\" is listed more than once"
+            ));
+        }
+        if mappings.len() == 100 {
+            return Err("SSO role mappings can contain at most 100 entries".to_owned());
+        }
+        mappings.push(SsoGroupRoleMapping {
+            group: group.to_owned(),
+            role_id: role_id.to_owned(),
+        });
+    }
+    Ok(mappings)
+}
+
+fn build_sso_update(form: &MultiValueForm) -> Result<InstanceConfigUpdateRequest, String> {
     let flag = |key: &str| form.bool_value(key);
     let get = |key: &str| Some(form.clean(key));
     let new_secret = form.clean("sso_client_secret");
@@ -480,12 +560,20 @@ fn build_sso_update(form: &MultiValueForm) -> InstanceConfigUpdateRequest {
     } else {
         None
     };
-    InstanceConfigUpdateRequest {
+    Ok(InstanceConfigUpdateRequest {
         sso: Some(SsoConfigUpdateRequest {
             enabled: Some(flag("sso_enabled")),
             enforced: Some(flag("sso_enforced")),
             auto_provision: Some(flag("sso_auto_provision")),
             display_name: get("sso_display_name"),
+            button_label: get("sso_button_label"),
+            groups_claim: Some(
+                form.clean("sso_groups_claim")
+                    .unwrap_or_else(|| "groups".to_owned()),
+            ),
+            group_role_mappings: Some(parse_sso_group_role_mappings(
+                form.first("sso_group_role_mappings").unwrap_or_default(),
+            )?),
             issuer: get("sso_issuer"),
             authorization_url: get("sso_authorization_url"),
             token_url: get("sso_token_url"),
@@ -498,7 +586,7 @@ fn build_sso_update(form: &MultiValueForm) -> InstanceConfigUpdateRequest {
             redirect_uri: None,
         }),
         ..Default::default()
-    }
+    })
 }
 
 fn build_gateway_rollout_update(form: &MultiValueForm) -> InstanceConfigUpdateRequest {
@@ -805,9 +893,18 @@ fn build_registration_update(form: &MultiValueForm) -> InstanceConfigUpdateReque
     }
 }
 
-fn build_app_public_update(form: &MultiValueForm) -> InstanceConfigUpdateRequest {
+fn build_app_public_update(form: &MultiValueForm) -> Result<InstanceConfigUpdateRequest, String> {
+    let custom_css = form
+        .first("app_custom_css")
+        .map(|css| {
+            if css.encode_utf16().count() > CUSTOM_CSS_MAX_CHARS {
+                return Err("Custom CSS must be 32,768 characters or fewer".to_owned());
+            }
+            Ok((!css.is_empty()).then(|| css.to_owned()))
+        })
+        .transpose()?;
     let optional = |key: &str| Some(form.clean(key));
-    InstanceConfigUpdateRequest {
+    Ok(InstanceConfigUpdateRequest {
         app_public: Some(AppPublicConfigUpdateRequest {
             branding: Some(AppBrandingConfigUpdateRequest {
                 product_name: form.clean("app_product_name"),
@@ -819,6 +916,10 @@ fn build_app_public_update(form: &MultiValueForm) -> InstanceConfigUpdateRequest
                 theme_color: optional("app_theme_color"),
                 status_page_url: optional("app_status_page_url"),
                 status_page_incident_history_url: optional("app_status_page_incident_history_url"),
+                custom_css,
+                trusted_domains: form
+                    .contains_key("app_trusted_domains")
+                    .then(|| form.list_values("app_trusted_domains")),
                 ..Default::default()
             }),
             setup: Some(AppSetupConfigUpdateRequest {
@@ -828,7 +929,7 @@ fn build_app_public_update(form: &MultiValueForm) -> InstanceConfigUpdateRequest
             registration: None,
         }),
         ..Default::default()
-    }
+    })
 }
 
 fn build_app_legal_update(form: &MultiValueForm) -> InstanceConfigUpdateRequest {
@@ -862,12 +963,80 @@ fn build_app_registration_update(form: &MultiValueForm) -> InstanceConfigUpdateR
     }
 }
 
+const NOTICE_MAX_CHARS: usize = 1000;
+const LOCAL_MINUTE_TIMESTAMP_LEN: usize = 16;
+
+fn parse_notice_time(form: &MultiValueForm, key: &str) -> Result<Option<String>, String> {
+    let Some(value) = form.clean(key) else {
+        return Ok(None);
+    };
+    let with_seconds = if value.len() == LOCAL_MINUTE_TIMESTAMP_LEN {
+        format!("{value}:00")
+    } else {
+        value
+    };
+    let format = time::format_description::parse_borrowed::<2>(
+        "[year]-[month]-[day]T[hour]:[minute]:[second]",
+    )
+    .map_err(|_| "Failed to read the notice time".to_owned())?;
+    let parsed = time::PrimitiveDateTime::parse(&with_seconds, &format)
+        .map_err(|_| "Enter the notice times as a date and time".to_owned())?;
+    parsed
+        .assume_utc()
+        .format(&time::format_description::well_known::Rfc3339)
+        .map(Some)
+        .map_err(|_| "Failed to format the notice time".to_owned())
+}
+
+fn build_notice_update(form: &MultiValueForm) -> Result<InstanceConfigUpdateRequest, String> {
+    let message = if form.bool_value("notice_clear") {
+        None
+    } else {
+        form.clean("notice_message")
+    };
+    if message
+        .as_ref()
+        .is_some_and(|value| value.chars().count() > NOTICE_MAX_CHARS)
+    {
+        return Err("The notice must be 1000 characters or fewer".to_owned());
+    }
+    let url = form.clean("notice_url");
+    if url
+        .as_deref()
+        .is_some_and(|value| !value.starts_with("https://") && !value.starts_with("http://"))
+    {
+        return Err("The notice link must start with https:// or http://".to_owned());
+    }
+    let starts_at = parse_notice_time(form, "notice_starts_at")?;
+    let ends_at = parse_notice_time(form, "notice_ends_at")?;
+    if let (Some(start), Some(end)) = (&starts_at, &ends_at)
+        && end <= start
+    {
+        return Err("The notice must end after it starts".to_owned());
+    }
+    Ok(InstanceConfigUpdateRequest {
+        notice: Some(InstanceNoticeUpdateRequest {
+            message,
+            url,
+            starts_at,
+            ends_at,
+        }),
+        ..Default::default()
+    })
+}
+
 fn build_policy_update(form: &MultiValueForm) -> InstanceConfigUpdateRequest {
     let direct_messages_disabled = form
         .first("policy_direct_messages_disabled")
         .map(|value| value == "true");
+    let friends_disabled = form
+        .first("policy_friends_disabled")
+        .map(|value| value == "true");
     let guild_create_access = form
         .first("policy_guild_create_access")
+        .map(|value| value == "true");
+    let personal_notes_enabled = form
+        .first("policy_personal_notes_enabled")
         .map(|value| value == "true");
     let premium_mode = match form.first("policy_premium_mode") {
         Some("mirror") => Some(PremiumMode::Mirror),
@@ -880,7 +1049,9 @@ fn build_policy_update(form: &MultiValueForm) -> InstanceConfigUpdateRequest {
             single_community_enabled: None,
             single_community_name: None,
             direct_messages_disabled,
+            friends_disabled,
             guild_create_access,
+            personal_notes_enabled,
             premium_mode,
             services,
         }),
@@ -1324,6 +1495,90 @@ mod tests {
     use super::*;
 
     #[test]
+    fn build_app_public_update_preserves_custom_css_and_clears_an_empty_field() {
+        let css = ":root { --sidra-brand: #4641d9; }\n";
+        let form = MultiValueForm::parse(
+            b"app_custom_css=%3Aroot+%7B+--sidra-brand%3A+%234641d9%3B+%7D%0A",
+        );
+        let request = build_app_public_update(&form).expect("valid custom CSS");
+        let branding = request
+            .app_public
+            .expect("app public update")
+            .branding
+            .expect("branding update");
+        assert_eq!(branding.custom_css, Some(Some(css.to_owned())));
+        assert_eq!(
+            serde_json::to_value(&branding).expect("serialize branding update")["custom_css"],
+            css
+        );
+
+        let cleared = build_app_public_update(&MultiValueForm::parse(b"app_custom_css="))
+            .expect("empty CSS clears the setting");
+        let branding = cleared
+            .app_public
+            .expect("app public update")
+            .branding
+            .expect("branding update");
+        assert_eq!(branding.custom_css, Some(None));
+
+        let absent = build_app_public_update(&MultiValueForm::parse(b""))
+            .expect("an absent field leaves the setting unchanged");
+        let branding = absent
+            .app_public
+            .expect("app public update")
+            .branding
+            .expect("branding update");
+        assert_eq!(branding.custom_css, None);
+    }
+
+    #[test]
+    fn build_app_public_update_enforces_custom_css_utf16_limit() {
+        let maximum = format!("app_custom_css={}", "😀".repeat(16_384));
+        assert!(build_app_public_update(&MultiValueForm::parse(maximum.as_bytes())).is_ok());
+
+        let over_limit = format!("app_custom_css={}", "😀".repeat(16_385));
+        assert_eq!(
+            build_app_public_update(&MultiValueForm::parse(over_limit.as_bytes())).err(),
+            Some("Custom CSS must be 32,768 characters or fewer".to_owned())
+        );
+    }
+
+    #[test]
+    fn build_app_public_update_preserves_and_clears_trusted_domains() {
+        let form = MultiValueForm::parse(
+            b"app_trusted_domains=example.com%0A*.example.com",
+        );
+        let request = build_app_public_update(&form).expect("valid trusted domains");
+        let branding = request
+            .app_public
+            .expect("app public update")
+            .branding
+            .expect("branding update");
+        assert_eq!(
+            branding.trusted_domains,
+            Some(vec!["example.com".to_owned(), "*.example.com".to_owned()])
+        );
+
+        let cleared = build_app_public_update(&MultiValueForm::parse(b"app_trusted_domains="))
+            .expect("empty trusted domains clears the setting");
+        let branding = cleared
+            .app_public
+            .expect("app public update")
+            .branding
+            .expect("branding update");
+        assert_eq!(branding.trusted_domains, Some(Vec::new()));
+
+        let absent = build_app_public_update(&MultiValueForm::parse(b""))
+            .expect("an absent field leaves the setting unchanged");
+        let branding = absent
+            .app_public
+            .expect("app public update")
+            .branding
+            .expect("branding update");
+        assert_eq!(branding.trusted_domains, None);
+    }
+
+    #[test]
     fn build_app_legal_update_sends_the_guidelines_url_and_clears_blank_fields() {
         let form = MultiValueForm::parse(
             b"app_terms_url=+https%3A%2F%2Fexample.com%2Fterms+&app_privacy_url=&app_guidelines_url=https%3A%2F%2Fexample.com%2Frules",
@@ -1420,14 +1675,32 @@ mod tests {
     #[test]
     fn build_sso_update_keeps_repeated_allowed_domains() {
         let form = MultiValueForm::parse(
-            b"sso_enabled=true&sso_auto_provision=on&sso_allowed_domains%5B%5D=example.com&sso_allowed_domains%5B%5D=example.org&sso_display_name= Sidra ",
+            b"sso_enabled=true&sso_auto_provision=on&sso_allowed_domains%5B%5D=example.com&sso_allowed_domains%5B%5D=example.org&sso_display_name= Sidra &sso_button_label= Continue%20with%20Sidra &sso_groups_claim=memberOf&sso_group_role_mappings=admins%3D123456789012345678%0Amoderators%3D234567890123456789",
         );
-        let request = build_sso_update(&form);
+        let request = build_sso_update(&form).unwrap();
         let sso = request.sso.expect("sso update");
         assert_eq!(sso.enabled, Some(true));
         assert_eq!(sso.enforced, Some(false));
         assert_eq!(sso.auto_provision, Some(true));
         assert_eq!(sso.display_name, Some(Some("Sidra".to_owned())));
+        assert_eq!(
+            sso.button_label,
+            Some(Some("Continue with Sidra".to_owned()))
+        );
+        assert_eq!(sso.groups_claim.as_deref(), Some("memberOf"));
+        assert_eq!(
+            sso.group_role_mappings.unwrap(),
+            vec![
+                SsoGroupRoleMapping {
+                    group: "admins".to_owned(),
+                    role_id: "123456789012345678".to_owned(),
+                },
+                SsoGroupRoleMapping {
+                    group: "moderators".to_owned(),
+                    role_id: "234567890123456789".to_owned(),
+                },
+            ]
+        );
         assert_eq!(
             sso.allowed_domains,
             Some(vec!["example.com".to_owned(), "example.org".to_owned()])
@@ -1439,8 +1712,10 @@ mod tests {
         let form = MultiValueForm::parse(
             b"sso_enabled=true&sso_auto_provision=on&sso_allowed_domains=example.com%0Aexample.org%2Cexample.net",
         );
-        let request = build_sso_update(&form);
+        let request = build_sso_update(&form).unwrap();
         let sso = request.sso.expect("sso update");
+        assert_eq!(sso.groups_claim.as_deref(), Some("groups"));
+        assert_eq!(sso.group_role_mappings.unwrap(), Vec::new());
         assert_eq!(
             sso.allowed_domains,
             Some(vec![
@@ -1449,6 +1724,12 @@ mod tests {
                 "example.net".to_owned()
             ])
         );
+    }
+
+    #[test]
+    fn build_sso_update_rejects_invalid_role_mapping_rows() {
+        let form = MultiValueForm::parse(b"sso_group_role_mappings=admins%3Dnot-a-role");
+        assert!(build_sso_update(&form).is_err());
     }
 
     #[test]
@@ -1694,6 +1975,89 @@ mod tests {
         assert_eq!(
             rule.filters.expect("filters").traits,
             vec!["trial".to_owned()]
+        );
+    }
+
+    #[test]
+    fn instance_config_validation_errors_keep_the_api_field_path() {
+        let error = crate::api::client::ApiError::Http {
+            status: 400,
+            message: serde_json::json!({
+                "errors": [{"path": "sso.issuer", "message": "Invalid issuer URL"}]
+            })
+            .to_string(),
+        };
+        let flash = instance_config_result::<()>(Err(error));
+        assert_eq!(flash.message, "Invalid issuer URL");
+        assert_eq!(
+            flash.field_error.as_ref().map(|field| field.field.as_str()),
+            Some("sso.issuer")
+        );
+    }
+
+    #[test]
+    fn stale_instance_config_writes_ask_the_admin_to_reload() {
+        let error = crate::api::client::ApiError::Http {
+            status: 409,
+            message: r#"{"code":"CONFLICT","message":"Instance config changed concurrently"}"#
+                .into(),
+        };
+        let flash = instance_config_result::<()>(Err(error));
+        assert_eq!(
+            flash.message,
+            "Instance settings changed while you were editing. Reload the page and try again."
+        );
+    }
+
+    #[test]
+    fn notice_form_parses_local_times_as_utc() {
+        let form = MultiValueForm::parse(
+            b"notice_message=Maintenance+tonight&notice_url=https%3A%2F%2Fstatus.example.com&notice_starts_at=2026-10-25T22%3A00&notice_ends_at=2026-10-25T23%3A00",
+        );
+        let request = build_notice_update(&form).expect("notice update");
+        let notice = request.notice.expect("notice section");
+        assert_eq!(notice.message, Some("Maintenance tonight".to_owned()));
+        assert_eq!(notice.url.as_deref(), Some("https://status.example.com"));
+        assert_eq!(notice.starts_at.as_deref(), Some("2026-10-25T22:00:00Z"));
+        assert_eq!(notice.ends_at.as_deref(), Some("2026-10-25T23:00:00Z"));
+    }
+
+    #[test]
+    fn notice_clear_sends_an_explicit_null_message() {
+        let form = MultiValueForm::parse(b"notice_clear=1&notice_message=Old+notice");
+        let request = build_notice_update(&form).expect("notice update");
+        assert_eq!(
+            request.notice.as_ref().expect("notice section").message,
+            None
+        );
+        let body = serde_json::to_value(&request).expect("serialize notice update");
+        assert_eq!(body["notice"]["message"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn notice_form_rejects_an_end_before_its_start() {
+        let form = MultiValueForm::parse(
+            b"notice_message=Bad+window&notice_starts_at=2026-10-25T23%3A00&notice_ends_at=2026-10-25T22%3A00",
+        );
+        assert_eq!(
+            build_notice_update(&form).err(),
+            Some("The notice must end after it starts".to_owned())
+        );
+    }
+
+    #[test]
+    fn notice_form_rejects_non_http_links_and_overlong_messages() {
+        let form = MultiValueForm::parse(b"notice_message=Notice&notice_url=javascript%3Aalert(1)");
+        assert_eq!(
+            build_notice_update(&form).err(),
+            Some("The notice link must start with https:// or http://".to_owned())
+        );
+
+        let long_message = format!("notice_message={}", "a".repeat(1001));
+        let form = MultiValueForm::parse(long_message.as_bytes());
+        assert_eq!(
+            build_notice_update(&form).err(),
+            Some("The notice must be 1000 characters or fewer".to_owned())
         );
     }
 }

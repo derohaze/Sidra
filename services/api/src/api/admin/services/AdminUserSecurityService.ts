@@ -370,7 +370,7 @@ export class AdminUserSecurityService {
 		await userRepository.createPasswordResetToken({
 			token_: token,
 			user_id: userId,
-			email: null,
+			email: user.email ?? null,
 		});
 		await auditService.createAuditLog({
 			adminUserId,
@@ -510,6 +510,9 @@ export class AdminUserSecurityService {
 			throw new UnknownUserError();
 		}
 		const assigned = resolveAssignedTraits(user.traits ?? [], data.traits);
+		if (Config.instance.selfHosted && data.traits.includes('premium')) {
+			assigned.add('premium');
+		}
 		const traitSet = assigned.size > 0 ? assigned : null;
 		const updatedUser = await userRepository.patchUpsert(
 			userId,

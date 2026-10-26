@@ -262,6 +262,10 @@ The admin dashboard sets its cookie flags from the scheme of this value. Over HT
 
 Defaults to an origin built from `SIDRA_PUBLIC_SCHEME`, `SIDRA_BASE_DOMAIN` and `SIDRA_PUBLIC_PORT`. The docs origin. Read by the docs server only, which the stack does not run, so Compose does not forward it.
 
+#### `SIDRA_DOCS_SEARCH_INDEXING`
+
+Defaults to `false` when unset. The public docs image sets it to `true`; a private docs deployment can set it to `false`. When enabled, `robots.txt` allows indexing and publishes the sitemap URL.
+
 #### `SIDRA_MARKETING_ENDPOINT`
 
 Defaults to the derived endpoint. The marketing origin. The second allowed CORS origin. Its hostname is extracted and matched. Compose forwards it from `.env`, and uses the public origin with no path when it is unset.
@@ -308,7 +312,7 @@ Defaults to the addresses Compose builds from `SIDRA_PUBLIC_SCHEME`, `SIDRA_DOMA
 
 #### `SIDRA_EDGE_TRUSTED_PROXIES`
 
-Default `private_ranges`. The peer addresses whose `X-Forwarded-For` header the edge trusts. [Trusted proxies](/operator/reverse-proxy/#trusted-proxies) lists the ranges and says when to change it.
+The bundled stack defaults to `127.0.0.1/32`; the proxy and tunnel overlays default to `private_ranges`. Use a space-separated list of IP addresses, CIDR ranges, and/or `private_ranges`. The edge trusts `X-Forwarded-For` only from these peers. [Trusted proxies](/operator/reverse-proxy/#trusted-proxies) lists the ranges and says when to change it.
 
 #### `SIDRA_EDGE_ENCODE`
 
@@ -1926,7 +1930,7 @@ All are optional.
 
 #### `SIDRA_CADDY_MEMORY_LIMIT`
 
-Default `256mb`. The ceiling for `edge`.
+Default `384mb`. The ceiling for `edge`.
 
 #### `SIDRA_POSTGRES_MEMORY_LIMIT`
 

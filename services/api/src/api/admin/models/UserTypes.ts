@@ -5,6 +5,8 @@ import {hasAdminACL} from '@app/api/middleware/AdminMiddleware';
 import type {User} from '@app/api/models/User';
 import type {UserRepository} from '@app/api/user/repositories/UserRepository';
 import {getIpAddressReverse, lookupGeoip} from '@app/api/utils/IpUtils';
+import {usesUsernameSignIn} from '@app/api/instance/AccountIdentityModeCache';
+import {instanceCollectsDateOfBirth} from '@app/api/instance/DateOfBirthCollectionCache';
 import {AdminACLs, filterKnownAdminACLs} from '@sidra/constants/src/AdminACLs';
 import {DeletionReasons} from '@sidra/constants/src/Core';
 import type {ValueOf} from '@sidra/constants/src/ValueOf';
@@ -16,6 +18,22 @@ const DELETION_REASON_CODES: ReadonlySet<number> = new Set(Object.values(Deletio
 
 function deletionReasonCode(code: number | null): ValueOf<typeof DeletionReasons> | null {
 	return code !== null && DELETION_REASON_CODES.has(code) ? (code as ValueOf<typeof DeletionReasons>) : null;
+}
+
+function accountTier(user: User): 'unclaimed' | 'unverified' | 'verified' {
+	if (user.isBot || user.isSystem || user.traits.has('sso')) return 'verified';
+	if (usesUsernameSignIn()) return user.isUnclaimedAccount() ? 'unclaimed' : 'verified';
+	if (user.email === null) return 'unclaimed';
+	return user.emailVerified ? 'verified' : 'unverified';
+}
+
+function dateOfBirthRequired(user: User): boolean {
+	return instanceCollectsDateOfBirth() && user.dateOfBirth === null && !user.isBot && !user.isSystem;
+}
+
+function visibleAccountTier(user: User, canViewEmail: boolean): UserAdminResponse['account_tier'] {
+	if (!canViewEmail && !usesUsernameSignIn()) return null;
+	return accountTier(user);
 }
 
 export async function mapUserToAdminResponse(
@@ -63,6 +81,8 @@ export async function mapUserToAdminResponse(
 		premium_until: user.premiumUntil?.toISOString() ?? null,
 		premium_grace_ends_at: user.premiumGraceEndsAt?.toISOString() ?? null,
 		premium_lifetime_sequence: user.premiumLifetimeSequence ?? null,
+		account_tier: visibleAccountTier(user, canViewEmail),
+		date_of_birth_required: dateOfBirthRequired(user),
 		temp_banned_until:
 			user.tempBannedUntil && user.tempBannedUntil.getTime() > Date.now() ? user.tempBannedUntil.toISOString() : null,
 		pending_deletion_at: user.pendingDeletionAt?.toISOString() ?? null,
@@ -76,6 +96,8 @@ export async function mapUserToAdminResponse(
 		acls: user.acls ? filterKnownAdminACLs(user.acls) : [],
 		traits: Array.from(user.traits).sort(),
 		has_totp: user.totpSecret !== null,
+		has_password: user.passwordHash !== null,
+		claimed: !user.isUnclaimedAccount(),
 		authenticator_types: user.authenticatorTypes ? Array.from(user.authenticatorTypes) : [],
 		last_active_at: user.lastActiveAt?.toISOString() ?? null,
 		last_active_ip: canViewIp ? (user.lastActiveIp ?? null) : null,

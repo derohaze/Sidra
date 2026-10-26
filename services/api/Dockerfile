@@ -23,7 +23,8 @@ COPY . .
 
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter sidra_api run build
-RUN pnpm deploy --legacy --filter=sidra_api --prod --config.allow-unused-patches=true /out
+RUN pnpm deploy --legacy --filter=sidra_api --prod --config.allow-unused-patches=true /out && \
+	rm -rf /out/pkgs /out/dist
 
 FROM node:26-trixie-slim
 
@@ -57,14 +58,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 		libvips42t64 && \
 	rm -rf /var/lib/apt/lists/*
 
-RUN npm install -g pnpm@11.27.0
-
-COPY --from=deploy /out ./
-COPY --from=deploy /usr/src/app/services/api/dist ./dist
-COPY --from=deploy /usr/src/app/tsconfigs /usr/src/app/tsconfigs
+COPY --from=deploy --chown=65532:65532 /out ./
+COPY --from=deploy --chown=65532:65532 /usr/src/app/services/api/dist ./dist
+COPY --from=deploy --chown=65532:65532 /usr/src/app/tsconfigs /usr/src/app/tsconfigs
 
 RUN rm -rf pkgs && \
-	chown -R 65532:65532 /usr/src/app
+	chown 65532:65532 /usr/src/app /usr/src/app/services/api
 
 ENV HOME=/usr/src/app
 ENV NODE_ENV=production

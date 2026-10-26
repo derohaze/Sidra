@@ -1,30 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type {GuildID, InviteCode, RoleID, UserID} from '@app/api/BrandedTypes';
-import type {ChannelService} from '@app/api/channel/services/ChannelService';
-import {SYSTEM_USER_ID} from '@app/api/constants/Core';
-import type {GuildAuditLogService} from '@app/api/guild/GuildAuditLogService';
-import type {GuildRepository} from '@app/api/guild/repositories/GuildRepository';
-import {GuildMemberAuditService} from '@app/api/guild/services/member/GuildMemberAuditService';
-import {GuildMemberEventService} from '@app/api/guild/services/member/GuildMemberEventService';
-import {GuildMemberOperationsService} from '@app/api/guild/services/member/GuildMemberOperationsService';
-import {GuildMemberRoleService} from '@app/api/guild/services/member/GuildMemberRoleService';
-import {GuildMemberSearchIndexService} from '@app/api/guild/services/member/GuildMemberSearchIndexService';
-import {GuildMemberValidationService} from '@app/api/guild/services/member/GuildMemberValidationService';
-import type {EntityAssetService} from '@app/api/infrastructure/EntityAssetService';
-import type {IGatewayService} from '@app/api/infrastructure/IGatewayService';
-import type {UserCacheService} from '@app/api/infrastructure/UserCacheService';
-import type {LimitConfigService} from '@app/api/limits/LimitConfigService';
-import type {RequestCache} from '@app/api/middleware/RequestCacheMiddleware';
-import type {Guild} from '@app/api/models/Guild';
-import type {GuildMember} from '@app/api/models/GuildMember';
-import type {UserRepository} from '@app/api/user/repositories/UserRepository';
-import {AuditLogActionType} from '@sidra/constants/src/AuditLogActionType';
-import type {JoinSourceType} from '@sidra/constants/src/GuildConstants';
-import {UnknownGuildMemberError} from '@sidra/errors/src/domains/guild/UnknownGuildMemberError';
-import type {GuildMemberResponse} from '@sidra/schema/src/domains/guild/GuildMemberSchemas';
-import type {GuildMemberUpdateRequest} from '@sidra/schema/src/domains/guild/GuildRequestSchemas';
-import type {IRateLimitService} from '@pkgs/rate_limit/src/IRateLimitService';
+import type { GuildID, InviteCode, RoleID, UserID } from "@app/api/BrandedTypes";
+import type { ChannelService } from "@app/api/channel/services/ChannelService";
+import { SYSTEM_USER_ID } from "@app/api/constants/Core";
+import type { GuildAuditLogService } from "@app/api/guild/GuildAuditLogService";
+import type { GuildRepository } from "@app/api/guild/repositories/GuildRepository";
+import { GuildMemberAuditService } from "@app/api/guild/services/member/GuildMemberAuditService";
+import { GuildMemberEventService } from "@app/api/guild/services/member/GuildMemberEventService";
+import { GuildMemberOperationsService } from "@app/api/guild/services/member/GuildMemberOperationsService";
+import { GuildMemberRoleService } from "@app/api/guild/services/member/GuildMemberRoleService";
+import { GuildMemberSearchIndexService } from "@app/api/guild/services/member/GuildMemberSearchIndexService";
+import { GuildMemberValidationService } from "@app/api/guild/services/member/GuildMemberValidationService";
+import type { EntityAssetService } from "@app/api/infrastructure/EntityAssetService";
+import type { IGatewayService } from "@app/api/infrastructure/IGatewayService";
+import type { UserCacheService } from "@app/api/infrastructure/UserCacheService";
+import type { LimitConfigService } from "@app/api/limits/LimitConfigService";
+import type { RequestCache } from "@app/api/middleware/RequestCacheMiddleware";
+import type { Guild } from "@app/api/models/Guild";
+import type { GuildMember } from "@app/api/models/GuildMember";
+import type { UserRepository } from "@app/api/user/repositories/UserRepository";
+import { AuditLogActionType } from "@sidra/constants/src/AuditLogActionType";
+import type { JoinSourceType } from "@sidra/constants/src/GuildConstants";
+import { UnknownGuildMemberError } from "@sidra/errors/src/domains/guild/UnknownGuildMemberError";
+import type { GuildMemberResponse } from "@sidra/schema/src/domains/guild/GuildMemberSchemas";
+import type { GuildMemberUpdateRequest } from "@sidra/schema/src/domains/guild/GuildRequestSchemas";
+import type { IRateLimitService } from "@pkgs/rate_limit/src/IRateLimitService";
 
 export class GuildMemberService {
 	private async applyRoleChange(params: {
@@ -36,7 +36,7 @@ export class GuildMemberService {
 		auditLogReason?: string | null;
 		mutate: () => Promise<void>;
 	}): Promise<void> {
-		const {actorId: userId, targetId, guildId, roleId, requestCache, auditLogReason, mutate} = params;
+		const { actorId: userId, targetId, guildId, roleId, requestCache, auditLogReason, mutate } = params;
 		const targetMember = await this.guildRepository.getMember(guildId, targetId);
 		if (!targetMember) throw new UnknownGuildMemberError();
 		const previousSnapshot = this.auditService.serializeMemberForAudit(targetMember);
@@ -44,7 +44,7 @@ export class GuildMemberService {
 		await mutate();
 		const updatedMember = await this.guildRepository.getMember(guildId, targetId);
 		if (updatedMember) {
-			await this.eventService.dispatchGuildMemberUpdate({guildId, member: updatedMember, requestCache});
+			await this.eventService.dispatchGuildMemberUpdate({ guildId, member: updatedMember, requestCache });
 			await this.refreshMemberSearchIndex(updatedMember);
 			await this.guildAuditLogService.record({
 				guildId,
@@ -52,7 +52,7 @@ export class GuildMemberService {
 				action: AuditLogActionType.MEMBER_ROLE_UPDATE,
 				targetId: targetId,
 				auditLogReason: auditLogReason ?? null,
-				metadata: role ? {role_name: role.name} : undefined,
+				metadata: role ? { role_name: role.name } : undefined,
 				changes: this.guildAuditLogService.computeChanges(
 					previousSnapshot,
 					this.auditService.serializeMemberForAudit(updatedMember),
@@ -119,7 +119,7 @@ export class GuildMemberService {
 			return null;
 		}
 		const includeDefault = guild.membersIndexedAt != null;
-		return includeDefault ? {includeDefault} : null;
+		return includeDefault ? { includeDefault } : null;
 	}
 
 	async getMembers(params: {
@@ -145,12 +145,12 @@ export class GuildMemberService {
 			userId: UserID;
 			targetId: UserID;
 			guildId: GuildID;
-			data: GuildMemberUpdateRequest | Omit<GuildMemberUpdateRequest, 'roles'>;
+			data: GuildMemberUpdateRequest | Omit<GuildMemberUpdateRequest, "roles">;
 			requestCache: RequestCache;
 		},
 		auditLogReason?: string | null,
 	): Promise<GuildMemberResponse> {
-		const {userId, targetId, guildId, data, requestCache} = params;
+		const { userId, targetId, guildId, data, requestCache } = params;
 		const targetMember = await this.guildRepository.getMember(guildId, targetId);
 		if (!targetMember) throw new UnknownGuildMemberError();
 		const previousSnapshot = this.auditService.serializeMemberForAudit(targetMember);
@@ -164,7 +164,7 @@ export class GuildMemberService {
 		});
 		const updatedMember = await this.guildRepository.getMember(guildId, targetId);
 		if (!updatedMember) throw new UnknownGuildMemberError();
-		await this.eventService.dispatchGuildMemberUpdate({guildId, member: updatedMember, requestCache});
+		await this.eventService.dispatchGuildMemberUpdate({ guildId, member: updatedMember, requestCache });
 		await this.refreshMemberSearchIndex(updatedMember);
 		await this.guildAuditLogService.record({
 			guildId,
@@ -215,6 +215,50 @@ export class GuildMemberService {
 		});
 	}
 
+	async systemSyncManagedRoles(params: {
+		targetId: UserID;
+		guildId: GuildID;
+		managedRoleIds: ReadonlySet<RoleID>;
+		grantedRoleIds: ReadonlySet<RoleID>;
+		requestCache: RequestCache;
+	}): Promise<boolean> {
+		const { targetId, guildId, managedRoleIds, grantedRoleIds, requestCache } = params;
+		const member = await this.guildRepository.getMember(guildId, targetId);
+		if (!member) return false;
+		const existingRoleIds = new Set((await this.guildRepository.listRoles(guildId)).map((role) => role.id));
+		const managed = new Set(Array.from(managedRoleIds).filter((roleId) => roleId.toString() !== guildId.toString()));
+		const nextRoleIds = new Set(Array.from(member.roleIds).filter((roleId) => !managed.has(roleId)));
+		for (const roleId of grantedRoleIds) {
+			if (managed.has(roleId) && existingRoleIds.has(roleId)) {
+				nextRoleIds.add(roleId);
+			}
+		}
+		if (
+			nextRoleIds.size === member.roleIds.size &&
+			Array.from(nextRoleIds).every((roleId) => member.roleIds.has(roleId))
+		) {
+			return true;
+		}
+		const previousSnapshot = this.auditService.serializeMemberForAudit(member);
+		await this.guildRepository.upsertMember({ ...member.toRow(), role_ids: nextRoleIds });
+		const updatedMember = await this.guildRepository.getMember(guildId, targetId);
+		if (!updatedMember) return true;
+		await this.eventService.dispatchGuildMemberUpdate({ guildId, member: updatedMember, requestCache });
+		await this.refreshMemberSearchIndex(updatedMember);
+		await this.guildAuditLogService.record({
+			guildId,
+			userId: SYSTEM_USER_ID,
+			action: AuditLogActionType.MEMBER_ROLE_UPDATE,
+			targetId,
+			auditLogReason: "SSO group role synchronization",
+			changes: this.guildAuditLogService.computeChanges(
+				previousSnapshot,
+				this.auditService.serializeMemberForAudit(updatedMember),
+			),
+		});
+		return true;
+	}
+
 	async removeMemberRole(
 		params: {
 			userId: UserID;
@@ -241,20 +285,20 @@ export class GuildMemberService {
 		},
 		auditLogReason?: string | null,
 	): Promise<void> {
-		const {userId, targetId, guildId} = params;
+		const { userId, targetId, guildId } = params;
 		const targetMember = await this.guildRepository.getMember(guildId, targetId);
 		if (!targetMember) throw new UnknownGuildMemberError();
 		await this.operationsService.removeMember(params);
-		await this.finishMemberKick({guildId, targetId, actorId: userId}, auditLogReason ?? null);
+		await this.finishMemberKick({ guildId, targetId, actorId: userId }, auditLogReason ?? null);
 	}
 
-	async removeMemberAsSystem(params: {targetId: UserID; guildId: GuildID}): Promise<void> {
+	async removeMemberAsSystem(params: { targetId: UserID; guildId: GuildID }): Promise<void> {
 		await this.operationsService.removeMemberAsSystem(params);
-		await this.finishMemberKick({...params, actorId: SYSTEM_USER_ID}, null);
+		await this.finishMemberKick({ ...params, actorId: SYSTEM_USER_ID }, null);
 	}
 
 	private async finishMemberKick(
-		{guildId, targetId, actorId}: {guildId: GuildID; targetId: UserID; actorId: UserID},
+		{ guildId, targetId, actorId }: { guildId: GuildID; targetId: UserID; actorId: UserID },
 		auditLogReason: string | null,
 	): Promise<void> {
 		const guild = await this.guildRepository.findUnique(guildId);
@@ -262,7 +306,7 @@ export class GuildMemberService {
 		if (searchIndexOptions) {
 			void this.searchIndexService.deleteMember(guildId, targetId, searchIndexOptions);
 		}
-		await this.eventService.dispatchGuildMemberRemove({guildId, userId: targetId});
+		await this.eventService.dispatchGuildMemberRemove({ guildId, userId: targetId });
 		await this.guildAuditLogService.record({
 			guildId,
 			userId: actorId,
@@ -297,7 +341,7 @@ export class GuildMemberService {
 		},
 		_auditLogReason?: string | null,
 	): Promise<void> {
-		const {userId, guildId} = params;
+		const { userId, guildId } = params;
 		const member = await this.guildRepository.getMember(guildId, userId);
 		if (!member) throw new UnknownGuildMemberError();
 		await this.operationsService.leaveGuild(params);
@@ -306,6 +350,6 @@ export class GuildMemberService {
 		if (searchIndexOptions) {
 			void this.searchIndexService.deleteMember(guildId, userId, searchIndexOptions);
 		}
-		await this.eventService.dispatchGuildMemberRemove({guildId, userId});
+		await this.eventService.dispatchGuildMemberRemove({ guildId, userId });
 	}
 }

@@ -7,7 +7,6 @@ export const EXTERNAL_RESPONSE_LIMITS = {
 	ssoTokenBytes: 256 * 1024,
 	ssoDiscoveryBytes: 256 * 1024,
 	ssoJwksBytes: 256 * 1024,
-	domainVerificationBytes: 16 * 1024,
 	registrationWebhookBytes: 16 * 1024,
 	alertWebhookBytes: 16 * 1024,
 	youtubeApiBytes: 256 * 1024,

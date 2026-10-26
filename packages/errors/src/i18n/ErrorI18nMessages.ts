@@ -156,6 +156,8 @@ export const ERROR_I18N_MESSAGES = {
 	'auth_and_oauth.sso_identity_mismatch': 'SSO identity mismatch between id_token and userinfo.',
 	'auth_and_oauth.sso_misconfigured': 'SSO is misconfigured. Please contact your administrator.',
 	'auth_and_oauth.sso_provider_did_not_return_email': "Your SSO provider didn't return an email address.",
+	'auth_and_oauth.sso_required':
+		"{reason, select, managed_credentials {This instance requires single sign-on, so your SSO provider manages your email and password.} no_account {This instance only lets existing accounts sign in with SSO, and there's no account for you yet. Ask an admin of this instance for access.} other {This instance requires single sign-on. Sign in with the SSO button on the sign-in page.}}",
 	'auth_and_oauth.sso_test_code_missing_email': 'SSO test code is missing the email payload.',
 	'auth_and_oauth.sso_unable_to_allocate_discriminator':
 		"We couldn't allocate a discriminator for your SSO account. Please try again.",
@@ -332,6 +334,7 @@ export const ERROR_I18N_MESSAGES = {
 	'email.original_verification_not_required': "Original verification isn't required for this flow.",
 	'email.token_expired': 'Email token expired.',
 	'email.unavailable_on_instance': "This instance doesn't use email.",
+	'email.delivery_off': 'Email delivery is disabled on this instance.',
 	'email.user_has_no_email_address': "This user doesn't have an email address.",
 	'email.verification_code_expired': 'Verification code has expired.',
 	'email.verification_code_not_issued': 'No verification code has been issued.',
@@ -345,6 +348,7 @@ export const ERROR_I18N_MESSAGES = {
 	'feature_flags.feature_temporarily_disabled': 'This feature is temporarily disabled.',
 	'friends_and_dms.already_friends': "You're already friends with this user.",
 	'friends_and_dms.direct_messages_disabled': 'Direct messages and friend requests are disabled on this instance.',
+	'friends_and_dms.friends_disabled': 'Friend requests are disabled on this instance.',
 	'friends_and_dms.new_conversations_limited': "You can't start new conversations right now. Please try again later.",
 	'friends_and_dms.at_least_one_recipient_required': 'At least one recipient is required.',
 	'friends_and_dms.bots_cannot_send_friend_requests': "Bots can't send friend requests.",
@@ -435,7 +439,7 @@ export const ERROR_I18N_MESSAGES = {
 	'mfa_and_passkeys.passkey_authentication_failed': 'Passkey authentication failed.',
 	'mfa_and_passkeys.totp_not_enabled':
 		"Two-factor authentication using an authenticator app isn't enabled for this account.",
-	'mfa_and_passkeys.two_factor_not_enabled': "Two-factor authentication isn't enabled.",
+	'mfa_and_passkeys.two_factor_already_enabled': 'Two-factor authentication is already enabled.',
 	'mfa_and_passkeys.two_factor_required': 'Two-factor authentication is required.',
 	'mfa_and_passkeys.unknown_webauthn_credential': 'Unknown WebAuthn credential.',
 	'mfa_and_passkeys.webauthn_credential_limit_reached':

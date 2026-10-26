@@ -143,7 +143,9 @@ export class AdminArchiveService {
 		}
 		if (requestedBy !== undefined) {
 			const archives = await this.adminArchiveRepository.listByRequester(requestedBy, limit, includeExpired);
-			return archives.map((a) => a.toResponse());
+			return archives
+				.filter((archive) => subjectType === 'all' || archive.subjectType === subjectType)
+				.map((archive) => archive.toResponse());
 		}
 		if (subjectType === 'all') {
 			const [users, guilds] = await Promise.all([

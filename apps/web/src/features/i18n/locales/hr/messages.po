@@ -8011,7 +8011,7 @@ msgstr "Preuzmite svoj račun za pristup sigurnosnim značajkama kao što su dvo
 #. Plutonium page note under disabled buttons for unclaimed accounts. premiumProductName is the paid tier name.
 #: src/features/premium/components/plutonium_page/PlutoniumPageMessages.ts
 msgid "Claim your account to buy {premiumProductName}."
-msgstr "Potražite svoj račun da biste kupili {premiumProductName}."
+msgstr "Preuzmite svoj račun da biste kupili {premiumProductName}."
 
 #. Note in the gift purchase dialog for unclaimed accounts.
 #: src/features/premium/components/modals/GiftPlutoniumModal.tsx
@@ -17225,10 +17225,10 @@ msgstr "Heksadecimalna vrijednost za {tokenLabel}"
 msgid "Hey {displayName}, claim your account to prevent losing access."
 msgstr "Hej {displayName}, preuzmite svoj račun kako ne biste izgubili pristup."
 
-#. Nagbar warning shown when the current user still needs to verify email. displayName is the user display name.
+#. Nagbar warning shown when the current user still needs to verify email. A verification email is sent when the account is created. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
-msgid "Hey {displayName}, please verify your email address."
-msgstr "Hej {displayName}, molimo potvrdite svoju adresu e-pošte."
+msgid "Hey {displayName}, check your inbox for the email we sent to verify your address."
+msgstr "Hej {displayName}, provjeri svoj pretinac za e-poštu koju smo poslali radi provjere tvoje adrese."
 
 #. Nagbar warning shown when emails to the current user address bounce, so the address cannot be verified. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
@@ -29953,11 +29953,6 @@ msgstr "Slanje TTS poruka"
 msgid "Send verification code"
 msgstr "Pošalji kod za provjeru"
 
-#. Button label on prompts that ask the user to verify their email, such as the add friend form. Sends a verification email right away. Keep it concise.
-#: src/features/auth/hooks/useVerifyEmailAction.tsx
-msgid "Send verification email"
-msgstr "Pošalji e-poruku za provjeru"
-
 #. Accessible label and tooltip for the send button after recording a voice message.
 #. Keyboard shortcut action label that opens the desktop voice message composer.
 #. Plus menu item that opens the desktop voice message composer to record and send a voice clip.
@@ -31056,7 +31051,7 @@ msgstr "Prijava"
 #. Short modal title for re-authenticating an expired account from the account switcher.
 #: src/features/auth/components/accounts/AccountSwitcherModal.tsx
 msgid "Sign in again"
-msgstr "Prijavi se ponovno"
+msgstr "Ponovno se prijavi"
 
 #. Heading shown while re-authenticating one saved account from the account switcher. Account display name is interpolated.
 #: src/features/auth/components/accounts/account_switcher_modal/AccountSwitcherLoginStep.tsx
@@ -41126,3 +41121,20 @@ msgstr "Webhook"
 #: src/features/voice/utils/ScreenShareCodecPolicy.ts:32
 msgid "Your GPU encodes this in hardware."
 msgstr "Vaš GPU ovo hardverski kodira."
+
+msgid "Blocked messages"
+msgstr "Blokirane poruke"
+
+msgid "Hide messages from blocked users"
+msgstr "Sakrij poruke blokiranih korisnika"
+
+msgid "Messages from people you've blocked don't show up in channels at all"
+msgstr "Poruke osoba koje ste blokirali uopće se ne prikazuju u kanalima"
+
+msgid "Edit your profile"
+msgstr "Uredi svoj profil"
+
+#. Button label on prompts that ask the user to verify their email, such as the add friend form. A verification email was already sent when the account was created, so this sends another one. Keep it concise.
+#: src/features/auth/hooks/useVerifyEmailAction.tsx
+msgid "Resend verification email"
+msgstr "Ponovno pošalji poruku za potvrdu"

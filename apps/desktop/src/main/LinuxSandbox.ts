@@ -4,11 +4,22 @@ import fs from 'node:fs';
 import {LINUX_DESKTOP_ENTRY_ID} from '@electron/common/DesktopIdentity';
 
 const FLATPAK_INFO_PATH = '/.flatpak-info';
+const SIDRA_FLATPAK_REPOSITORY_MARKER_PATH = '/app/share/sidra/flatpak-repository';
+const SIDRA_FLATPAK_REPOSITORY_URL = 'https://pkgs.onsidra.com/flatpak/';
 
 export function isFlatpakRuntime(): boolean {
 	if (process.platform !== 'linux') return false;
 	try {
 		return fs.existsSync(FLATPAK_INFO_PATH);
+	} catch {
+		return false;
+	}
+}
+
+export function isFlatpakFromSidraRepository(): boolean {
+	if (!isFlatpakRuntime()) return false;
+	try {
+		return fs.readFileSync(SIDRA_FLATPAK_REPOSITORY_MARKER_PATH, 'utf8').trim() === SIDRA_FLATPAK_REPOSITORY_URL;
 	} catch {
 		return false;
 	}

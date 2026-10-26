@@ -26,6 +26,8 @@ const EMPTY: ReadonlyArray<string> = Object.freeze([]);
 class SidraBadgeStore {
 	/** userId → badge ids in display order. Missing = not loaded yet. */
 	private readonly badges = observable.map<string, ReadonlyArray<string>>();
+	/** Users whose badge lookup completed, including lookups that failed. */
+	private readonly resolvedUsers = observable.set<string>();
 	// Bookkeeping that must not be observable: it is touched while observers render.
 	private readonly fetchedAt = new Map<string, number>();
 	private readonly pending = new Set<string>();
@@ -41,7 +43,15 @@ class SidraBadgeStore {
 			'badges' | 'fetchedAt' | 'pending' | 'inFlight' | 'timer' | 'canManageFor'
 		>(
 			this,
-			{badges: false, fetchedAt: false, pending: false, inFlight: false, timer: false, canManageFor: false},
+			{
+				badges: false,
+				resolvedUsers: false,
+				fetchedAt: false,
+				pending: false,
+				inFlight: false,
+				timer: false,
+				canManageFor: false,
+			},
 			{autoBind: true},
 		);
 	}
@@ -51,6 +61,10 @@ class SidraBadgeStore {
 		const fetchedAt = this.fetchedAt.get(userId);
 		if (fetchedAt == null || Date.now() - fetchedAt > REFRESH_AFTER_MS) this.request(userId);
 		return this.badges.get(userId) ?? EMPTY;
+	}
+
+	hasResolved(userId: string): boolean {
+		return this.resolvedUsers.has(userId);
 	}
 
 	/** Queue a lookup (no observable state changes here, so it may run inside a render/reaction). */
@@ -92,9 +106,10 @@ class SidraBadgeStore {
 		}
 		const now = Date.now();
 		for (const id of ids) this.fetchedAt.set(id, result ? now : now - REFRESH_AFTER_MS + RETRY_AFTER_MS);
-		if (!result) return;
 		runInAction(() => {
 			for (const id of ids) {
+				this.resolvedUsers.add(id);
+				if (!result) continue;
 				const raw = result[id];
 				const next = Array.isArray(raw)
 					? sortSidraBadgeIds(raw.filter((v): v is string => typeof v === 'string'))

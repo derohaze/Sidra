@@ -4,6 +4,7 @@ import type {UserID} from '@app/api/BrandedTypes';
 import {Config} from '@app/api/Config';
 import {requestSvcJson} from '@app/api/infrastructure/SvcErrorReply';
 import {Logger} from '@app/api/Logger';
+import {getInstanceProductName} from '@app/api/instance/ProductName';
 import {awaitAll} from '@app/api/utils/ConcurrencyUtils';
 import {readOptionalEnv, readOptionalIntegerEnv, requireIntegerInRange} from '@app/api/utils/IntegerOptions';
 import {isJsonRecord} from '@app/api/utils/JsonBoundaryUtils';
@@ -27,6 +28,7 @@ type UsersServiceRequest =
 	| {
 			op: 'GetApiPartialsByIds';
 			user_ids: Array<string>;
+			instance_name: string;
 	  }
 	| {
 			op: 'Invalidate';
@@ -106,6 +108,7 @@ export class NatsUsersServiceClient implements IUsersServiceClient {
 			{
 				op: 'GetApiPartialsByIds',
 				user_ids: Array.from(requestedUserIds.keys()),
+				instance_name: getInstanceProductName(),
 			},
 			isUserPartialsResponse,
 		);

@@ -9,12 +9,12 @@ use axum::{
     http::{HeaderMap, Method, Request, StatusCode, Uri, header},
     response::{IntoResponse, Response},
 };
+use serde_json::{Value, json};
 use sidra_admin::{
     build_router,
     config::{AdminConfig, ProxyConfig},
     session,
 };
-use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 use tokio::net::TcpListener;
 use tower::ServiceExt;
@@ -67,6 +67,10 @@ struct TestApp {
 }
 
 async fn setup(mock: Mock) -> TestApp {
+    setup_with_self_hosted(mock, false).await
+}
+
+async fn setup_with_self_hosted(mock: Mock, self_hosted: bool) -> TestApp {
     let mock = Arc::new(mock);
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -76,7 +80,9 @@ async fn setup(mock: Mock) -> TestApp {
             .await
             .unwrap();
     });
-    let router = build_router(test_config(format!("http://{addr}")));
+    let mut config = test_config(format!("http://{addr}"));
+    config.self_hosted = self_hosted;
+    let router = build_router(config);
     let session_value = session::create_session(ADMIN_ID, "test-token", SECRET_KEY);
     TestApp {
         router,
@@ -247,6 +253,8 @@ fn user(id: &str, username: &str) -> Value {
         "premium_until": null,
         "premium_grace_ends_at": null,
         "premium_lifetime_sequence": null,
+        "account_tier": null,
+        "date_of_birth_required": false,
         "has_totp": false,
         "authenticator_types": [],
         "temp_banned_until": null,
@@ -258,6 +266,8 @@ fn user(id: &str, username: &str) -> Value {
         "deletion_scheduled_by": null,
         "deletion_scheduled_at": null,
         "enforcement_decision_id": null,
+        "has_password": true,
+        "claimed": true,
         "last_active_at": null,
         "last_active_ip": null,
         "last_active_ip_reverse": null,
@@ -506,6 +516,7 @@ async fn moderation_tab_offers_close_and_limit_features() {
     assert!(!close.contains(r#"<option value="13""#));
     assert!(!close.contains("replace_pending_deletion_at"));
     assert!(!close.contains("notify_user"));
+    assert!(!close.contains("delete_immediately"));
     let limit = between(&html, "?action=limit_features", "?action=warn");
     for expected in [
         r#"data-show-for-codes="3 6 8 18 21" hidden"#,
@@ -520,6 +531,50 @@ async fn moderation_tab_offers_close_and_limit_features() {
     }
     assert!(!limit.contains(r#"<option value="11""#));
     assert!(!limit.contains("checked"));
+}
+
+#[tokio::test]
+async fn immediate_account_deletion_requires_self_hosting_and_typed_confirmation() {
+    let hosted = setup(Mock::new(subject())).await;
+    let hosted_page = page(&hosted, &moderation_uri()).await;
+    assert!(!hosted_page.contains("delete_immediately"));
+
+    let self_hosted = setup_with_self_hosted(Mock::new(subject()), true).await;
+    let self_hosted_page = page(&self_hosted, &moderation_uri()).await;
+    for expected in [
+        "Delete the account immediately",
+        "without a waiting period or email notice",
+        "Type DELETE to confirm",
+    ] {
+        assert!(
+            self_hosted_page.contains(expected),
+            "missing {expected}\n{self_hosted_page}"
+        );
+    }
+
+    let unconfirmed = post(
+        &self_hosted,
+        &format!("/users/{USER_ID}?action=close&tab=moderation"),
+        "basis=holder_request&days_until_deletion=14&delete_immediately=true",
+    )
+    .await;
+    assert!(
+        unconfirmed.is_empty(),
+        "unconfirmed deletion reached API: {} requests",
+        unconfirmed.len()
+    );
+
+    let captured = post(
+        &self_hosted,
+        &format!("/users/{USER_ID}?action=close&tab=moderation"),
+        "basis=holder_request&days_until_deletion=14&delete_immediately=true&delete_immediately_confirm=DELETE",
+    )
+    .await;
+    let deletion = captured
+        .iter()
+        .find(|request| request.route == format!("PUT /admin/users/{USER_ID}/deletion"))
+        .expect("confirmed deletion request");
+    assert_eq!(deletion.body["immediate"], json!(true));
 }
 
 #[tokio::test]
@@ -595,6 +650,19 @@ async fn overview_banner_links_the_decision_and_restriction_flags_are_read_only(
     let disabled = format!(r#"name="flags[]" value="{DISABLED}" checked disabled"#);
     assert!(html.contains(&disabled), "{html}");
     assert!(html.contains("Restriction flags are read-only. Use the moderation tab."));
+}
+
+#[tokio::test]
+async fn overview_explains_when_an_account_is_unclaimed() {
+    let mut unclaimed = subject();
+    unclaimed["claimed"] = json!(false);
+    unclaimed["has_password"] = json!(false);
+    let app = setup(Mock::new(unclaimed)).await;
+
+    let html = page(&app, &format!("/users/{USER_ID}")).await;
+
+    assert!(html.contains("Unclaimed, no way back in after sign-out"));
+    assert!(html.contains("(no password)"));
 }
 
 #[tokio::test]
@@ -1040,6 +1108,7 @@ fn test_config(api_endpoint: String) -> AdminConfig {
         secret_key_base: SECRET_KEY.to_owned(),
         base_path: String::new(),
         api_endpoint,
+        api_public_endpoint: String::new(),
         media_endpoint: "https://media.example.test".to_owned(),
         static_cdn_endpoint: "https://static.example.test".to_owned(),
         reports_bucket_origin: "https://reports.example.test".to_owned(),

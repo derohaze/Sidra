@@ -105,6 +105,7 @@ pub fn users_list_page(
     params: &UserListParams,
     results: Option<&[AdminUser]>,
     has_more: bool,
+    total: Option<u64>,
     can_view_email: bool,
     username_sign_in: bool,
     premium_badge_name: Option<&str>,
@@ -116,6 +117,7 @@ pub fn users_list_page(
         params,
         results,
         has_more,
+        total,
         can_view_email,
         premium_badge_name,
     );
@@ -129,7 +131,7 @@ pub fn users_list_page(
             (page_header("Users", None))
             div class="rounded-lg bg-white transition-all border border-neutral-200 p-3" {
                 p class="mb-1 text-xs text-neutral-500" {
-                    "For example, type " span class="font-mono" { "*" } " in to search for all users."
+                    "Every account is listed, oldest first. Type to narrow the list."
                 }
                 (search_form(base, params, !username_sign_in))
             }
@@ -234,6 +236,7 @@ fn render_results(
     params: &UserListParams,
     results: Option<&[AdminUser]>,
     page_has_more: bool,
+    total: Option<u64>,
     can_view_email: bool,
     premium_badge_name: Option<&str>,
 ) -> Markup {
@@ -251,7 +254,17 @@ fn render_results(
                             (users.len()) " of " (params.requested_ids.len()) " requested users found (" (params.requested_ids.len() - users.len()) " missing)."
                         }
                     }
-                    div class="flex justify-end" {
+                    div class="flex items-center justify-between gap-2" {
+                        @if let Some(total) = total {
+                            p class="text-sm text-neutral-500" {
+                                (total)
+                                @if params.has_search() {
+                                    " matching users"
+                                } @else {
+                                    " users on this instance"
+                                }
+                            }
+                        }
                         button type="button" id="copy-ids-btn" onclick="copyAllIds()"
                             class="rounded border border-neutral-300 px-3 py-1.5 font-medium text-neutral-700 text-xs hover:bg-neutral-50" {
                             "Copy IDs"
@@ -270,7 +283,7 @@ fn render_results(
             }
         } @else {
             div id="users-results" class="flex flex-col gap-4 items-stretch" {
-                (empty_state("Enter a search query to find users"))
+                (empty_state("The user list could not be loaded."))
             }
         }
     }
@@ -282,6 +295,8 @@ fn empty_state_title(params: &UserListParams) -> String {
             "No users found for the {} requested IDs",
             params.requested_ids.len()
         )
+    } else if !params.has_search() {
+        "No users yet".to_owned()
     } else if !params.email.is_empty() {
         format!("No users found with email \"{}\"", params.email)
     } else if !params.ip.is_empty() {

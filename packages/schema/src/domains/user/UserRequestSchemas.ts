@@ -188,7 +188,7 @@ export type UserPasswordUpdateRequest = z.infer<typeof UserPasswordUpdateRequest
 
 export const FriendRequestByTagRequest = z.object({
 	username: UsernameType.describe('Username of the user to send friend request'),
-	discriminator: DiscriminatorType.describe('Discriminator tag of the user'),
+	discriminator: DiscriminatorType.optional().describe('Discriminator tag of the user, optional on an instance without tags'),
 });
 
 export type FriendRequestByTagRequest = z.infer<typeof FriendRequestByTagRequest>;

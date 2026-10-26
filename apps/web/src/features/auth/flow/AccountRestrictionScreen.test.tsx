@@ -12,6 +12,7 @@ import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
 
 const mocks = vi.hoisted(() => ({
 	restriction: null as unknown,
+	modalKeys: new Set<string>(),
 	pathname: '/reset',
 	clearAccountRestriction: vi.fn(),
 	replaceWith: vi.fn(),
@@ -93,9 +94,17 @@ vi.mock('@app/features/app/components/dialogs/Modal', () => ({
 }));
 vi.mock('@app/features/ui/commands/ModalCommands', () => ({
 	push: mocks.pushModal,
-	pop: mocks.popModal,
+	pushWithKey: (render: () => ReactNode, key: string) => {
+		mocks.modalKeys.add(key);
+		mocks.pushModal(render);
+	},
+	pop: () => {
+		mocks.modalKeys.delete('network-blocked');
+		mocks.popModal();
+	},
 	modal: (render: () => ReactNode) => render,
 }));
+vi.mock('@app/features/ui/state/Modal', () => ({default: {hasModal: (key: string) => mocks.modalKeys.has(key)}}));
 
 const {AccountRestrictionGate, AccountRestrictionScreen} = await import(
 	'@app/features/auth/flow/AccountRestrictionScreen'
@@ -174,6 +183,7 @@ function clickButton(element: HTMLElement, label: string): void {
 }
 
 beforeEach(() => {
+	mocks.modalKeys.clear();
 	(globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 	container = document.createElement('div');
 	document.body.appendChild(container);

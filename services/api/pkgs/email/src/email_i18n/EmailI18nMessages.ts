@@ -81,7 +81,7 @@ export const EMAIL_I18N_MESSAGES = {
 	},
 	password_reset: {
 		subject: 'Reset your {product_name} password',
-		body: "Hello {username},\n\nYou requested a {product_name} password reset. Use the link below to set a new password:\n\n{resetUrl}\n\nIf you didn't request this, you can safely ignore this email.\n\nThis link is valid for 1 hour.\n\n– {product_name} Team",
+		body: "Hello {username},\n\nYou requested a {product_name} password reset. Use the link below to set a new password:\n\n{resetUrl}\n\n{ipAddress, select, null {} other {IP address: {ipAddress}\nLocation: {location}}}\n\nIf you didn't request this, you can safely ignore this email.\n\nThis link is valid for 1 hour.\n\n– {product_name} Team",
 	},
 	report_received: {
 		subject: 'We received your {product_name} report',

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {createHash} from 'node:crypto';
 import {
 	POSTGRES_KV_MIGRATION_TABLE,
 	postgresKvPassIsFresh,
@@ -10,8 +11,6 @@ import * as Tables from '@app/api/Tables';
 import {type IPostgresClient, quoteIdentifier} from '@pkgs/postgres/src/Client';
 import {ms} from 'itty-time';
 
-const DEFAULT_TTL_EXPIRY_MARKER = 'default_ttl_expiry_v1';
-export const DEFAULT_TTL_EXPIRY_RESUME = 'default_ttl_expiry_v1_resume';
 const PAGE_SIZE = 2000;
 const CLEAN_PASS_INTERVAL_MS = ms('1 day');
 const OWN_EXPIRY_PASS = new Set<string>([Tables.JobsById.name, Tables.JobsByDayBucket.name]);
@@ -23,6 +22,16 @@ export const DEFAULT_TTL_TABLES: ReadonlyArray<{name: string; defaultTtlSeconds:
 			: [{name: table.name, defaultTtlSeconds: table.defaultTtlSeconds}],
 	),
 ];
+
+const DEFAULT_TTL_EXPIRY_MARKER = `default_ttl_expiry_v1:${createHash('sha256')
+	.update(
+		DEFAULT_TTL_TABLES.map((table) => `${table.name}:${table.defaultTtlSeconds}`)
+			.sort()
+			.join('\n'),
+	)
+	.digest('hex')
+	.slice(0, 16)}`;
+export const DEFAULT_TTL_EXPIRY_RESUME = `${DEFAULT_TTL_EXPIRY_MARKER}_resume`;
 
 export interface LegacyDefaultTtlExpiryResult {
 	deleted: number;

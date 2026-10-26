@@ -31,6 +31,7 @@ import {MissingPermissionsError} from '@sidra/errors/src/domains/core/MissingPer
 import {ServiceUnavailableError} from '@sidra/errors/src/domains/core/ServiceUnavailableError';
 import {UnknownGuildError} from '@sidra/errors/src/domains/guild/UnknownGuildError';
 import {UserNotInVoiceError} from '@sidra/errors/src/domains/user/UserNotInVoiceError';
+import {SidraError} from '@sidra/errors/src/SidraError';
 import type {ChannelResponse} from '@sidra/schema/src/domains/channel/ChannelSchemas';
 import type {GuildMemberResponse} from '@sidra/schema/src/domains/guild/GuildMemberSchemas';
 import type {GuildResponse} from '@sidra/schema/src/domains/guild/GuildResponseSchemas';
@@ -295,11 +296,15 @@ export class GatewayService {
 	}
 
 	private logBatchFailures(method: string, failures: Array<PromiseRejectedResult>): void {
-		if (failures.length === 0) {
+		const unexpectedFailures = failures.filter((failure) => {
+			const error = failure.reason;
+			return !(error instanceof SidraError && error.status < 500);
+		});
+		if (unexpectedFailures.length === 0) {
 			return;
 		}
 		const reasonCounts = new Map<string, number>();
-		for (const failure of failures) {
+		for (const failure of unexpectedFailures) {
 			const reason = failure.reason instanceof Error ? failure.reason.message : String(failure.reason);
 			reasonCounts.set(reason, (reasonCounts.get(reason) ?? 0) + 1);
 		}
@@ -308,7 +313,7 @@ export class GatewayService {
 			.slice(0, 3)
 			.map(([reason, count]) => ({reason, count}));
 		Logger.error(
-			{method, failureCount: failures.length, reasonSummary},
+			{method, failureCount: unexpectedFailures.length, reasonSummary},
 			`[gateway-batch] ${method} batch operation failed`,
 		);
 	}
@@ -943,7 +948,7 @@ export class GatewayService {
 		}>('guild.list_members_cursor', {
 			guild_id: guildId.toString(),
 			limit,
-			...(after !== undefined && {after: after.toString()}),
+			...(after !== undefined && after > 0n && {after: after.toString()}),
 		});
 		return {
 			members: result.members ?? [],

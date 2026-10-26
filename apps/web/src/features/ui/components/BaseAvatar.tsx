@@ -8,7 +8,6 @@ import {remFromPx} from '@app/features/theme/layout/RemFromPx';
 import {type AvatarStatusLayout, getAvatarStatusLayout} from '@app/features/ui/components/AvatarStatusLayout';
 import styles from '@app/features/ui/components/BaseAvatar.module.css';
 import {TYPING_DOT_GAP_RATIO, TYPING_DOT_SIZE_RATIO} from '@app/features/ui/constants/TypingConstants';
-import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import type {StatusType} from '@sidra/constants/src/StatusConstants';
 import {normalizeStatus, StatusTypes} from '@sidra/constants/src/StatusConstants';
@@ -272,11 +271,8 @@ export const BaseAvatar = React.forwardRef<HTMLDivElement, BaseAvatarProps>(
 			isTyping || disableStatusTooltip ? styles.statusTooltipDisabled : ''
 		} ${reducedMotion ? styles.reducedMotion : ''}`.trim();
 		const ariaLabel = statusLabel && userTag ? `${userTag}, ${statusLabel}` : userTag || i18n._(AVATAR_DESCRIPTOR);
-		const interactiveProps = useMemo(
-			() =>
-				isClickable
-					? ({role: 'button', 'aria-label': ariaLabel, tabIndex: 0} as const)
-					: ({'aria-hidden': true} as const),
+		const accessibilityProps = useMemo(
+			() => (isClickable ? ({role: 'img', 'aria-label': ariaLabel} as const) : ({'aria-hidden': true} as const)),
 			[ariaLabel, isClickable],
 		);
 		const effectiveStatusLabel = shouldShowCustomStatusBadge
@@ -339,13 +335,13 @@ export const BaseAvatar = React.forwardRef<HTMLDivElement, BaseAvatarProps>(
 				)}
 			</div>
 		) : null;
-		const avatarElement = (
+		return (
 			<div
 				ref={ref}
 				className={`${styles.container} ${isClickable ? styles.clickable : ''} ${className || ''}`.trim()}
 				style={containerStyle}
 				data-flx="ui.base-avatar.div"
-				{...interactiveProps}
+				{...accessibilityProps}
 				{...props}
 			>
 				<svg
@@ -423,15 +419,6 @@ export const BaseAvatar = React.forwardRef<HTMLDivElement, BaseAvatarProps>(
 			</div>
 		);
 
-		if (!isClickable) {
-			return avatarElement;
-		}
-
-		return (
-			<FocusRing offset={-2} enabled data-flx="ui.base-avatar.focus-ring">
-				{avatarElement}
-			</FocusRing>
-		);
 	},
 );
 

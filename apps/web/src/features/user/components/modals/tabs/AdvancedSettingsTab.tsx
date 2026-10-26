@@ -52,9 +52,15 @@ const NO_ADVANCED_SETTINGS_FOUND_DESCRIPTOR = msg({
 
 const EMPTY_TAGS = new Set<SettingsCategoryTag>();
 
-const AdvancedSettingsTab = observer(() => {
+interface AdvancedSettingsTabProps {
+	searchQuery?: string;
+	inline?: boolean;
+}
+
+const AdvancedSettingsTab = observer(({searchQuery, inline = false}: AdvancedSettingsTabProps) => {
 	const {i18n} = useLingui();
-	const [query, setQuery] = useState('');
+	const [localQuery, setLocalQuery] = useState('');
+	const query = searchQuery ?? localQuery;
 	const currentUserCreatedAt = Users.currentUser?.createdAt ?? null;
 	const allItems = useMemo(() => getAdvancedSettingItems(), []);
 	const tagLabels = useMemo(
@@ -87,16 +93,18 @@ const AdvancedSettingsTab = observer(() => {
 	}, []);
 	const hasResults = filteredItems.length > 0;
 	return (
-		<SettingsTabContainer data-flx="user.advanced-settings-tab.container">
+		<SettingsTabContainer data-flx={inline ? 'user.advanced-settings-tab.inline-container' : 'user.advanced-settings-tab.container'}>
 			<SettingsTabContent data-flx="user.advanced-settings-tab.content">
-				<div className={styles.toolbar} data-flx="user.advanced-settings-tab.toolbar">
-					<SettingsSearch
-						value={query}
-						onChange={setQuery}
-						placeholder={i18n._(SEARCH_ADVANCED_SETTINGS_DESCRIPTOR)}
-						data-flx="user.advanced-settings-tab.search"
-					/>
-				</div>
+				{!inline && (
+					<div className={styles.toolbar} data-flx="user.advanced-settings-tab.toolbar">
+						<SettingsSearch
+							value={localQuery}
+							onChange={setLocalQuery}
+							placeholder={i18n._(SEARCH_ADVANCED_SETTINGS_DESCRIPTOR)}
+							data-flx="user.advanced-settings-tab.search"
+						/>
+					</div>
+				)}
 				{!hasResults && (
 					<div className={styles.emptyState} data-flx="user.advanced-settings-tab.empty-state">
 						{i18n._(NO_ADVANCED_SETTINGS_FOUND_DESCRIPTOR)}
@@ -168,5 +176,9 @@ const AdvancedSettingsTab = observer(() => {
 		</SettingsTabContainer>
 	);
 });
+
+export const AdvancedSettingsInlineContent = observer(({searchQuery = ''}: {searchQuery?: string}) => (
+	<AdvancedSettingsTab searchQuery={searchQuery} inline />
+));
 
 export default AdvancedSettingsTab;

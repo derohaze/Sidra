@@ -540,7 +540,7 @@ Sidra checks sudo mode first, so an account that already holds a WebAuthn creden
 ### Limitations
 
 - The account needs a verified email address and is otherwise refused with 403 `MFA_EMAIL_VERIFICATION_REQUIRED`.
-- An account that already has TOTP enabled is refused with 400 `TWO_FA_NOT_ENABLED`.
+- An account that already has TOTP enabled is refused with 400 `TWO_FA_ALREADY_ENABLED`.
 
 ### JSON body
 
@@ -560,7 +560,7 @@ The body extends the [sudo verification object](#sudo-verification-object) with 
 | Status | Body | Condition |
 | --- | --- | --- |
 | 200 | [MFA backup codes](#mfa-backup-codes-object) object | TOTP was enabled and 10 backup codes were issued |
-| 400 | [error response](/http-api/#error-response) | The TOTP code did not match the submitted secret, returning `INVALID_CODE` on the path `code`, or TOTP is already enabled and the request returns `TWO_FA_NOT_ENABLED` |
+| 400 | [error response](/http-api/#error-response) | The TOTP code did not match the submitted secret, returning `INVALID_CODE` on the path `code`, or TOTP is already enabled and the request returns `TWO_FA_ALREADY_ENABLED` |
 | 403 | [error response](/http-api/#error-response) | The account email is unverified and the request returns `MFA_EMAIL_VERIFICATION_REQUIRED`, or sudo mode was not proven and the request returns `SUDO_MODE_REQUIRED` |
 
 ### Side effects

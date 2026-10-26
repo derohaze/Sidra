@@ -38,7 +38,7 @@ import {
 	propagateUserUpdate,
 } from '@app/api/user/services/PartialUserChangePropagation';
 import {reschedulePendingDeletion} from '@app/api/user/services/PendingDeletionCoordinator';
-import {isHeldByDecision} from '@app/api/user/UserHelpers';
+import {isDeletionComplete, isHeldByDecision} from '@app/api/user/UserHelpers';
 import {APIErrorCodes} from '@sidra/constants/src/ApiErrorCodes';
 import {DeletionReasons} from '@sidra/constants/src/Core';
 import {
@@ -155,6 +155,12 @@ export class AdminUserDeletionService {
 	): Promise<{user: User; skippedNetworks: Array<SkippedNetwork>}> {
 		const {basis} = request;
 		const user = await this.requireUser(userId);
+		if (isDeletionComplete(user)) {
+			throw new ConflictError({
+				code: APIErrorCodes.CONFLICT,
+				message: 'This account has already been deleted',
+			});
+		}
 		if (
 			user.pendingDeletionAt &&
 			(!request.replace_pending_deletion_at ||
@@ -179,7 +185,11 @@ export class AdminUserDeletionService {
 				);
 			}
 		}
-		const days = resolveDeletionDays(basis.type, request.days_until_deletion);
+		const immediate = request.immediate === true;
+		if (immediate && !Config.instance.selfHosted) {
+			throw InputValidationError.create('immediate', 'Immediate deletion is only available on self-hosted instances');
+		}
+		const days = immediate ? 0 : resolveDeletionDays(basis.type, request.days_until_deletion);
 		const scheduledAt = new Date();
 		const pendingDeletionAt = new Date(scheduledAt);
 		pendingDeletionAt.setDate(pendingDeletionAt.getDate() + days);
@@ -219,7 +229,10 @@ export class AdminUserDeletionService {
 		await this.cancelSubscription(user, actor.adminUserId);
 		await this.deps.storeEntitlementService.revokeForBannedUser(userId);
 		const notificationSent =
-			basis.type === 'enforcement' ? null : await this.sendScheduledEmail(user, basis.type, pendingDeletionAt);
+			basis.type === 'enforcement' || immediate
+				? null
+				: await this.sendScheduledEmail(user, basis.type, pendingDeletionAt);
+		const notificationSentValue = notificationSent ? 'true' : 'false';
 		await this.deps.auditService.createAuditLog({
 			adminUserId: actor.adminUserId,
 			targetType: 'user',
@@ -231,10 +244,11 @@ export class AdminUserDeletionService {
 				['days', days.toString()],
 				['reason_code', closed.deletionReasonCode?.toString() ?? ''],
 				['pending_deletion_at', pendingDeletionAt.toISOString()],
+				...(immediate ? ([['immediate', 'true']] as Array<[string, string]>) : []),
 				...describePendingDeletion(user, 'replaced'),
 				...(recorded
 					? [...decisionAuditMetadata(recorded.decision), ...networkBlockAuditMetadata(recorded)]
-					: ([['notification_sent', notificationSent ? 'true' : 'false']] as Array<[string, string]>)),
+					: ([['notification_sent', notificationSentValue]] as Array<[string, string]>)),
 			]),
 		});
 		const decision = recorded?.decision ?? null;
@@ -247,6 +261,13 @@ export class AdminUserDeletionService {
 			ips: knownIps,
 		});
 		await propagateUserUpdate(this.deps.userUpdateDeps, user, closed);
+		if (immediate) {
+			await this.deps.apiContext.services.worker.addJob('userProcessPendingDeletion', {
+				userId: userId.toString(),
+				deletionReasonCode: closed.deletionReasonCode ?? BASIS_DELETION_REASONS.housekeeping,
+				pendingDeletionAt: pendingDeletionAt.toISOString(),
+			});
+		}
 		return {user: closed, skippedNetworks: recorded?.skippedNetworks ?? []};
 	}
 

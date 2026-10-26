@@ -3,13 +3,6 @@
 use crate::types::{ApiUserPartial, UserPartial, UserRequest, UserResponse};
 #[cfg(feature = "scylla")]
 use chrono::{DateTime, Utc};
-use sidra_common::time::unix_millis;
-use sidra_common::user_flags::{AccountStanding, USER_FLAG_STAFF};
-use sidra_common::user_partial::{
-    SIDRA_SYSTEM_DISCRIMINATOR, SIDRA_SYSTEM_USER_ID, SIDRA_SYSTEM_USERNAME,
-};
-use sidra_svc::shard::ShardService;
-use sidra_svc::{postgres, postgres::KeyPart};
 use futures::stream::{self, StreamExt};
 use moka::future::Cache;
 #[cfg(feature = "scylla")]
@@ -21,6 +14,15 @@ use scylla::statement::prepared::PreparedStatement;
 #[cfg(feature = "scylla")]
 use scylla::value::MaybeEmpty;
 use serde::Deserialize;
+use sidra_common::time::unix_millis;
+use sidra_common::user_flags::{AccountStanding, USER_FLAG_STAFF};
+#[cfg(test)]
+use sidra_common::user_partial::SIDRA_SYSTEM_USERNAME;
+use sidra_common::user_partial::{
+    SIDRA_SYSTEM_DISCRIMINATOR, SIDRA_SYSTEM_USER_ID, default_instance_name,
+};
+use sidra_svc::shard::ShardService;
+use sidra_svc::{postgres, postgres::KeyPart};
 use std::collections::{HashMap, hash_map::DefaultHasher};
 use std::fmt::Write;
 use std::future::Future;
@@ -264,21 +266,25 @@ impl UsersShard {
 
     async fn get_partial_user(&self, user_id: i64) -> anyhow::Result<Option<UserPartial>> {
         if user_id == SIDRA_SYSTEM_USER_ID {
-            return Ok(Some(system_user_partial()));
+            return Ok(Some(system_user_partial(default_instance_name())));
         }
         self.caches
             .get_or_fetch_partial(user_id, self.storage.fetch_partial_user(user_id))
             .await
     }
 
-    async fn get_partial_users(&self, mut user_ids: Vec<i64>) -> anyhow::Result<Vec<UserPartial>> {
+    async fn get_partial_users(
+        &self,
+        mut user_ids: Vec<i64>,
+        instance_name: String,
+    ) -> anyhow::Result<Vec<UserPartial>> {
         user_ids.sort_unstable();
         user_ids.dedup();
         let mut partials = Vec::new();
         let mut misses = Vec::new();
         for user_id in user_ids {
             if user_id == SIDRA_SYSTEM_USER_ID {
-                partials.push(system_user_partial());
+                partials.push(system_user_partial(instance_name.clone()));
                 continue;
             }
             match self.caches.get_partial(user_id).await {
@@ -308,13 +314,14 @@ impl UsersShard {
     async fn get_api_partial_users(
         &self,
         user_ids: Vec<String>,
+        instance_name: String,
     ) -> anyhow::Result<Vec<ApiUserPartial>> {
         let user_ids = user_ids
             .iter()
             .map(|user_id| parse_user_id(user_id))
             .collect::<anyhow::Result<Vec<_>>>()?;
         Ok(self
-            .get_partial_users(user_ids)
+            .get_partial_users(user_ids, instance_name)
             .await?
             .into_iter()
             .map(|partial| partial.to_api_partial())
@@ -452,10 +459,10 @@ fn decode_postgres_user_partial(row: serde_json::Value) -> anyhow::Result<UserPa
     Ok(row.into())
 }
 
-fn system_user_partial() -> UserPartial {
+fn system_user_partial(instance_name: String) -> UserPartial {
     UserPartial {
         user_id: SIDRA_SYSTEM_USER_ID,
-        username: SIDRA_SYSTEM_USERNAME.to_owned(),
+        username: instance_name,
         discriminator: SIDRA_SYSTEM_DISCRIMINATOR,
         global_name: None,
         avatar_hash: None,
@@ -502,11 +509,17 @@ impl ShardService for UsersShard {
 
     async fn handle(&self, request: UserRequest) -> anyhow::Result<UserResponse> {
         match request {
-            UserRequest::GetPartialsByIds { user_ids } => Ok(UserResponse::FoundPartials(
-                self.get_partial_users(user_ids).await?,
+            UserRequest::GetPartialsByIds {
+                user_ids,
+                instance_name,
+            } => Ok(UserResponse::FoundPartials(
+                self.get_partial_users(user_ids, instance_name).await?,
             )),
-            UserRequest::GetApiPartialsByIds { user_ids } => Ok(UserResponse::FoundApiPartials(
-                self.get_api_partial_users(user_ids).await?,
+            UserRequest::GetApiPartialsByIds {
+                user_ids,
+                instance_name,
+            } => Ok(UserResponse::FoundApiPartials(
+                self.get_api_partial_users(user_ids, instance_name).await?,
             )),
             UserRequest::Invalidate { user_id } => {
                 self.caches.invalidate(user_id).await;
@@ -649,7 +662,7 @@ mod tests {
 
     #[test]
     fn sidra_system_user_partial_is_virtual_id_zero() {
-        let partial = system_user_partial();
+        let partial = system_user_partial(SIDRA_SYSTEM_USERNAME.to_owned());
 
         assert_eq!(partial.user_id, 0);
         assert_eq!(partial.username, "Sidra");

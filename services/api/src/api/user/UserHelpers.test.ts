@@ -7,14 +7,48 @@ import {
 	getBadgePremiumType,
 	getEffectivePremiumUntil,
 	getPremiumPaymentRecoveryGraceMs,
+	isDeletionComplete,
 	PREMIUM_GRACE_PERIOD_MS,
+	personalFieldsToClear,
 	isSignInRefused,
 	isTemporarilyBanned,
 } from '@app/api/user/UserHelpers';
 import {getConfig} from '@app/api/Config';
+import {EMPTY_USER_ROW} from '@app/api/database/types/UserTypes';
 import {setCachedInstancePremiumMode} from '@app/api/limits/InstancePremiumModeCache';
 import {PremiumFlags, UserFlags, UserPremiumTypes} from '@sidra/constants/src/UserConstants';
 import {afterEach, describe, expect, it} from 'vitest';
+
+describe('deleted user cleanup helpers', () => {
+	it('recognizes completed deletions so maintenance jobs do not reschedule them', () => {
+		expect(isDeletionComplete({flags: UserFlags.DELETED, pendingDeletionAt: null})).toBe(true);
+		expect(isDeletionComplete({flags: UserFlags.DELETED, pendingDeletionAt: new Date()})).toBe(false);
+		expect(isDeletionComplete({flags: 0n, pendingDeletionAt: null})).toBe(false);
+	});
+
+	it('clears populated personal, authentication, and billing fields', () => {
+		const row = {
+			...EMPTY_USER_ROW,
+			email: 'deleted@example.test',
+			email_bounced: true,
+			password_last_changed_at: new Date(),
+			avatar_color: 0x123456,
+			premium_lifetime_sequence: 4,
+			authenticator_types: new Set([1]),
+			traits: new Set(['sso']),
+		};
+
+		expect(personalFieldsToClear(row)).toMatchObject({
+			email: null,
+			email_bounced: null,
+			password_last_changed_at: null,
+			avatar_color: null,
+			premium_lifetime_sequence: null,
+			authenticator_types: null,
+			traits: null,
+		});
+	});
+});
 
 describe('checkIsPremium', () => {
 	it('uses the later gift extension as the effective premium end', () => {

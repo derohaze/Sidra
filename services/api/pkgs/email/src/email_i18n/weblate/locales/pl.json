@@ -77,7 +77,7 @@
 	},
 	"password_reset": {
 		"subject": "Zresetuj hasło w {product_name}",
-		"body": "Witaj {username},\n\nPoprosiłeś o zresetowanie hasła w {product_name}. Użyj poniższego linku, aby ustawić nowe hasło:\n\n{resetUrl}\n\nJeśli nie prosiłeś o to, możesz bezpiecznie zignorować tę wiadomość e-mail.\n\nTen link jest ważny przez 1 godzinę.\n\n– Zespół {product_name}"
+		"body": "Witaj {username},\n\nPoprosiłeś o zresetowanie hasła w {product_name}. Użyj poniższego linku, aby ustawić nowe hasło:\n\n{resetUrl}\n\n{ipAddress, select, null {} other {Adres IP: {ipAddress}\nLokalizacja: {location}}}\n\nJeśli nie prosiłeś o to, możesz bezpiecznie zignorować tę wiadomość e-mail.\n\nTen link jest ważny przez 1 godzinę.\n\n– Zespół {product_name}"
 	},
 	"report_received": {
 		"subject": "Otrzymaliśmy Twoje zgłoszenie w {product_name}",

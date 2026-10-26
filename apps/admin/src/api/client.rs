@@ -15,6 +15,23 @@ pub enum ApiError {
     Parse(String),
 }
 
+impl ApiError {
+    pub(crate) fn validation_field_error(&self) -> Option<(String, String)> {
+        let Self::Http {
+            status: 400,
+            message,
+        } = self
+        else {
+            return None;
+        };
+        let body: serde_json::Value = serde_json::from_str(message).ok()?;
+        let first = body["errors"].as_array()?.first()?;
+        let field = first["path"].as_str()?.trim();
+        let message = first["message"].as_str()?.trim();
+        (!field.is_empty() && !message.is_empty()).then(|| (field.to_owned(), message.to_owned()))
+    }
+}
+
 pub type ApiResult<T> = Result<T, ApiError>;
 
 const INTERNAL_ADMIN_PROXY_CLIENT_IP: &str = "127.0.0.1";
@@ -301,6 +318,32 @@ fn audit_log_reason_header(reason: &str) -> ApiResult<HeaderValue> {
 mod tests {
     use super::*;
     use serde_json::{Value, json};
+
+    #[test]
+    fn validation_field_error_reads_the_first_field_error_only_for_bad_requests() {
+        let error = ApiError::Http {
+            status: 400,
+            message: r#"{"errors":[{"path":"sso.issuer","message":"Invalid issuer"},{"path":"sso.jwks_url","message":"Invalid URL"}]}"#.to_owned(),
+        };
+        assert_eq!(
+            error.validation_field_error(),
+            Some(("sso.issuer".to_owned(), "Invalid issuer".to_owned()))
+        );
+
+        for error in [
+            ApiError::Http {
+                status: 403,
+                message: r#"{"errors":[{"path":"sso.issuer","message":"Denied"}]}"#.to_owned(),
+            },
+            ApiError::Http {
+                status: 400,
+                message: r#"{"errors":[{"message":"Invalid request"}]}"#.to_owned(),
+            },
+            ApiError::Network("offline".to_owned()),
+        ] {
+            assert_eq!(error.validation_field_error(), None);
+        }
+    }
 
     #[test]
     fn audit_log_reason_header_keeps_utf8_bytes() {

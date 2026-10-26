@@ -77,7 +77,7 @@
 	},
 	"password_reset": {
 		"subject": "Obnovte své heslo k účtu {product_name}",
-		"body": "Dobrý den, {username},\n\nPožádali jste o obnovení hesla k účtu {product_name}. Pomocí odkazu níže si nastavte nové heslo:\n\n{resetUrl}\n\nPokud jste o to nežádali, můžete tento e-mail bez obav ignorovat.\n\nTento odkaz je platný 1 hodinu.\n\n– Tým {product_name}"
+		"body": "Dobrý den, {username},\n\nPožádali jste o obnovení hesla k účtu {product_name}. Pomocí odkazu níže si nastavte nové heslo:\n\n{resetUrl}\n\n{ipAddress, select, null {} other {IP adresa: {ipAddress}\nPoloha: {location}}}\n\nPokud jste o to nežádali, můžete tento e-mail bez obav ignorovat.\n\nTento odkaz je platný 1 hodinu.\n\n– Tým {product_name}"
 	},
 	"report_received": {
 		"subject": "Obdrželi jsme vaše nahlášení na {product_name}",

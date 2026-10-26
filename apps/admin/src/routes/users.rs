@@ -96,14 +96,13 @@ async fn users_list(
     let client = AdminApiClient::new(state.http_client(), config, &auth.0.session);
     let username_sign_in = state.account_identity(&client).await.is_username();
     let can_view_email = acl::has_permission(admin_acls, acl::USER_VIEW_EMAIL) && !username_sign_in;
-    let searching = params.has_id_lookup() || params.has_search();
     let results = async {
         if params.has_id_lookup() {
             lookup_users_in_batches(&client, &params.requested_ids)
                 .await
                 .log_error("lookup users by ids")
-                .map(|users| (users, false))
-        } else if params.has_search() {
+                .map(|users| (users, false, None))
+        } else {
             let offset = u64::from(params.page) * u64::from(params.limit);
             client
                 .search_users(
@@ -117,22 +116,15 @@ async fn users_list(
                 .log_error("search users")
                 .map(|r| {
                     let has_more = (r.users.len() as u64) < r.total.saturating_sub(offset);
-                    (r.users, has_more)
+                    (r.users, has_more, Some(r.total))
                 })
-        } else {
-            None
         }
     };
-    let badge = async {
-        if searching {
-            self_hosted_premium_badge_name(&state, &client).await
-        } else {
-            None
-        }
-    };
+    let badge = self_hosted_premium_badge_name(&state, &client);
     let (results, badge_name) = tokio::join!(results, badge);
     let result_users = results.as_ref().map(|r| r.0.as_slice());
     let has_more = results.as_ref().is_some_and(|r| r.1);
+    let total = results.as_ref().and_then(|r| r.2);
     let premium_badge_name = match result_users {
         Some(users) if !users.is_empty() => badge_name,
         _ => None,
@@ -143,6 +135,7 @@ async fn users_list(
         &params,
         result_users,
         has_more,
+        total,
         can_view_email,
         username_sign_in,
         premium_badge_name.as_deref(),
@@ -213,7 +206,7 @@ async fn user_detail(
         .map(|user| user.acls.as_slice())
         .unwrap_or(&[]);
     let tab_body = if user.is_some() {
-        let account_identity = state.account_identity(&client).await;
+        let account_identity = state.account_identity_settings(&client).await;
         user_tabs::render(
             &client,
             config,
@@ -274,7 +267,8 @@ async fn user_detail_post(
         return create_password_reset_link(&state, &headers, &auth.0, &csrf.0.0, &client, &user_id)
             .await;
     }
-    let outcome = super::user_actions::dispatch(&client, &user_id, action, &form).await;
+    let outcome =
+        super::user_actions::dispatch(&client, &user_id, action, &form, config.self_hosted).await;
     let mut redirect = if tab.is_empty() {
         format!("{base}/users/{user_id}")
     } else {
@@ -330,7 +324,7 @@ async fn create_password_reset_link(
                 .log_error("load user after creating password reset link")
         },
         self_hosted_premium_badge_name(state, client),
-        state.account_identity(client)
+        state.account_identity_settings(client)
     );
     let tab_body = user_tabs::render_account(
         client,
@@ -339,7 +333,8 @@ async fn create_password_reset_link(
         user_id,
         &templates::pages::user_detail_tabs::account::AccountTabOptions {
             admin_acls,
-            account_identity,
+            account_identity: account_identity.mode,
+            reset_link_available: account_identity.admin_reset_links_available(),
             password_reset_link: Some(&link),
         },
     )
@@ -391,7 +386,7 @@ async fn user_tab(
         .as_ref()
         .map(|user| user.acls.as_slice())
         .unwrap_or(&[]);
-    let account_identity = state.account_identity(&client).await;
+    let account_identity = state.account_identity_settings(&client).await;
     let markup = match user {
         Some(ref u) => user_tabs::render(
             &client,

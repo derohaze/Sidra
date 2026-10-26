@@ -77,7 +77,7 @@
 	},
 	"password_reset": {
 		"subject": "Atur ulang kata sandi {product_name} kamu",
-		"body": "Halo {username},\n\nKamu meminta pengaturan ulang kata sandi {product_name}. Gunakan tautan di bawah ini untuk mengatur kata sandi baru:\n\n{resetUrl}\n\nJika kamu tidak meminta ini, kamu bisa mengabaikan email ini dengan aman.\n\nTautan ini berlaku selama 1 jam.\n\n– Tim {product_name}"
+		"body": "Halo {username},\n\nKamu meminta pengaturan ulang kata sandi {product_name}. Gunakan tautan di bawah ini untuk mengatur kata sandi baru:\n\n{resetUrl}\n\n{ipAddress, select, null {} other {Alamat IP: {ipAddress}\nLokasi: {location}}}\n\nJika kamu tidak meminta ini, kamu bisa mengabaikan email ini dengan aman.\n\nTautan ini berlaku selama 1 jam.\n\n– Tim {product_name}"
 	},
 	"report_received": {
 		"subject": "Kami telah menerima laporanmu di {product_name}",

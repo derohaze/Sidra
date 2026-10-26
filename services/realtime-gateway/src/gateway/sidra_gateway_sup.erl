@@ -52,6 +52,7 @@ common_children() ->
 role_children(Role) ->
     RoleSpecs =
         presence_bus_children(Role) ++
+            push_outbox_children(Role) ++
             lists:append(
                 [
                     role_child_specs(sessions, Role),
@@ -68,6 +69,15 @@ presence_bus_children(Role) ->
     case role_enabled(presence, Role) orelse role_enabled(guilds, Role) of
         true ->
             [child_spec(presence_bus, presence_bus)];
+        false ->
+            []
+    end.
+
+-spec push_outbox_children(atom()) -> [supervisor:child_spec()].
+push_outbox_children(Role) ->
+    case role_enabled(push, Role) orelse role_enabled(calls, Role) of
+        true ->
+            [child_spec(push_outbox, push_outbox)];
         false ->
             []
     end.
@@ -101,10 +111,7 @@ role_specs(guilds, _Role) ->
 role_specs(calls, Role) ->
     [child_spec(call_manager, call_manager)] ++ calls_voice_state_counts_sync_children(Role);
 role_specs(push, _Role) ->
-    [
-        child_spec(push_outbox, push_outbox),
-        child_spec(push, push)
-    ].
+    [child_spec(push, push)].
 
 -spec role_handoff_children(atom()) -> [supervisor:child_spec()].
 role_handoff_children(Role) ->

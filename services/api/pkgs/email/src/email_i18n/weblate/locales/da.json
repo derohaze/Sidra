@@ -77,7 +77,7 @@
 	},
 	"password_reset": {
 		"subject": "Nulstil din {product_name}-adgangskode",
-		"body": "Hej {username},\n\nDu har anmodet om at nulstille din {product_name}-adgangskode. Brug linket nedenfor til at vælge en ny adgangskode:\n\n{resetUrl}\n\nHvis du ikke har anmodet om dette, kan du trygt ignorere denne e-mail.\n\nDette link er gyldigt i 1 time.\n\n– Teamet bag {product_name}"
+		"body": "Hej {username},\n\nDu har anmodet om at nulstille din {product_name}-adgangskode. Brug linket nedenfor til at vælge en ny adgangskode:\n\n{resetUrl}\n\n{ipAddress, select, null {} other {IP-adresse: {ipAddress}\nSted: {location}}}\n\nHvis du ikke har anmodet om dette, kan du trygt ignorere denne e-mail.\n\nDette link er gyldigt i 1 time.\n\n– Teamet bag {product_name}"
 	},
 	"report_received": {
 		"subject": "Vi har modtaget din anmeldelse på {product_name}",

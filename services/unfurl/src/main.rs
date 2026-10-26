@@ -4,7 +4,10 @@ mod activity_pub;
 mod cache_policy;
 mod charset;
 mod direct_media;
+mod dns_txt;
+mod domain_verification;
 mod embed_normalizer;
+mod external_fetch;
 mod html_markdown;
 mod html_parser;
 mod http_fetch;
@@ -18,10 +21,10 @@ mod shard_impl;
 mod text_limits;
 mod types;
 
-use sidra_svc::config::{Mode, ServiceConfig};
-use sidra_svc::transport::NatsTransport;
 use router_impl::UnfurlRouter;
 use shard_impl::UnfurlShard;
+use sidra_svc::config::{Mode, ServiceConfig};
+use sidra_svc::transport::NatsTransport;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {

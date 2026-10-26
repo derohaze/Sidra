@@ -85,6 +85,7 @@ function buildDiscoveryStaticInput(
 			self_hosted: Config.instance.selfHosted,
 			presigned_attachment_uploads: Config.presignedAttachmentUploadsEnabled,
 			emails_enabled: runtime.emailEnabled,
+			discovery_enabled: Config.discovery.enabled,
 			phone_verification_enabled: false,
 			account_identity: runtime.accountIdentity.mode,
 			tag_style: runtime.accountIdentity.tagStyle,
@@ -121,8 +122,17 @@ export function InstanceController(app: Hono<HonoEnv>) {
 			const limits = ctx.get('limitConfigService').getConfigWireFormat();
 			const sso = await ctx.get('ssoService').getPublicStatus();
 			const instanceConfigRepository = ctx.get('instanceConfigRepository');
-			const [registration, community, services, appPublicConfig, captcha, email, domainMigration, accountIdentity] =
-				await Promise.all([
+			const [
+				registration,
+				community,
+				services,
+				appPublicConfig,
+				captcha,
+				email,
+				domainMigration,
+				accountIdentity,
+				notice,
+			] = await Promise.all([
 					instanceConfigRepository.getRegistrationPublicConfig(),
 					instanceConfigRepository.getInstanceCommunityPublicConfig(),
 					instanceConfigRepository.getResolvedServicesConfig(),
@@ -131,6 +141,7 @@ export function InstanceController(app: Hono<HonoEnv>) {
 					instanceConfigRepository.getEffectiveEmailConfig(),
 					instanceConfigRepository.getDomainMigrationConfig(),
 					instanceConfigRepository.getAccountIdentity(),
+					instanceConfigRepository.getActiveInstanceNotice(),
 				]);
 			const openSetup =
 				Config.instance.selfHosted && !appPublicConfig.setup.configured
@@ -164,7 +175,7 @@ export function InstanceController(app: Hono<HonoEnv>) {
 					limits,
 				},
 			);
-			const response = {...discovery, domain_migration: toDomainMigrationDiscovery(domainMigration)};
+			const response = {...discovery, domain_migration: toDomainMigrationDiscovery(domainMigration), notice};
 			discoveryValidators = nextDiscoveryValidators(response, discoveryValidators);
 			ctx.header('ETag', discoveryValidators.etag);
 			ctx.header('Last-Modified', discoveryValidators.lastModified.toUTCString());

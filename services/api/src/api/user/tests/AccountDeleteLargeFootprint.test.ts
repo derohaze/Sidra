@@ -4,10 +4,12 @@ import {createTestAccount} from '@app/api/auth/tests/AuthTestUtils';
 import {createGuildID, createUserID, type UserID} from '@app/api/BrandedTypes';
 import {fetchMany} from '@app/api/database/CassandraQueryExecution';
 import {GuildRepository} from '@app/api/guild/repositories/GuildRepository';
+import {getInstanceConfigRepository} from '@app/api/middleware/ServiceSingletons';
 import {Notes, RelationshipsByTarget} from '@app/api/Tables';
 import {type ApiTestHarness, createApiTestHarness} from '@app/api/test/ApiTestHarness';
 import {InMemoryCassandraQueryExecutor} from '@app/api/test/InMemoryCassandraQueryExecutor';
 import {createBuilderWithoutAuth} from '@app/api/test/TestRequestBuilder';
+import {UserRepository} from '@app/api/user/repositories/UserRepository';
 import {UserRelationshipRepository} from '@app/api/user/repositories/UserRelationshipRepository';
 import {deleteAccount, setPendingDeletionAt, waitForDeletionCompletion} from '@app/api/user/tests/UserTestUtils';
 import {RelationshipTypes} from '@sidra/constants/src/UserConstants';
@@ -93,5 +95,33 @@ describe('Deleting an account with a large footprint', () => {
 			{source_user_id: otherUserId(0)},
 		);
 		expect(remainingNotes.filter((note) => note.target_user_id === BigInt(userId))).toHaveLength(0);
+	}, 120_000);
+
+	test('deletion removes a pending registration record', async () => {
+		const account = await createTestAccount(harness);
+		const userId = createUserID(BigInt(account.userId));
+		const user = await new UserRepository().findUniqueAssert(userId);
+		const instanceConfig = getInstanceConfigRepository();
+		await instanceConfig.addPendingRegistration({
+			user_id: userId.toString(),
+			username: user.username,
+			discriminator: user.discriminator,
+			global_name: user.globalName,
+			email: user.email,
+			requested_at: new Date().toISOString(),
+			registration_url_id: null,
+			client_ip: null,
+			invite_code: null,
+		});
+
+		await deleteAccount(harness, account.token, account.password);
+		await setPendingDeletionAt(harness, account.userId, new Date(Date.now() - 60_000));
+		const result = await createBuilderWithoutAuth<{errors?: Array<{error: string}>}>(harness)
+			.post('/test/worker/process-pending-deletions')
+			.execute();
+		expect(result.errors ?? []).toEqual([]);
+		await waitForDeletionCompletion(harness, account.userId);
+
+		expect(await instanceConfig.getPendingRegistrations()).toEqual([]);
 	}, 120_000);
 });

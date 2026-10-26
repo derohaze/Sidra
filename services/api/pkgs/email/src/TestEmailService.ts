@@ -34,8 +34,12 @@ export class TestEmailService implements IEmailService {
 		_username: string,
 		resetToken: string,
 		_locale?: string | null,
+		requestLocation?: {ipAddress: string; location: string},
 	): Promise<boolean> {
-		return this.record(email, 'password_reset', {token: resetToken});
+		return this.record(email, 'password_reset', {
+			token: resetToken,
+			...(requestLocation ? {ip: requestLocation.ipAddress, location: requestLocation.location} : {}),
+		});
 	}
 
 	async sendEmailVerification(

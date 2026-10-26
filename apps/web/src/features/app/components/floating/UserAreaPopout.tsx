@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {Routes} from '@app/app/Routes';
 import {UserSettingsModal} from '@app/features/app/components/dialogs/LoadableSettingsModals';
 import {UserAreaAccountSwitchMenu} from '@app/features/app/components/floating/UserAreaAccountSwitchMenu';
 import styles from '@app/features/app/components/floating/UserAreaPopout.module.css';
@@ -288,7 +287,7 @@ export const UserAreaPopout = observer(() => {
 				closeCurrentAccountOnSelect: true,
 				initialReloginAccount: reloginAccount,
 				redirectAfterLogin: null,
-				redirectAfterSwitch: Routes.ME,
+				redirectAfterSwitch: null,
 				switchAccount: null,
 				'data-flx': 'app.floating.user-area-popout.open-manage-accounts.account-switcher-modal',
 			},
@@ -307,7 +306,7 @@ export const UserAreaPopout = observer(() => {
 	);
 	const accountLogic = useAccountSwitcherLogic({
 		onSessionExpired: startAccountRelogin,
-		redirectAfterSwitch: Routes.ME,
+		redirectAfterSwitch: null,
 		switchAccount: null,
 	});
 	const currentUser = Users.getCurrentUser();
