@@ -16,7 +16,7 @@ func TestQueueSearchReindexUsesAdminAPIKey(t *testing.T) {
 		if r.Method != http.MethodPost || r.URL.Path != searchReindexPath {
 			t.Errorf("request = %s %s", r.Method, r.URL.Path)
 		}
-		if got := r.Header.Get("Authorization"); got != "Bearer secret" {
+		if got := r.Header.Get("Authorization"); got != "Admin secret" {
 			t.Fatalf("authorization = %q", got)
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -36,6 +36,9 @@ func TestFollowSearchReindexWaitsForCompletion(t *testing.T) {
 		requests++
 		if r.Method != http.MethodGet || r.URL.Path != searchStatusPath+"123" {
 			t.Errorf("request = %s %s", r.Method, r.URL.Path)
+		}
+		if got := r.Header.Get("Authorization"); got != "Admin secret" {
+			t.Errorf("authorization = %q", got)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		if requests == 1 {

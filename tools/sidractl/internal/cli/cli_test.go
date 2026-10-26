@@ -63,6 +63,119 @@ func TestDocumentedCommandsAreRouted(t *testing.T) {
 	}
 }
 
+func TestParseRestoreArgs(t *testing.T) {
+	tests := []struct {
+		name      string
+		args      []string
+		path      string
+		confirmed bool
+		wantErr   bool
+	}{
+		{name: "documented order", args: []string{"./backup.dump", "--yes"}, path: "./backup.dump", confirmed: true},
+		{name: "confirmation first", args: []string{"--yes", "./backup.dump"}, path: "./backup.dump", confirmed: true},
+		{name: "missing confirmation", args: []string{"./backup.dump"}, path: "./backup.dump"},
+		{name: "extra file", args: []string{"./backup.dump", "--yes", "extra.dump"}, wantErr: true},
+		{name: "unknown option", args: []string{"./backup.dump", "--force"}, wantErr: true},
+		{name: "duplicate confirmation", args: []string{"./backup.dump", "--yes", "--yes"}, wantErr: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			path, confirmed, err := parseRestoreArgs(test.args)
+			if (err != nil) != test.wantErr {
+				t.Fatalf("parseRestoreArgs() error = %v, wantErr %t", err, test.wantErr)
+			}
+			if err == nil && (path != test.path || confirmed != test.confirmed) {
+				t.Fatalf("parseRestoreArgs() = (%q, %t), want (%q, %t)", path, confirmed, test.path, test.confirmed)
+			}
+		})
+	}
+}
+
+func TestTrustedProxyValidationUsesRuntimeSetting(t *testing.T) {
+	if err := validateTrustedProxies(deploy.Env{
+		"SIDRA_EDGE_TRUSTED_PROXIES":  "10.0.0.0/8",
+		"FLUXER_EDGE_TRUSTED_PROXIES": "not-an-address",
+	}); err != nil {
+		t.Fatalf("valid runtime proxy setting was rejected: %v", err)
+	}
+	if err := validateTrustedProxies(deploy.Env{
+		"SIDRA_EDGE_TRUSTED_PROXIES":  "not-an-address",
+		"FLUXER_EDGE_TRUSTED_PROXIES": "10.0.0.0/8",
+	}); err == nil {
+		t.Fatal("invalid runtime proxy setting was accepted")
+	}
+}
+
+func TestSidractlComposeHelper(t *testing.T) {
+	if os.Getenv("SIDRACTL_HELPER_PROCESS") != "1" {
+		return
+	}
+	for _, arg := range os.Args {
+		if arg == os.Getenv("SIDRACTL_HELPER_FAIL_ON") && arg != "" {
+			os.Exit(1)
+		}
+	}
+	os.Exit(0)
+}
+
+func TestUpgradeFailureKeepsRollbackState(t *testing.T) {
+	dir := t.TempDir()
+	envPath := filepath.Join(dir, ".env")
+	if err := os.WriteFile(envPath, []byte("SIDRA_IMAGE_TAG=v1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	statePath := deploy.StatePath(dir)
+	if err := deploy.SaveState(statePath, deploy.State{CurrentTag: "v1"}); err != nil {
+		t.Fatal(err)
+	}
+	deployment := deploy.Deployment{
+		Dir: dir, EnvFile: envPath, Compose: filepath.Join(dir, "compose.yml"),
+		Runtime: deploy.Runtime{
+			Name:   "test",
+			Binary: os.Args[0],
+			Prefix: []string{"-test.run=TestSidractlComposeHelper", "--"},
+		},
+	}
+	t.Setenv("SIDRACTL_HELPER_PROCESS", "1")
+	t.Setenv("SIDRACTL_HELPER_FAIL_ON", "pull")
+	var out, errOut bytes.Buffer
+	code := runUpgrade(deployment, []string{"--tag", "v2"}, &out, &errOut)
+	stderr := errOut.String()
+	if code != 1 || !strings.Contains(stderr, "pull failed") {
+		t.Fatalf("failed upgrade: code=%d stderr=%q", code, stderr)
+	}
+	state, err := deploy.LoadState(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state.PreviousTag != "v1" || state.CurrentTag != "v2" {
+		t.Fatalf("rollback state = %#v, want previous v1 and current v2", state)
+	}
+	env, err := deploy.LoadEnv(envPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if env.Value("SIDRA_IMAGE_TAG", "") != "v2" {
+		t.Fatalf("image tag after failed upgrade = %q, want v2", env.Value("SIDRA_IMAGE_TAG", ""))
+	}
+
+	t.Setenv("SIDRACTL_HELPER_FAIL_ON", "")
+	out.Reset()
+	errOut.Reset()
+	code = runRollback(deployment, []string{"--no-pull"}, &out, &errOut)
+	stderr = errOut.String()
+	if code != 0 {
+		t.Fatalf("rollback after failed upgrade: code=%d stderr=%q", code, stderr)
+	}
+	env, err = deploy.LoadEnv(envPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if env.Value("SIDRA_IMAGE_TAG", "") != "v1" {
+		t.Fatalf("image tag after rollback = %q, want v1", env.Value("SIDRA_IMAGE_TAG", ""))
+	}
+}
+
 func TestInitWritesASecretEnvAndRefusesToOverwriteIt(t *testing.T) {
 	dir := t.TempDir()
 	code, _, stderr := run(t, "--dir", dir, "init", "--domain", "chat.example.com")

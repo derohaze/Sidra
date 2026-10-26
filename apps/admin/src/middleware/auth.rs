@@ -8,6 +8,7 @@ use crate::{
 };
 use axum::{
     extract::{Request, State},
+    http::StatusCode,
     middleware::Next,
     response::{IntoResponse, Redirect, Response},
 };
@@ -28,7 +29,7 @@ pub async fn require_auth(
     let config = state.config();
     let session = extract_session(&request, &config.secret_key_base);
     let Some(session) = session else {
-        return Redirect::to(&format!("{}/auth/start", config.base_path)).into_response();
+        return Redirect::to(&format!("{}/login", config.base_path)).into_response();
     };
     let (admin_user, pending_registration_count) =
         match fetch_admin_user(state.http_client(), config, &session).await {
@@ -37,7 +38,14 @@ pub async fn require_auth(
                 return clear_session_and_redirect(&login_url, config);
             }
             AdminFetchResult::Ok(me) => (Some(me.user), me.pending_registration_count),
-            AdminFetchResult::None => (None, None),
+            AdminFetchResult::Unavailable => {
+                tracing::warn!("admin access could not be verified because the API is unavailable");
+                return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Admin access could not be verified. Start the API service and reload this page.",
+            )
+                .into_response();
+            }
         };
     request.extensions_mut().insert(AuthContext {
         session,
@@ -88,7 +96,7 @@ fn extract_session(request: &Request, secret_key: &str) -> Option<Session> {
 enum AdminFetchResult {
     Ok(Box<AdminUserMeResponse>),
     Unauthorized,
-    None,
+    Unavailable,
 }
 
 async fn fetch_admin_user(
@@ -104,16 +112,26 @@ async fn fetch_admin_user(
             .await
         {
             Ok(r) => r,
-            Err(_) => return AdminFetchResult::None,
+            Err(error) => {
+                tracing::warn!(%error, "admin API access check failed");
+                return AdminFetchResult::Unavailable;
+            }
         };
-    if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+    if matches!(
+        response.status(),
+        reqwest::StatusCode::UNAUTHORIZED | reqwest::StatusCode::FORBIDDEN
+    ) {
         return AdminFetchResult::Unauthorized;
     }
     if !response.status().is_success() {
-        return AdminFetchResult::None;
+        tracing::warn!(status = %response.status(), "admin API access check returned an error");
+        return AdminFetchResult::Unavailable;
     }
     match response.json::<AdminUserMeResponse>().await {
         Ok(me) => AdminFetchResult::Ok(Box::new(me)),
-        Err(_) => AdminFetchResult::None,
+        Err(error) => {
+            tracing::warn!(%error, "admin API access check returned an invalid response");
+            AdminFetchResult::Unavailable
+        }
     }
 }

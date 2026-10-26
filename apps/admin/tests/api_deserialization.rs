@@ -283,7 +283,11 @@ fn deserialize_instance_config_response_with_unknown_keys() {
                 "logo_url": "https://cdn.example.com/logo.svg",
                 "wordmark_url": "https://cdn.example.com/wordmark.svg",
                 "favicon_url": "https://cdn.example.com/favicon.ico",
+                "trusted_domains": [],
                 "theme_color": "#5865f2",
+                "status_page_url": null,
+                "status_page_incident_history_url": null,
+                "custom_css": null,
                 "future_asset_url": "https://cdn.example.com/future.png",
                 "premium_product_name": "Gold",
                 "premium_info_url": "https://example.com/gold"
@@ -291,7 +295,8 @@ fn deserialize_instance_config_response_with_unknown_keys() {
             "setup": {"configured": true},
             "legal": {
                 "terms_url": "https://onsidra.com/terms",
-                "privacy_url": "https://onsidra.com/privacy"
+                "privacy_url": "https://onsidra.com/privacy",
+                "guidelines_url": null
             },
             "registration": {"collect_date_of_birth": true}
         },
@@ -301,6 +306,7 @@ fn deserialize_instance_config_response_with_unknown_keys() {
             "direct_messages_disabled": false,
             "friends_disabled": false,
             "direct_messages_locked": false,
+            "personal_notes_enabled": true,
             "guild_create_access": false,
             "premium_mode": "mirror",
             "services": {
@@ -403,6 +409,7 @@ fn deserialize_instance_config_response_with_unknown_keys() {
             "webhook_url": "https://api.example.com/stripe/webhook",
             "future_billing_knob": 1
         },
+        "notice": null,
         "future_section": {"enabled": true, "rollout_basis_points": 10000},
         "future_flag": 3
     }"##;

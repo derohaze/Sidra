@@ -505,6 +505,8 @@ type StoredConfigSection =
 	| "pending registrations"
 	| "SSO flags"
 	| "SSO allowed domains"
+	| "accounts"
+	| "instance notice"
 	| "account identity";
 
 function parseStoredConfigValue(raw: string | null, section: StoredConfigSection): unknown {

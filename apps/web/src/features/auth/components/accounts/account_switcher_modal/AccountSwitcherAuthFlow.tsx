@@ -5,9 +5,11 @@ import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {usesUsernameSignIn} from '@app/features/app/utils/AccountIdentityFeatures';
 import * as AuthenticationCommands from '@app/features/auth/commands/AuthenticationCommands';
 import {AccountSwitcherAuthShell} from '@app/features/auth/components/accounts/account_switcher_modal/AccountSwitcherAuthShell';
+import styles from '@app/features/auth/components/accounts/account_switcher_modal/AccountSwitcherAuthFlow.module.css';
 import {
 	type AccountSwitcherAuthPurpose,
 	AccountSwitcherAuthStep,
+	getAccountSwitcherAuthStepLabel,
 	getInitialRuntimeSnapshot,
 } from '@app/features/auth/components/accounts/account_switcher_modal/AccountSwitcherAuthTypes';
 import {AccountSwitcherLoginStep} from '@app/features/auth/components/accounts/account_switcher_modal/AccountSwitcherLoginStep';
@@ -29,12 +31,14 @@ import {AuthRuntimeTarget} from '@app/features/auth/state/AuthRuntimeTarget';
 import {flxElementClassName} from '@app/lib/react';
 import type {GuildSplashCardAlignmentValue} from '@sidra/constants/src/GuildConstants';
 import {GuildSplashCardAlignment} from '@sidra/constants/src/GuildConstants';
+import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useCallback, useLayoutEffect, useMemo, useState} from 'react';
 
 interface AccountSwitcherAuthFlowProps {
 	readonly purpose: AccountSwitcherAuthPurpose;
+	readonly authTitleId: string;
 	readonly redirectAfterLogin: string | null;
 	readonly onBackToAccounts: () => void;
 	readonly onLoginComplete: (payload: LoginSuccessPayload) => Promise<void> | void;
@@ -82,10 +86,12 @@ function renderForgotPasswordContainer(children: React.ReactNode, isSent: boolea
 
 export const AccountSwitcherAuthFlow = observer(function AccountSwitcherAuthFlow({
 	purpose,
+	authTitleId,
 	redirectAfterLogin,
 	onBackToAccounts,
 	onLoginComplete,
 }: AccountSwitcherAuthFlowProps): React.ReactElement {
+	const {i18n} = useLingui();
 	const [selectedAuthStep, setSelectedAuthStep] = useState<AccountSwitcherAuthStep>(AccountSwitcherAuthStep.LOGIN);
 	const [cardVariant, setCardVariant] = useState<AuthCardVariant>(AuthCardVariant.STANDARD);
 	const [, setContentMode] = useState<AuthLayoutContentMode>(AuthLayoutContentMode.CARD);
@@ -274,15 +280,20 @@ export const AccountSwitcherAuthFlow = observer(function AccountSwitcherAuthFlow
 	};
 	const returnsToAccountList = authStep === AccountSwitcherAuthStep.LOGIN && loginBackAction == null;
 	return (
-		<AccountSwitcherAuthShell
-			cardVariant={cardVariant}
-			layoutContextValue={authLayoutContextValue}
-			step={authStep}
-			returnsToAccountList={returnsToAccountList}
-			onBack={handleBack}
-			data-flx="auth.accounts.account-switcher-modal.account-switcher-auth-flow.shell"
-		>
-			{renderAuthStep()}
-		</AccountSwitcherAuthShell>
+		<>
+			<h2 id={authTitleId} className={styles.srOnly} data-flx="auth.accounts.account-switcher-modal.auth-title">
+				{i18n._(getAccountSwitcherAuthStepLabel(authStep))}
+			</h2>
+			<AccountSwitcherAuthShell
+				cardVariant={cardVariant}
+				layoutContextValue={authLayoutContextValue}
+				step={authStep}
+				returnsToAccountList={returnsToAccountList}
+				onBack={handleBack}
+				data-flx="auth.accounts.account-switcher-modal.account-switcher-auth-flow.shell"
+			>
+				{renderAuthStep()}
+			</AccountSwitcherAuthShell>
+		</>
 	);
 });

@@ -40,6 +40,7 @@ interface SsoStatusResponse {
 	enabled: boolean;
 	enforced: boolean;
 	display_name?: string;
+	button_label?: string | null;
 	redirect_uri: string;
 }
 
@@ -796,11 +797,13 @@ describe("Auth SSO flow", () => {
 			expect(status1.enforced).toBe(false);
 			await enableSso(harness, admin.token, {
 				display_name: "Test SSO Provider",
+				button_label: "Continue with Acme",
 			});
 			const status2 = await createBuilderWithoutAuth<SsoStatusResponse>(harness).get("/auth/sso/status").execute();
 			expect(status2.enabled).toBe(true);
 			expect(status2.enforced).toBe(true);
 			expect(status2.display_name).toBe("Test SSO Provider");
+			expect(status2.button_label).toBe("Continue with Acme");
 			await disableSso(harness, admin.token);
 		});
 		it("reports optional SSO separately from enforced SSO", async () => {

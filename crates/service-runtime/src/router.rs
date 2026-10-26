@@ -467,6 +467,31 @@ mod tests {
         }
     }
 
+    struct BroadcastRouter;
+
+    impl RouterService for BroadcastRouter {
+        type Request = MockRequest;
+        type Response = MockResponse;
+
+        const CACHES_RESPONSES: bool = false;
+
+        fn service_name(&self) -> &str {
+            "broadcast-mock"
+        }
+
+        fn route_key(request: &MockRequest) -> String {
+            request.key.clone()
+        }
+
+        fn is_broadcast_request(_request: &MockRequest) -> bool {
+            true
+        }
+
+        fn is_broadcast_acknowledgement(response: &MockResponse) -> bool {
+            response.key == "ack"
+        }
+    }
+
     #[test]
     fn coalescing_is_opt_in() {
         let request = MockRequest {
@@ -577,6 +602,65 @@ mod tests {
         );
 
         shard_task.await.unwrap();
+        router_task.abort();
+    }
+
+    #[tokio::test]
+    async fn broadcast_shard_failure_is_returned_to_the_caller() {
+        let transport = InMemoryTransport::new();
+        let mut shard_zero = transport
+            .subscribe("svc.broadcast-mock.shard.0")
+            .await
+            .unwrap();
+        let mut shard_one = transport
+            .subscribe("svc.broadcast-mock.shard.1")
+            .await
+            .unwrap();
+
+        let shard_zero_transport = transport.clone();
+        let shard_zero_task = tokio::spawn(async move {
+            let message = shard_zero.next().await.unwrap();
+            let response = rmp_serde::to_vec_named(&MockResponse {
+                key: "ack".to_owned(),
+            })
+            .unwrap();
+            reply_message(&message, &shard_zero_transport, &response)
+                .await
+                .unwrap();
+        });
+        let shard_one_transport = transport.clone();
+        let shard_one_task = tokio::spawn(async move {
+            let message = shard_one.next().await.unwrap();
+            reply_message(&message, &shard_one_transport, &[0xff])
+                .await
+                .unwrap();
+        });
+
+        let mut config = test_config(2);
+        config.service_name = "broadcast-mock".to_owned();
+        config.shard_count = 2;
+        let router_transport = transport.clone();
+        let router_task =
+            tokio::spawn(
+                async move { run_router(&config, BroadcastRouter, router_transport).await },
+            );
+
+        tokio::time::sleep(Duration::from_millis(25)).await;
+        let request = serde_json::to_vec(&MockRequest {
+            key: "broadcast".to_owned(),
+        })
+        .unwrap();
+        let response = transport
+            .request("svc.broadcast-mock", &request, Duration::from_secs(2))
+            .await
+            .unwrap();
+
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&response).unwrap(),
+            serde_json::json!({"error": "shard_unavailable"})
+        );
+        shard_zero_task.await.unwrap();
+        shard_one_task.await.unwrap();
         router_task.abort();
     }
 

@@ -1,36 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-pub mod admin;
-pub mod applications;
 pub mod auth;
-pub mod bans;
-mod bans_actions;
-mod billing_actions;
-pub mod codes;
-pub mod discovery;
-pub mod enforcement;
-mod guild_tabs;
-pub mod guilds;
-pub mod jobs;
-mod message_actions;
-pub mod messages;
-pub mod registrations;
-pub mod reports;
-pub mod system;
-mod system_actions;
-mod user_actions;
-mod user_tabs;
-pub mod users;
-pub mod voice;
-mod voice_actions;
+pub mod ui;
 
 use crate::{config::AdminConfig, middleware, state::AppState};
-use serde::Deserialize;
-
-#[derive(Deserialize)]
-pub struct ActionQuery {
-    pub action: Option<String>,
-}
 use axum::{
     Json, Router,
     extract::{Path, Request, State},
@@ -48,7 +21,6 @@ use tower_http::{
 };
 
 const APP_CSS: &str = include_str!(concat!(env!("OUT_DIR"), "/static/app.css"));
-const HTMX_JS: &str = include_str!("../../static/htmx.min.js");
 
 const IMMUTABLE_CACHE_CONTROL: &str = "public, max-age=31536000, immutable";
 
@@ -58,27 +30,14 @@ const PERMISSIONS_POLICY_VALUE: &str = "accelerometer=(), camera=(), geolocation
 pub fn build_router(config: AdminConfig) -> Router {
     let state = AppState::new(config);
     let protected = Router::new()
-        .merge(users::router())
-        .merge(guilds::router())
-        .merge(reports::router())
-        .merge(bans::router())
-        .merge(applications::router())
-        .merge(codes::router())
-        .merge(discovery::router())
-        .merge(enforcement::router())
-        .merge(registrations::router())
-        .merge(jobs::router())
-        .merge(messages::router())
-        .merge(system::router())
-        .merge(voice::router())
-        .merge(admin::router())
-        .route("/", get(dashboard))
-        .route("/dashboard", get(dashboard))
+        .route("/api/admin/{*path}", axum::routing::any(ui::api_proxy))
+        .route("/", get(ui::index))
+        .route("/{*path}", get(ui::index))
+        .fallback(get(ui::index))
         .layer(from_fn_with_state(
             state.clone(),
             middleware::account_identity::scope_account_identity,
         ))
-        .layer(from_fn(middleware::htmx::flash_redirect_to_toast))
         .layer(from_fn_with_state(
             state.clone(),
             middleware::csrf::csrf_protection,
@@ -91,11 +50,15 @@ pub fn build_router(config: AdminConfig) -> Router {
 
     Router::new()
         .route("/_health", get(health))
+        .route("/admin", get(not_found))
         .route("/robots.txt", get(robots_txt))
         .route("/static/app.css", get(app_css))
         .route("/static/fonts/{file_name}", get(font_asset))
-        .route("/static/htmx.min.js", get(htmx_js))
-        .merge(auth::router())
+        .route("/static/admin/{*path}", get(ui::asset))
+        .merge(auth::router().layer(from_fn_with_state(
+            state.clone(),
+            middleware::csrf::csrf_protection,
+        )))
         .merge(protected)
         .fallback(not_found)
         .layer(from_fn_with_state(
@@ -289,35 +252,6 @@ async fn font_asset(Path(file_name): Path<String>) -> Response {
             .into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
     }
-}
-
-async fn htmx_js() -> impl IntoResponse {
-    (
-        [(
-            header::CONTENT_TYPE,
-            "application/javascript; charset=utf-8",
-        )],
-        HTMX_JS,
-    )
-}
-
-async fn dashboard(State(state): State<AppState>) -> impl IntoResponse {
-    let config = state.config();
-    (
-        StatusCode::FOUND,
-        [
-            (
-                header::LOCATION,
-                HeaderValue::from_str(&format!("{}/users", config.base_path))
-                    .unwrap_or_else(|_| HeaderValue::from_static("/users")),
-            ),
-            (
-                header::CONTENT_TYPE,
-                HeaderValue::from_static("text/plain; charset=utf-8"),
-            ),
-        ],
-        "",
-    )
 }
 
 async fn not_found(State(state): State<AppState>) -> impl IntoResponse {

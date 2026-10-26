@@ -24,7 +24,27 @@ pub struct Session {
     pub access_token: String,
     #[serde(rename = "createdAt")]
     pub created_at: u64,
+    #[serde(rename = "authMethod", default)]
+    pub auth_method: SessionAuthMethod,
 }
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionAuthMethod {
+    #[default]
+    #[serde(rename = "oauth")]
+    OAuth,
+    #[serde(rename = "password")]
+    Password,
+}
+
+#[derive(Deserialize, Serialize)]
+struct PendingMfaTicket {
+    ticket: String,
+    created_at: u64,
+}
+
+const MFA_TICKET_MAX_AGE_SECONDS: u64 = 300;
 
 pub fn create_session(user_id: &str, access_token: &str, secret_key: &str) -> String {
     let now = SystemTime::now()
@@ -35,8 +55,26 @@ pub fn create_session(user_id: &str, access_token: &str, secret_key: &str) -> St
         user_id: user_id.to_owned(),
         access_token: access_token.to_owned(),
         created_at: now,
+        auth_method: SessionAuthMethod::OAuth,
     };
-    let json = serde_json::to_string(&session).expect("session serialization cannot fail");
+    encode_session(&session, secret_key)
+}
+
+pub fn create_password_session(user_id: &str, access_token: &str, secret_key: &str) -> String {
+    let session = Session {
+        user_id: user_id.to_owned(),
+        access_token: access_token.to_owned(),
+        created_at: SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system clock before Unix epoch")
+            .as_secs(),
+        auth_method: SessionAuthMethod::Password,
+    };
+    encode_session(&session, secret_key)
+}
+
+fn encode_session(session: &Session, secret_key: &str) -> String {
+    let json = serde_json::to_string(session).expect("session serialization cannot fail");
     let encoded = URL_SAFE_NO_PAD.encode(json.as_bytes());
     sign_data(&encoded, secret_key)
 }
@@ -54,6 +92,34 @@ pub fn parse_session(cookie_value: &str, secret_key: &str) -> Option<Session> {
         return None;
     }
     Some(session)
+}
+
+pub fn create_pending_mfa_ticket(ticket: &str, secret_key: &str) -> String {
+    let pending = PendingMfaTicket {
+        ticket: ticket.to_owned(),
+        created_at: SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system clock before Unix epoch")
+            .as_secs(),
+    };
+    let json = serde_json::to_string(&pending).expect("MFA ticket serialization cannot fail");
+    sign_data(&URL_SAFE_NO_PAD.encode(json.as_bytes()), secret_key)
+}
+
+pub fn parse_pending_mfa_ticket(cookie_value: &str, secret_key: &str) -> Option<String> {
+    let data = verify_signature(cookie_value, secret_key)?;
+    let decoded = URL_SAFE_NO_PAD.decode(data.as_bytes()).ok()?;
+    let pending: PendingMfaTicket = serde_json::from_slice(&decoded).ok()?;
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("system clock before Unix epoch")
+        .as_secs();
+    if pending.ticket.is_empty()
+        || now.saturating_sub(pending.created_at) > MFA_TICKET_MAX_AGE_SECONDS
+    {
+        return None;
+    }
+    Some(pending.ticket)
 }
 
 fn sign_data(data: &str, secret_key: &str) -> String {
@@ -216,6 +282,7 @@ mod tests {
             user_id: "12345".to_owned(),
             access_token: "tok_old".to_owned(),
             created_at: 1_000_000,
+            auth_method: SessionAuthMethod::OAuth,
         };
         let json = serde_json::to_string(&session).unwrap();
         let encoded = URL_SAFE_NO_PAD.encode(json.as_bytes());
@@ -241,6 +308,7 @@ mod tests {
             user_id: "1".to_owned(),
             access_token: "t".to_owned(),
             created_at: 100,
+            auth_method: SessionAuthMethod::OAuth,
         };
         let json = serde_json::to_string(&session).unwrap();
         assert!(json.contains("\"userId\""), "must use camelCase userId");
@@ -269,5 +337,34 @@ mod tests {
             now.saturating_sub(session.created_at) < 5,
             "created_at should be recent"
         );
+    }
+
+    #[test]
+    fn password_sessions_keep_their_revoke_method() {
+        let token = create_password_session("12345", "api-token", TEST_SECRET);
+        let session = parse_session(&token, TEST_SECRET).expect("password session parses");
+        assert_eq!(session.auth_method, SessionAuthMethod::Password);
+    }
+
+    #[test]
+    fn pending_mfa_ticket_is_signed_and_expires() {
+        let ticket = create_pending_mfa_ticket("mfa-ticket", TEST_SECRET);
+        assert_eq!(
+            parse_pending_mfa_ticket(&ticket, TEST_SECRET).as_deref(),
+            Some("mfa-ticket")
+        );
+        assert!(parse_pending_mfa_ticket(&ticket, "wrong-secret").is_none());
+
+        let expired = PendingMfaTicket {
+            ticket: "old-ticket".to_owned(),
+            created_at: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_secs()
+                .saturating_sub(MFA_TICKET_MAX_AGE_SECONDS + 1),
+        };
+        let encoded = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&expired).unwrap());
+        let signed = sign_data(&encoded, TEST_SECRET);
+        assert!(parse_pending_mfa_ticket(&signed, TEST_SECRET).is_none());
     }
 }

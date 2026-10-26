@@ -74,7 +74,7 @@ const SendFriendRequestMenuItem: React.FC<SendFriendRequestMenuItemProps> = obse
 			setSubmitting(false);
 		}
 	}, [i18n, isCurrentUserStaff, onClose, showFriendRequestSent, submitting, user]);
-	if (RuntimeConfig.directMessagesDisabled) {
+	if (RuntimeConfig.friendsDisabled) {
 		return null;
 	}
 	if (isCurrentUserUnclaimed || isCurrentUserUnverified) {
@@ -136,7 +136,7 @@ const AcceptFriendRequestMenuItem: React.FC<AcceptFriendRequestMenuItemProps> = 
 		},
 		[i18n, onClose, user],
 	);
-	if (RuntimeConfig.directMessagesDisabled) {
+	if (RuntimeConfig.friendsDisabled) {
 		return null;
 	}
 	return (
@@ -171,7 +171,7 @@ export const RemoveFriendMenuItem: React.FC<RemoveFriendMenuItemProps> = observe
 		},
 		[i18n, user, onClose],
 	);
-	if (RuntimeConfig.directMessagesDisabled) {
+	if (RuntimeConfig.friendsDisabled) {
 		return null;
 	}
 	return (
@@ -207,7 +207,7 @@ export const ChangeFriendNicknameMenuItem: React.FC<ChangeFriendNicknameMenuItem
 			)),
 		);
 	}, [onClose, user]);
-	if (RuntimeConfig.directMessagesDisabled) {
+	if (RuntimeConfig.friendsDisabled) {
 		return null;
 	}
 	if (relationship?.type !== RelationshipTypes.FRIEND) {
@@ -237,7 +237,7 @@ const IgnoreFriendRequestMenuItem: React.FC<IgnoreFriendRequestMenuItemProps> = 
 		onClose();
 		RelationshipActionUtils.ignoreFriendRequest(i18n, user.id);
 	}, [i18n, user.id, onClose]);
-	if (RuntimeConfig.directMessagesDisabled) {
+	if (RuntimeConfig.friendsDisabled) {
 		return null;
 	}
 	return (
@@ -264,7 +264,7 @@ const CancelFriendRequestMenuItem: React.FC<CancelFriendRequestMenuItemProps> = 
 		onClose();
 		RelationshipActionUtils.cancelFriendRequest(i18n, user.id);
 	}, [i18n, user.id, onClose]);
-	if (RuntimeConfig.directMessagesDisabled) {
+	if (RuntimeConfig.friendsDisabled) {
 		return null;
 	}
 	return (
@@ -358,7 +358,7 @@ export const RelationshipActionMenuItem: React.FC<RelationshipActionMenuItemProp
 	const {i18n} = useLingui();
 	const relationship = Relationships.getRelationship(user.id);
 	const relationshipType = relationship?.type;
-	if (RuntimeConfig.directMessagesDisabled) {
+	if (RuntimeConfig.friendsDisabled) {
 		return null;
 	}
 	const isFriendlyBot = user.bot && (user.flags & PublicUserFlags.FRIENDLY_BOT) === PublicUserFlags.FRIENDLY_BOT;

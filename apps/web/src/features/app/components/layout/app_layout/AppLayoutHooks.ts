@@ -270,6 +270,9 @@ export const useNagbarConditions = (): NagbarConditions => {
 		: nagbarState.forceDomainMoved
 			? true
 			: DomainMovedNotice.shouldShow(Date.now());
+	const instanceNotice = RuntimeConfig.instanceNotice;
+	const canShowInstanceNotice =
+		instanceNotice != null && !nagbarState.getInstanceNoticeDismissed(instanceNotice.id);
 	const canShowBuildEnvironment =
 		!BUILD_ENVIRONMENT_HIDDEN_RELEASE_CHANNELS.has(Config.PUBLIC_RELEASE_CHANNEL) &&
 		!nagbarState.buildEnvironmentDismissedThisSession;
@@ -335,6 +338,7 @@ export const useNagbarConditions = (): NagbarConditions => {
 		canShowSoftwareEncoder,
 		canShowStreamerMode,
 		canShowDomainMoved,
+		canShowInstanceNotice,
 		canShowWindowsFont,
 	};
 };
@@ -472,6 +476,12 @@ export const useActiveNagbars = (conditions: NagbarConditions): Array<NagbarStat
 				type: NagbarType.DOMAIN_MOVED,
 				priority: 3,
 				visible: conditions.canShowDomainMoved,
+				dismissible: true,
+			},
+			{
+				type: NagbarType.INSTANCE_NOTICE,
+				priority: 2.5,
+				visible: conditions.canShowInstanceNotice,
 				dismissible: true,
 			},
 			{

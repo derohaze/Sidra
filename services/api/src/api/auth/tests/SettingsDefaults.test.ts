@@ -6,8 +6,10 @@ import {
 	createUniqueEmail,
 	createUniqueUsername,
 	fetchSettings,
+	loginUser,
 	registerUser,
 } from '@app/api/auth/tests/AuthTestUtils';
+import {createBuilder} from '@app/api/test/TestRequestBuilder';
 import type {ApiTestHarness} from '@app/api/test/ApiTestHarness';
 import {afterAll, beforeAll, beforeEach, describe, expect, it} from 'vitest';
 
@@ -51,5 +53,20 @@ describe('User settings defaults', () => {
 				}
 			).incoming_call_flags,
 		).toBe(incomingCallFriendsOnly);
+	});
+
+	it('preserves member settings when signing in', async () => {
+		const account = await createTestAccount(harness);
+		await createBuilder(harness, account.token)
+			.patch('/users/@me/settings')
+			.body({gif_auto_play: false})
+			.expect(200)
+			.execute();
+
+		const login = await loginUser(harness, {email: account.email, password: account.password});
+		expect('token' in login).toBe(true);
+		const settings = await fetchSettings(harness, account.token);
+		expect(settings.response.status).toBe(200);
+		expect((settings.json as {gif_auto_play: boolean}).gif_auto_play).toBe(false);
 	});
 });

@@ -91,6 +91,8 @@ export class Nagbar implements NagbarSettings {
 	guildMembershipCtaDismissed = false;
 	visionaryMfaDismissed = false;
 	buildEnvironmentDismissedThisSession = false;
+	instanceNoticeDismissalVersion = 0;
+	private dismissedInstanceNoticeId: string | null = null;
 	scheduledMaintenanceDismissalVersion = 0;
 	claimAccountModalShownThisSession = false;
 	forceEmailVerification = false;
@@ -214,6 +216,28 @@ export class Nagbar implements NagbarSettings {
 		return this.legacyPriceOptInDismissed[campaignId] ?? false;
 	}
 
+	getInstanceNoticeDismissed(noticeId: string): boolean {
+		void this.instanceNoticeDismissalVersion;
+		if (this.dismissedInstanceNoticeId === noticeId) {
+			return true;
+		}
+		try {
+			return window.localStorage.getItem('sidra:instance-notice-dismissed') === noticeId;
+		} catch {
+			return this.dismissedInstanceNoticeId === noticeId;
+		}
+	}
+
+	dismissInstanceNotice(noticeId: string): void {
+		this.dismissedInstanceNoticeId = noticeId;
+		try {
+			window.localStorage.setItem('sidra:instance-notice-dismissed', noticeId);
+		} catch {
+			// The in-memory dismissal still applies when storage is unavailable.
+		}
+		this.instanceNoticeDismissalVersion++;
+	}
+
 	bumpScheduledMaintenanceDismissed(): void {
 		this.scheduledMaintenanceDismissalVersion++;
 	}
@@ -267,6 +291,13 @@ export class Nagbar implements NagbarSettings {
 	}
 
 	resetAll(): void {
+		try {
+			window.localStorage.removeItem('sidra:instance-notice-dismissed');
+		} catch {
+			// Ignore unavailable browser storage.
+		}
+		this.instanceNoticeDismissalVersion++;
+		this.dismissedInstanceNoticeId = null;
 		this.iosInstallDismissed = false;
 		this.pwaInstallDismissed = false;
 		this.pushNotificationDismissed = false;

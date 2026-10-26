@@ -2,7 +2,6 @@
 
 pub mod acl;
 pub mod admin_flags;
-pub mod admin_hints;
 pub mod api;
 pub mod config;
 pub mod fonts;
@@ -11,7 +10,6 @@ pub mod oauth2;
 pub mod routes;
 pub mod session;
 pub mod state;
-pub mod templates;
 pub mod utils;
 
 pub use routes::build_router;

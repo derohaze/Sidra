@@ -9,7 +9,7 @@ use axum::{
 };
 
 use crate::middleware::auth::AuthContext;
-use crate::session::{create_csrf_token, verify_csrf_token};
+use crate::session::{SESSION_COOKIE_NAME, create_csrf_token, parse_session, verify_csrf_token};
 use crate::state::AppState;
 
 const CSRF_COOKIE_NAME: &str = "csrf_token";
@@ -33,6 +33,7 @@ pub async fn csrf_protection(
         .extensions()
         .get::<AuthContext>()
         .map(|ctx| ctx.session.user_id.clone())
+        .or_else(|| session_user_id(&request, &secret))
         .unwrap_or_default();
 
     let token = extract_csrf_cookie(&request)
@@ -94,6 +95,17 @@ pub async fn csrf_protection(
     }
 
     response
+}
+
+fn session_user_id(request: &Request, secret: &str) -> Option<String> {
+    let cookie_header = request.headers().get(header::COOKIE)?.to_str().ok()?;
+    let prefix = format!("{SESSION_COOKIE_NAME}=");
+    cookie_header
+        .split(';')
+        .map(str::trim)
+        .find_map(|pair| pair.strip_prefix(&prefix))
+        .and_then(|value| parse_session(value.trim(), secret))
+        .map(|session| session.user_id)
 }
 
 fn extract_csrf_cookie(request: &Request) -> Option<String> {
@@ -200,7 +212,7 @@ mod tests {
     use super::*;
     use crate::config::{AdminConfig, ProxyConfig};
     use crate::state::AppState;
-    use axum::{Router, middleware::from_fn_with_state, routing::get};
+    use axum::{Router, middleware::from_fn_with_state, routing::{get, post}};
     use tower::ServiceExt;
 
     fn state_with_admin_endpoint(admin_endpoint: &str) -> AppState {
@@ -398,6 +410,33 @@ mod tests {
         assert!(verify_csrf_token(&token, "100", "test-secret"));
         assert!(!verify_csrf_token(&token, "200", "test-secret"));
         assert!(!verify_csrf_token(&token, "100", "other-secret"));
+    }
+
+    #[tokio::test]
+    async fn a_signed_session_cookie_supplies_the_user_identity_for_logout_csrf() {
+        let state = state_with_admin_endpoint("https://admin.example.test");
+        let session = crate::session::create_session("100", "access-token", "test-secret");
+        let csrf = create_csrf_token("100", "test-secret");
+        let app = Router::new()
+            .route("/logout", post(|| async { "signed out" }))
+            .layer(from_fn_with_state(state, csrf_protection));
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/logout")
+                    .header(header::ORIGIN, "https://admin.example.test")
+                    .header(
+                        header::COOKIE,
+                        format!("admin_session={session}; csrf_token={csrf}"),
+                    )
+                    .header(CSRF_HEADER_NAME, csrf)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .expect("router responds");
+        assert_eq!(response.status(), StatusCode::OK);
     }
 
     #[tokio::test]

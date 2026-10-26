@@ -60,6 +60,7 @@ export const AuthSsoPanel = observer(function AuthSsoPanel({
 	const ssoConfig = resolveAuthPanelSso(panelSnapshot);
 	const isAvailable = isInstanceSsoAvailable(ssoConfig);
 	const ssoDisplayName = ssoConfig?.display_name ?? 'Single Sign-On';
+	const ssoButtonLabel = ssoConfig?.button_label?.trim() || i18n._(CONTINUE_WITH_SSO_DESCRIPTOR);
 	const [error, setError] = useState<string | null>(null);
 	const [isStartingSso, setIsStartingSso] = useState(false);
 	const [showBrowserHandoff, setShowBrowserHandoff] = useState(false);
@@ -134,7 +135,7 @@ export const AuthSsoPanel = observer(function AuthSsoPanel({
 				disabled={!isAvailable || isStartingSso}
 				data-flx={`${dataFlx}.button.start-sso`}
 			>
-				{i18n._(CONTINUE_WITH_SSO_DESCRIPTOR)}
+				{ssoButtonLabel}
 			</Button>
 			{error && (
 				<div className={styles.loginNotice} role="alert" data-flx={`${dataFlx}.login-notice`}>

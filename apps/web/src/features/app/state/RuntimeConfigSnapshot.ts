@@ -23,11 +23,13 @@ import {
 	type InstanceCommunity,
 	type InstanceDomainMigration,
 	type InstanceFeatures,
+	type InstanceNotice,
 	type InstanceRegistration,
 	type InstanceServices,
 	type InstanceSso,
 	REGISTRATION_MODES,
 } from '@sidra/instance_bootstrap/src/Types';
+import {InstanceNoticeSchema} from '@sidra/schema/src/domains/instance/InstanceSchemas';
 import type {LimitConfigSnapshot, LimitFilter, LimitRule} from '@sidra/limits/src/LimitTypes';
 
 const LIMIT_KEYS_SET = new Set<string>(LIMIT_KEYS);
@@ -62,6 +64,7 @@ export interface RuntimeConfigSnapshot extends RuntimeConfigIdentity {
 	readonly appPublic: InstanceAppPublic;
 	readonly agePolicy: InstanceAgePolicy | null;
 	readonly domainMigration: InstanceDomainMigration | null;
+	readonly instanceNotice: InstanceNotice | null;
 }
 
 export class InvalidRuntimeConfigSnapshotError extends Error {
@@ -294,6 +297,7 @@ function readSso(value: unknown): InstanceSso | null {
 		enabled: readBoolean(source, 'enabled', 'sso.enabled'),
 		enforced: readBoolean(source, 'enforced', 'sso.enforced'),
 		display_name: readNullableNonEmptyString(source, 'display_name', 'sso.display_name'),
+		button_label: readOptionalText(source, 'button_label') ?? null,
 		redirect_uri: readEndpoint(source, 'redirect_uri', 'sso.redirect_uri', InstanceEndpointKind.SERVICE),
 	};
 	const available = readOptionalBoolean(source, 'available', 'sso.available');
@@ -481,6 +485,13 @@ function readAgePolicy(value: unknown): InstanceAgePolicy | null {
 	return {geos: source.geos.map(readAgePolicyGeo)};
 }
 
+function readInstanceNotice(value: unknown): InstanceNotice | null {
+	if (value === undefined || value === null) return null;
+	const parsed = InstanceNoticeSchema.safeParse(value);
+	if (!parsed.success) invalid('instanceNotice', 'must be a valid notice or null');
+	return parsed.data;
+}
+
 export function requireRuntimeConfigSnapshot(value: unknown): RuntimeConfigSnapshot {
 	const source = readRecord(value, 'root');
 	return {
@@ -509,5 +520,6 @@ export function requireRuntimeConfigSnapshot(value: unknown): RuntimeConfigSnaps
 		appPublic: readAppPublic(source.appPublic),
 		agePolicy: readAgePolicy(source.agePolicy),
 		domainMigration: parseInstanceDomainMigration(source.domainMigration),
+		instanceNotice: readInstanceNotice(source.instanceNotice),
 	};
 }

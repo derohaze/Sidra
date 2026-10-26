@@ -219,6 +219,20 @@ class AccountStorage {
 		);
 	}
 
+	async updateAccountToken(accountKey: string, expectedToken: string, token: string): Promise<void> {
+		await this.updateAccountRecord(accountKey, 'token', (record) =>
+			record.token === expectedToken ? {...record, token} : record,
+		);
+	}
+
+	async updateAccountSwitcherPositions(positions: ReadonlyMap<string, number>): Promise<void> {
+		await Promise.all(
+			[...positions].map(([accountKey, switcherPosition]) =>
+				this.updateAccountRecord(accountKey, 'switcher position', (record) => ({...record, switcherPosition})),
+			),
+		);
+	}
+
 	private activeRepository(): ActiveAccountRepository {
 		const desktopRepository = resolveDesktopAccountStorageRepository();
 		if (desktopRepository !== null) {

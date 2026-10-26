@@ -36,7 +36,6 @@ import {
 	typeAheadMatch,
 } from '@app/features/auth/components/accounts/account_switcher/AccountSwitcherNavigation';
 import {AccountSwitcherOverlay} from '@app/features/auth/components/accounts/account_switcher/AccountSwitcherOverlay';
-import styles from '@app/features/auth/components/accounts/account_switcher/AccountSwitcherOverlay.module.css';
 import {
 	type AccountMenuTrigger,
 	ADD_ACCOUNT_TILE_KEY,
@@ -48,7 +47,6 @@ import {
 } from '@app/features/auth/components/accounts/account_switcher_modal/AccountPickerShared';
 import {
 	AccountSwitcherAuthFlow,
-	type AccountSwitcherAuthFrame,
 } from '@app/features/auth/components/accounts/account_switcher_modal/AccountSwitcherAuthFlow';
 import {
 	type AccountSwitcherAuthPurpose,
@@ -70,12 +68,8 @@ import type {Account} from '@app/features/platform/state/AuthSession';
 import * as ContextMenuCommands from '@app/features/ui/commands/ContextMenuCommands';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import * as TextCopyCommands from '@app/features/ui/commands/TextCopyCommands';
-import {Scroller} from '@app/features/ui/components/Scroller';
-import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {usePrefersReducedMotion} from '@app/features/ui/hooks/usePrefersReducedMotion';
-import {ArrowLeftIcon} from '@app/features/ui/icons/DirectionalIcons';
 import KeyboardMode from '@app/features/ui/state/KeyboardMode';
-import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import {ModalStackContext} from '@app/features/ui/utils/ModalStackContext';
 import Window from '@app/features/window/state/Window';
 import {msg} from '@lingui/core/macro';
@@ -90,6 +84,7 @@ export interface AccountSwitcherModalProps {
 	readonly closeCurrentAccountOnSelect: boolean;
 	readonly initialReloginAccount: Account | null;
 	readonly redirectAfterLogin: string | null;
+	readonly redirectAfterSwitch?: string | null;
 	readonly switchAccount: ((accountKey: string) => Promise<void>) | null;
 	readonly initialView?: AccountSwitcherInitialView;
 	readonly focusAccountKey?: string | null;
@@ -163,6 +158,7 @@ const AccountSwitcherModal = observer(
 		closeCurrentAccountOnSelect,
 		initialReloginAccount,
 		redirectAfterLogin,
+		redirectAfterSwitch,
 		switchAccount,
 		initialView = 'accounts',
 		focusAccountKey = null,
@@ -188,6 +184,7 @@ const AccountSwitcherModal = observer(
 		}, []);
 		const logic = useAccountSwitcherLogic({
 			onSessionExpired: startRelogin,
+			redirectAfterSwitch,
 			switchAccount,
 		});
 		const {accounts, currentAccountKey, isBusy} = logic;
@@ -684,54 +681,6 @@ const AccountSwitcherModal = observer(
 		const handleAuthLoginComplete = useCallback(() => {
 			ModalCommands.popAll();
 		}, []);
-		const renderAuthFrame = (frame: AccountSwitcherAuthFrame): React.ReactElement => (
-			<div
-				ref={setCardNode}
-				className={styles.card}
-				data-switcher-card=""
-				data-flx="auth.accounts.account-switcher-modal.auth-card"
-			>
-				<div className={styles.cardHeader} data-flx="auth.accounts.account-switcher-modal.auth-card.header">
-					<Tooltip
-						text={frame.backLabel}
-						position="bottom"
-						data-flx="auth.accounts.account-switcher-modal.auth-card.back-tooltip"
-					>
-						<FocusRing offset={-2} data-flx="auth.accounts.account-switcher-modal.auth-card.back-focus-ring">
-							<button
-								type="button"
-								className={styles.backButton}
-								aria-label={frame.backLabel}
-								onClick={frame.onBack}
-								data-switcher-back=""
-								data-flx="auth.accounts.account-switcher-modal.auth-card.button.back"
-							>
-								<ArrowLeftIcon
-									size={20}
-									weight="bold"
-									data-flx="auth.accounts.account-switcher-modal.auth-card.back-icon"
-								/>
-							</button>
-						</FocusRing>
-					</Tooltip>
-					<h2
-						id={authTitleId}
-						className={styles.cardTitle}
-						data-flx="auth.accounts.account-switcher-modal.auth-card.title"
-					>
-						{frame.title}
-					</h2>
-				</div>
-				<Scroller
-					className={styles.cardBody}
-					contentClassName={styles.cardBodyContent}
-					fade={false}
-					data-flx="auth.accounts.account-switcher-modal.auth-card.body"
-				>
-					{frame.content}
-				</Scroller>
-			</div>
-		);
 		const renderAccountsView = () => {
 			const heading = i18n._(isManaging ? MANAGE_ACCOUNTS_DESCRIPTOR : CHOOSE_AN_ACCOUNT_DESCRIPTOR);
 			const searchPlaceholder = showSearch ? i18n._(SEARCH_ACCOUNTS_DESCRIPTOR) : undefined;
@@ -816,16 +765,15 @@ const AccountSwitcherModal = observer(
 					{authPurpose == null ? (
 						renderAccountsView()
 					) : (
-						<AccountSwitcherAuthFlow
-							purpose={authPurpose}
-							renderFrame={renderAuthFrame}
-							redirectAfterLogin={redirectAfterLogin}
-							focusOnEntry={false}
-							exitCancels={false}
-							onExit={backToAccounts}
-							onLoginComplete={handleAuthLoginComplete}
-							data-flx="auth.accounts.account-switcher-modal.auth-flow"
-						/>
+						<div ref={setCardNode} data-switcher-card="" data-flx="auth.accounts.account-switcher-modal.auth-flow">
+							<AccountSwitcherAuthFlow
+								purpose={authPurpose}
+								authTitleId={authTitleId}
+								redirectAfterLogin={redirectAfterLogin}
+								onBackToAccounts={backToAccounts}
+								onLoginComplete={handleAuthLoginComplete}
+							/>
+						</div>
 					)}
 				</AccountSwitcherOverlay>
 			</AuthRegisterDraftContext.Provider>

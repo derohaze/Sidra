@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {compareStrings} from '@app/lib/list/CompareStrings';
-import {compare} from '@fluxer/snowflake/src/SnowflakeUtils';
+import {compare} from '@sidra/snowflake/src/SnowflakeUtils';
 
 interface OrderedAccount {
 	readonly storageKey: string;

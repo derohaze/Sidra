@@ -32839,6 +32839,10 @@
 					"enabled": {"type": "boolean", "description": "Whether SSO is enabled for this instance"},
 					"enforced": {"type": "boolean", "description": "Whether SSO is required for all users"},
 					"display_name": {"description": "Display name of the SSO provider", "type": ["string", "null"]},
+					"button_label": {
+						"description": "Optional custom label for the SSO sign-in button",
+						"type": ["string", "null"]
+					},
 					"redirect_uri": {"type": "string", "description": "OAuth redirect URI for SSO"}
 				},
 				"required": ["enabled", "enforced", "display_name", "redirect_uri"],
@@ -33945,6 +33949,10 @@
 					"enabled": {"type": "boolean", "description": "Whether SSO is enabled for this instance"},
 					"enforced": {"type": "boolean", "description": "Whether SSO is required for all users"},
 					"display_name": {"description": "Display name of the SSO provider", "type": ["string", "null"]},
+					"button_label": {
+						"description": "Optional custom label for the SSO sign-in button",
+						"type": ["string", "null"]
+					},
 					"redirect_uri": {"type": "string", "description": "OAuth redirect URI for SSO"},
 					"available": {"description": "Whether an SSO provider is configured for this instance", "type": "boolean"}
 				},

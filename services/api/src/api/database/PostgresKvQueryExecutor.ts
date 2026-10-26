@@ -1329,6 +1329,7 @@ export class PostgresKvQueryExecutor {
 
 	private async upsert(meta: KvQueryMeta, params: CassandraParams, db: PostgresQueryable): Promise<Array<Row>> {
 		const incoming = rowFromParams(meta, params);
+		const key = rowKey(meta, incoming);
 		const explicit = ttlExpiresAt(meta, params);
 		const expiresAt = explicit === undefined ? (defaultExpiresAt(meta) ?? null) : explicit;
 		const result = await db.query(
@@ -1336,7 +1337,7 @@ export class PostgresKvQueryExecutor {
 VALUES ($1, $2, $3, $4::jsonb, $5, now())
 ON CONFLICT (table_name, row_key)
 DO UPDATE SET partition_key = EXCLUDED.partition_key, row_data = ${MERGED_ROW_DATA}, expires_at = EXCLUDED.expires_at, updated_at = now()
-WHERE NOT $6`,
+WHERE NOT $6 OR (kv.expires_at IS NOT NULL AND kv.expires_at <= now())`,
 			[
 				meta.table.name,
 				partitionKey(meta, incoming),

@@ -183,6 +183,8 @@ catalogs:
 minimumReleaseAge: 1440
 
 overrides:
+  '@tanstack/router-core>seroval-plugins': 1.6.8
+  '@tanstack/router-core>seroval': 1.7.1
   '@astrojs/check@0.9.10>chokidar': 5.0.0
   '@floating-ui/dom': 1.8.0
   '@lingui/swc-plugin': 'catalog:'

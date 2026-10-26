@@ -6,7 +6,7 @@ use reqwest::Method;
 
 use crate::api::generated::{snowflake, types as generated_types};
 
-use crate::templates::components::enforcement_fields::BasisSubmission;
+use crate::api::basis_submission::BasisSubmission;
 
 use super::client::{AdminApiClient, ApiError, ApiResult};
 use super::types::{

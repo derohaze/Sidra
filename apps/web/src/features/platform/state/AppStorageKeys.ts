@@ -4,6 +4,7 @@ import {AuthSessionStorageKey} from '@app/features/platform/state/auth_session/A
 
 export const AppStorageKey = Object.freeze({
 	ACCESSIBILITY_LEGACY_STORE: 'Accessibility',
+	ACCOUNT_KEYBINDS: 'sidra:account-keybinds',
 	ACCOUNT_RESET_KEPT_KEYS: 'sidra:internal:account-reset-kept-keys',
 	AUTH_ACCOUNT_KEY: AuthSessionStorageKey.ActiveAccountKey,
 	AUTH_DESKTOP_CLIENT_INTRO_COMPLETED: 'sidra:auth:desktop-client-intro:completed',
@@ -43,6 +44,7 @@ export const LegacySharedContentReviewState = Object.freeze({
 } as const);
 
 const GLOBAL_APP_STORAGE_KEY_LOOKUP: Readonly<Record<string, true>> = Object.freeze({
+	[AppStorageKey.ACCOUNT_KEYBINDS]: true,
 	[AppStorageKey.AUTH_ACCOUNT_KEY]: true,
 	[AppStorageKey.AUTH_DESKTOP_CLIENT_INTRO_COMPLETED]: true,
 	[AppStorageKey.AUTH_DESKTOP_CLIENT_PERMISSIONS_SKIPPED]: true,

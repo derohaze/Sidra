@@ -2,8 +2,6 @@
 
 FROM rust:1-trixie AS builder
 
-ARG TARGETARCH
-
 WORKDIR /usr/src/app
 
 RUN apt-get update \
@@ -11,15 +9,11 @@ RUN apt-get update \
 	&& npm install -g pnpm@11.27.0 \
 	&& rm -rf /var/lib/apt/lists/*
 
-RUN npm install --no-audit --no-fund @tailwindcss/cli@4.2.1 tailwindcss@4.2.1
-RUN TAILWIND_OXIDE_VERSION="4.2.1" \
-	&& case "${TARGETARCH}" in \
-		amd64) OXIDE_PKG="@tailwindcss/oxide-linux-x64-gnu" ;; \
-		arm64) OXIDE_PKG="@tailwindcss/oxide-linux-arm64-gnu" ;; \
-		*) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
-	esac \
-	&& npm install --no-audit --no-fund "${OXIDE_PKG}@${TAILWIND_OXIDE_VERSION}" \
-	&& ls -la node_modules/.bin/tailwindcss
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY patches patches
+COPY apps/admin/package.json apps/admin/package.json
+RUN pnpm install --filter sidra_admin --frozen-lockfile \
+	&& test -f apps/admin/node_modules/vite/bin/vite.js
 
 COPY Cargo.lock Cargo.lock
 COPY apps/admin apps/admin

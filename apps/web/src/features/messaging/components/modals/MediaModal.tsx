@@ -7,7 +7,6 @@ import styles from '@app/features/messaging/components/modals/MediaModal.module.
 import {MediaOverlayActions} from '@app/features/messaging/components/modals/media_modal/MediaControls';
 import {
 	getNearestDefaultRotationDegrees,
-	isDefaultRotationDegrees,
 	isSidewaysRotationDegrees,
 	rotateAnticlockwiseDegrees,
 	rotateClockwiseDegrees,
@@ -371,7 +370,6 @@ export const MediaModal: FC<MediaModalProps> = observer(
 		);
 		const {i18n} = useLingui();
 		const isRotationSwapped = isSidewaysRotationDegrees(rotation);
-		const hasCustomRotation = !isDefaultRotationDegrees(rotation);
 		const wrappedChildren = useMemo(
 			() => (
 				<div
@@ -442,6 +440,26 @@ export const MediaModal: FC<MediaModalProps> = observer(
 		if (isMobile && !isMobileVideo) {
 			mediaActions = (
 				<MobileMediaActions
+					isFavorited={isFavorited}
+					onFavorite={onFavorite}
+					onDownload={onDownload}
+					onOpenInBrowser={onOpenInBrowser}
+					onCopyLink={onCopyLink}
+					onCopyMedia={onCopyMedia}
+					onReset={handleResetMedia}
+					onZoomIn={handleZoomIn}
+					onZoomOut={handleZoomOut}
+					onRotateCW={handleRotateCW}
+					onRotateCCW={handleRotateCCW}
+					onReply={onReply}
+					onForward={onForward}
+					onClose={handleClose}
+					canReset={!panZoomInfo.isDefault}
+					canZoomIn={panZoomInfo.canZoomIn}
+					canZoomOut={panZoomInfo.canZoomOut}
+					enableZoomControls={enablePanZoom}
+					onPointerEnter={handleHudPointerEnter}
+					onPointerLeave={handleHudPointerLeave}
 					rootRef={topActionBarRef}
 					data-flx="messaging.media-modal.mobile-media-actions"
 				/>
@@ -449,8 +467,28 @@ export const MediaModal: FC<MediaModalProps> = observer(
 		} else if (!isMobile) {
 			mediaActions = (
 				<MediaOverlayActions
+					isFavorited={isFavorited}
+					onFavorite={onFavorite}
+					onDownload={onDownload}
+					onOpenInBrowser={onOpenInBrowser}
+					onCopyLink={onCopyLink}
+					onCopyMedia={onCopyMedia}
 					rootRef={bottomActionBarRef}
+					onReset={handleResetMedia}
+					onZoomIn={handleZoomIn}
+					onZoomOut={handleZoomOut}
+					onRotateCW={handleRotateCW}
+					onRotateCCW={handleRotateCCW}
+					onReply={onReply}
+					onForward={onForward}
+					onClose={handleClose}
 					onDeleteAttachment={onDeleteAttachment}
+					canReset={!panZoomInfo.isDefault}
+					canZoomIn={panZoomInfo.canZoomIn}
+					canZoomOut={panZoomInfo.canZoomOut}
+					enableZoomControls={enablePanZoom}
+					onPointerEnter={handleHudPointerEnter}
+					onPointerLeave={handleHudPointerLeave}
 					data-flx="messaging.media-modal.media-overlay-actions"
 				/>
 			);

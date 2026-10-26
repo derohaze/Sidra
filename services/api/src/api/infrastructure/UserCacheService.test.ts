@@ -14,6 +14,7 @@ class FakeUsersServiceClient implements IUsersServiceClient {
 	readonly requests: Array<Array<UserID>> = [];
 	readonly invalidated: Array<UserID> = [];
 	shouldFail = false;
+	shouldFailInvalidation = false;
 
 	constructor(private readonly partialsById = new Map<UserID, UserPartialResponse>()) {}
 
@@ -33,6 +34,9 @@ class FakeUsersServiceClient implements IUsersServiceClient {
 	}
 
 	async invalidateUserCache(userId: UserID): Promise<void> {
+		if (this.shouldFailInvalidation) {
+			throw new Error('users service cache invalidation failed');
+		}
 		this.invalidated.push(userId);
 	}
 }
@@ -146,5 +150,14 @@ describe('UserCacheService', () => {
 		expect(partial.username).toBe('UpdatedUser');
 		expect(requestCache.userPartials.get(userId)).toBe(partial);
 		expect(usersServiceClient.invalidated).toEqual([userId]);
+	});
+
+	it('propagates users service broadcast failures from cache invalidation', async () => {
+		const userId = createUserID(5001n);
+		const usersServiceClient = new FakeUsersServiceClient();
+		usersServiceClient.shouldFailInvalidation = true;
+		const service = new UserCacheService(usersServiceClient);
+
+		await expect(service.invalidateUserCache(userId)).rejects.toThrow('users service cache invalidation failed');
 	});
 });

@@ -161,6 +161,7 @@ export const SsoStatusResponse = z.object({
 	enabled: z.boolean().describe('Whether SSO is enabled for this instance'),
 	enforced: z.boolean().describe('Whether SSO is required for all users'),
 	display_name: z.string().nullable().describe('Display name of the SSO provider'),
+	button_label: z.string().nullable().optional().describe('Optional custom label for the SSO sign-in button'),
 	redirect_uri: z.string().describe('OAuth redirect URI for SSO'),
 });
 

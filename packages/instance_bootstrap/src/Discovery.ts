@@ -17,6 +17,7 @@ import {
 	type InstanceDomainMigration,
 	type InstanceFeatures,
 	type InstanceGif,
+	type InstanceNotice,
 	type InstanceLegal,
 	type InstancePush,
 	type InstanceRegistration,
@@ -28,6 +29,7 @@ import {
 } from "@sidra/instance_bootstrap/src/Types";
 import type { LimitConfigSnapshot, LimitConfigWireFormat, LimitFilter, LimitRule } from "@sidra/limits/src/LimitTypes";
 import { EXPERIMENT_BUCKET_RESOLUTION } from "@sidra/schema/src/domains/experiment/ExperimentBucket";
+import {InstanceNoticeSchema} from '@sidra/schema/src/domains/instance/InstanceSchemas';
 
 export const INSTANCE_DISCOVERY_PATH = "/.well-known/sidra";
 const INSTANCE_DISCOVERY_CONVENTIONAL_ENDPOINT_PATH = "/api";
@@ -123,6 +125,7 @@ export interface InstanceDiscoveryDocument {
 	readonly appPublic: InstanceDiscoveryAppPublic | null;
 	readonly agePolicy: InstanceAgePolicy | null;
 	readonly domainMigration: InstanceDomainMigration | null;
+	readonly notice: InstanceNotice | null;
 }
 
 interface InstanceDiscoveryAttempt {
@@ -284,7 +287,14 @@ export function parseInstanceDiscoveryDocument(payload: unknown): InstanceDiscov
 		appPublic: parseAppPublic(source.app_public),
 		agePolicy: parseAgePolicy(source.age_policy),
 		domainMigration: parseInstanceDomainMigration(source.domain_migration),
+		notice: parseInstanceNotice(source.notice),
 	};
+}
+
+function parseInstanceNotice(value: unknown): InstanceNotice | null {
+	if (value == null) return null;
+	const parsed = InstanceNoticeSchema.safeParse(value);
+	return parsed.success ? parsed.data : null;
 }
 
 async function requestInstanceDiscovery(
@@ -578,6 +588,7 @@ function parseSso(value: unknown): InstanceSso | null {
 		enabled,
 		enforced,
 		display_name: readNonEmptyString(source, "display_name"),
+		button_label: readNonEmptyString(source, "button_label"),
 		redirect_uri: redirectUri,
 	};
 	const available = readBoolean(source, "available");

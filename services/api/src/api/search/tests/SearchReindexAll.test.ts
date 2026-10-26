@@ -74,8 +74,7 @@ describe('rebuilding every search index', () => {
 		const search = () => searchService.searchMessages(content, {channelIds: [channelId]}, {hitsPerPage: 25, page: 1});
 		expect((await search()).hits).toEqual([]);
 
-		const first = await queueAll();
-		const second = await queueAll();
+		const [first, second] = await Promise.all([queueAll(), queueAll()]);
 		expect(second.job_id).toBe(first.job_id);
 		expect(worker.pending.filter((job) => job.taskType === 'refreshSearchIndex')).toHaveLength(1);
 

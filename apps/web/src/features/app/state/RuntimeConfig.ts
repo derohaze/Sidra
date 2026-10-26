@@ -44,6 +44,7 @@ import type {
 	InstanceAppPublic,
 	InstanceCommunity,
 	InstanceFeatures,
+	InstanceNotice,
 	InstanceRegistration,
 	InstanceServices,
 	InstanceSso as InstanceSsoConfig,
@@ -273,6 +274,10 @@ class RuntimeConfig {
 
 	get sso(): InstanceSsoConfig | null {
 		return this.readableSnapshot().sso;
+	}
+
+	get instanceNotice(): InstanceNotice | null {
+		return this.readableSnapshot().instanceNotice;
 	}
 
 	get registration(): InstanceRegistration {
@@ -882,6 +887,10 @@ class RuntimeConfig {
 
 	get directMessagesDisabled(): boolean {
 		return this.community.direct_messages_disabled;
+	}
+
+	get friendsDisabled(): boolean {
+		return this.community.friends_disabled;
 	}
 
 	get personalNotesEnabled(): boolean {
