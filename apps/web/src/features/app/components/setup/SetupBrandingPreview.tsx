@@ -95,9 +95,8 @@ interface ResolvedPreviewBrand {
 	logoUrl: string | null;
 	showBundledLogo: boolean;
 	wordmarkUrl: string | null;
-	backdropUrl: string | null;
 	faviconUrl: string | null;
-	faviconTarget: 'favicon' | 'favicon_dark';
+	faviconTarget: 'favicon';
 	symbolUrl: string | null;
 	accent: string | null;
 	textOnAccent: string | null;
@@ -131,9 +130,8 @@ function resolvePreviewBrand(draft: BrandingPreviewDraft): ResolvedPreviewBrand 
 		logoUrl,
 		showBundledLogo: logoUrl == null && usesDefaultName,
 		wordmarkUrl: sources.wordmark,
-		backdropUrl: sources.sign_in_backdrop,
-		faviconUrl: sources.favicon_dark ?? sources.favicon ?? sources.icon,
-		faviconTarget: sources.favicon_dark != null ? 'favicon_dark' : 'favicon',
+		faviconUrl: sources.favicon ?? sources.icon,
+		faviconTarget: 'favicon',
 		symbolUrl: sources.symbol ?? sources.icon ?? sources.logo,
 		accent: accentVariables?.['--instance-brand-primary'] ?? null,
 		textOnAccent: accentVariables?.['--instance-text-on-brand-primary'] ?? null,
@@ -158,14 +156,11 @@ export function brandingPreviewTabsFor(
 			return phoneShowsLogo(resolvePreviewBrand(draft)) ? ['sign_in', 'phone'] : ['sign_in'];
 		case 'wordmark':
 			return ['sign_in', 'phone', 'desktop'];
-		case 'sign_in_backdrop':
-			return ['sign_in', 'phone'];
 		case 'icon':
 			return ['sign_in', 'instances'];
 		case 'symbol':
 			return ['instances'];
 		case 'favicon':
-		case 'favicon_dark':
 			return ['sign_in'];
 	}
 }
@@ -255,31 +250,12 @@ function PreviewLogo({brand, className}: {brand: ResolvedPreviewBrand; className
 	return null;
 }
 
-function PreviewBackground({brand, scrim, highlight, onSelect}: SceneProps & {scrim: 'card' | 'phone'}) {
+function PreviewBackground({scrim}: SceneProps & {scrim: 'card' | 'phone'}) {
 	return (
-		<Hotspot
-			target="sign_in_backdrop"
-			highlight={highlight}
-			onSelect={onSelect}
-			className={styles.pageBackground}
+		<div
+			className={clsx(styles.pageBackground, styles.backdropScrim, scrim === 'phone' && styles.backdropScrimPhone)}
 			data-flx="app.setup.setup-branding-preview.preview-background.page-background"
-		>
-			{brand.backdropUrl != null && (
-				<>
-					<img
-						className={styles.backdropImage}
-						src={brand.backdropUrl}
-						alt=""
-						draggable={false}
-						data-flx="app.setup.setup-branding-preview.preview-background.backdrop-image"
-					/>
-					<span
-						className={clsx(styles.backdropScrim, scrim === 'phone' && styles.backdropScrimPhone)}
-						data-flx="app.setup.setup-branding-preview.preview-background.backdrop-scrim"
-					/>
-				</>
-			)}
-		</Hotspot>
+		/>
 	);
 }
 
@@ -320,7 +296,7 @@ function SignInPreview({brand, highlight, onSelect}: SceneProps) {
 					<div className={styles.browserTab} data-flx="app.setup.setup-branding-preview.sign-in-preview.browser-tab">
 						<Hotspot
 							target={brand.faviconTarget}
-							highlightTargets={['favicon', 'favicon_dark', 'icon']}
+							highlightTargets={['favicon', 'icon']}
 							highlight={highlight}
 							onSelect={onSelect}
 							className={styles.favicon}

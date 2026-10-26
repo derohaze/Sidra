@@ -186,7 +186,7 @@ func callSearchAPI(
 	if err != nil {
 		return err
 	}
-	request.Header.Set("Authorization", "Bearer "+key)
+	request.Header.Set("Authorization", "Admin "+key)
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}

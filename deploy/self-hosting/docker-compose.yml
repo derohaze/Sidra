@@ -356,7 +356,7 @@ services:
       - -c
       - >
         printf 'http_port: 8222\njetstream {\n  store_dir: /data\n  max_memory_store: %s\n  max_file_store: %s\n}\n'
-        "$$$SIDRA_NATS_MAX_MEMORY_STORE" "$$$SIDRA_NATS_MAX_FILE_STORE" > /tmp/nats.conf
+        "$$SIDRA_NATS_MAX_MEMORY_STORE" "$$SIDRA_NATS_MAX_FILE_STORE" > /tmp/nats.conf
         && exec nats-server -c /tmp/nats.conf
     volumes:
       - nats-data:/data

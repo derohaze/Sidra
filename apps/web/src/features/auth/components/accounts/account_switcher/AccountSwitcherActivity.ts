@@ -2,7 +2,7 @@
 
 import AccountEngine from '@app/features/account_engine/state/AccountEngine';
 import GuildReadState from '@app/features/guild/state/GuildReadState';
-import {AccountEngineConnectionState} from '@fluxer/desktop_ipc/src/AccountEngineContract';
+import {AccountEngineConnectionState} from '@sidra/desktop_ipc/src/AccountEngineContract';
 
 export const AccountTileConnection = Object.freeze({
 	LIVE: 'live',

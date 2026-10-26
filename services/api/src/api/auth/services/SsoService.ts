@@ -82,6 +82,7 @@ interface PublicSsoStatus {
 	enabled: boolean;
 	enforced: boolean;
 	display_name: string | null;
+	button_label: string | null;
 	redirect_uri: string;
 }
 
@@ -297,6 +298,7 @@ export class SsoService {
 			enabled,
 			enforced: enabled && config.enforced,
 			display_name: config.displayName ?? null,
+			button_label: config.buttonLabel ?? null,
 			redirect_uri: config.redirectUri,
 		};
 	}

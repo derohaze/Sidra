@@ -37,7 +37,52 @@ async fn admin_dashboard_is_at_root_and_not_under_the_platform_prefix() {
         .await
         .unwrap();
     assert_eq!(root.status(), StatusCode::SEE_OTHER);
-    assert_eq!(root.headers().get(header::LOCATION).unwrap(), "/auth/start");
+    assert_eq!(root.headers().get(header::LOCATION).unwrap(), "/login");
+
+    let login = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/login")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(login.status(), StatusCode::OK);
+    let login_body = to_bytes(login.into_body(), usize::MAX).await.unwrap();
+    let login_html = String::from_utf8_lossy(&login_body);
+    assert!(login_html.contains("sidra-admin-runtime-config"));
+    assert!(login_html.contains("\"authenticated\":false"));
+
+    let deep_link = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/users")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(deep_link.status(), StatusCode::SEE_OTHER);
+    assert_eq!(deep_link.headers().get(header::LOCATION).unwrap(), "/login");
+
+    let protected_api = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/admin/users/@me")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(protected_api.status(), StatusCode::SEE_OTHER);
+    assert_eq!(
+        protected_api.headers().get(header::LOCATION).unwrap(),
+        "/login"
+    );
 
     let old_prefix = router
         .oneshot(
@@ -49,6 +94,44 @@ async fn admin_dashboard_is_at_root_and_not_under_the_platform_prefix() {
         .await
         .unwrap();
     assert_eq!(old_prefix.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn admin_dashboard_fails_closed_when_api_cannot_verify_admin_access() {
+    let api_endpoint = spawn_unavailable_api().await;
+    let router = build_router(production_config(api_endpoint));
+    let session_value = session::create_session("1500000000000000000", "test-token", SECRET_KEY);
+    let cookie = format!("{}={session_value}", session::SESSION_COOKIE_NAME);
+    let response = router.oneshot(page_request(&cookie)).await.unwrap();
+
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let text = String::from_utf8(body.to_vec()).unwrap();
+    assert!(text.contains("Admin access could not be verified"));
+    assert!(!text.contains("sidra-admin-runtime-config"));
+}
+
+#[tokio::test]
+async fn admin_dashboard_returns_revoked_admin_sessions_to_login() {
+    let api_endpoint = spawn_forbidden_api().await;
+    let router = build_router(production_config(api_endpoint));
+    let session_value = session::create_session("1500000000000000000", "test-token", SECRET_KEY);
+    let cookie = format!("{}={session_value}", session::SESSION_COOKIE_NAME);
+    let response = router.oneshot(page_request(&cookie)).await.unwrap();
+
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(response.headers().get(header::LOCATION).unwrap(), "/login");
+    assert!(
+        response
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .any(|value| {
+                value
+                    .to_str()
+                    .is_ok_and(|value| value.starts_with("admin_session=;"))
+            })
+    );
 }
 
 #[tokio::test]
@@ -155,19 +238,29 @@ async fn load_page(app: &TestApp, cookie: &str) -> (String, String) {
     let text = String::from_utf8(body.to_vec()).unwrap();
     assert_eq!(status, StatusCode::OK, "{text}");
     assert!(
-        text.contains("AdminUser"),
-        "the page did not render the admin the mock API returns"
+        text.contains("Sidra Admin"),
+        "the React admin shell did not render"
     );
     let cookie_token = host_csrf_cookie(&headers)
         .unwrap_or_else(|| panic!("no __Host-csrf_token in Set-Cookie: {headers:?}"));
-    let page_token = form_csrf_value(&text).expect("no _csrf hidden input rendered");
+    let runtime = runtime_config(&text).expect("no UI runtime config rendered");
+    let page_token = runtime["csrfToken"]
+        .as_str()
+        .expect("no CSRF token in the UI runtime config")
+        .to_owned();
+    assert!(
+        runtime["availableAcls"]
+            .as_array()
+            .is_some_and(|acls| !acls.is_empty()),
+        "the UI runtime config did not include the signed-in admin permissions"
+    );
     (cookie_token, page_token)
 }
 
 fn page_request(cookie: &str) -> Request<Body> {
     Request::builder()
         .method(Method::GET)
-        .uri("/admin-api-keys")
+        .uri("/")
         .header(header::COOKIE, cookie)
         .header("sec-fetch-site", "same-origin")
         .body(Body::empty())
@@ -181,17 +274,13 @@ async fn submit_action(app: &TestApp, cookie: &str, form_token: &str) -> StatusC
         .oneshot(
             Request::builder()
                 .method(Method::POST)
-                .uri("/admin-api-keys?action=create")
-                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .uri("/api/admin/api-keys")
+                .header(header::CONTENT_TYPE, "application/json")
                 .header(header::COOKIE, cookie)
                 .header(header::ORIGIN, ADMIN_ORIGIN)
                 .header("sec-fetch-site", "same-origin")
-                .header("HX-Request", "true")
-                .header("HX-Boosted", "true")
-                .header("HX-Target", "body")
-                .body(Body::from(format!(
-                    "_csrf={form_token}&name=Legacy+Cookie+Key&acls=*"
-                )))
+                .header("x-csrf-token", form_token)
+                .body(Body::from(r#"{"name":"Legacy Cookie Key","acls":["*"]}"#))
                 .unwrap(),
         )
         .await
@@ -222,15 +311,11 @@ fn host_csrf_cookie(headers: &HeaderMap) -> Option<String> {
         })
 }
 
-fn form_csrf_value(body: &str) -> Option<String> {
-    let marker = r#"name="_csrf" value=""#;
-    body.match_indices(marker)
-        .filter_map(|(index, _)| {
-            let rest = &body[index + marker.len()..];
-            let end = rest.find('"')?;
-            Some(rest[..end].to_owned())
-        })
-        .find(|value| !value.is_empty())
+fn runtime_config(body: &str) -> Option<Value> {
+    let marker = r#"<script id="sidra-admin-runtime-config" type="application/json">"#;
+    let start = body.find(marker)? + marker.len();
+    let end = body[start..].find("</script>")? + start;
+    serde_json::from_str::<Value>(&body[start..end]).ok()
 }
 
 async fn spawn_mock_api() -> String {
@@ -242,6 +327,36 @@ async fn spawn_mock_api() -> String {
             .unwrap();
     });
     format!("http://{addr}")
+}
+
+async fn spawn_unavailable_api() -> String {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, Router::new().fallback(unavailable_api))
+            .await
+            .unwrap();
+    });
+    format!("http://{addr}")
+}
+
+async fn spawn_forbidden_api() -> String {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, Router::new().fallback(forbidden_api))
+            .await
+            .unwrap();
+    });
+    format!("http://{addr}")
+}
+
+async fn unavailable_api() -> StatusCode {
+    StatusCode::SERVICE_UNAVAILABLE
+}
+
+async fn forbidden_api() -> StatusCode {
+    StatusCode::FORBIDDEN
 }
 
 async fn mock_api(method: Method, uri: Uri) -> Response {

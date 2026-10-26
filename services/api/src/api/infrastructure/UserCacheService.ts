@@ -34,9 +34,7 @@ export class UserCacheService {
 	}
 
 	async invalidateUserCache(userId: UserID): Promise<void> {
-		await this.usersServiceClient.invalidateUserCache(userId).catch((error) => {
-			Logger.warn({userId: userId.toString(), error}, 'Failed to invalidate users service cache');
-		});
+		await this.usersServiceClient.invalidateUserCache(userId);
 	}
 
 	async getUserPartialResponses(
@@ -90,7 +88,9 @@ export class UserCacheService {
 	setUserPartialResponseFromUserInBackground(user: User, requestCache?: RequestCache): UserPartialResponse {
 		const response = mapUserToPartialResponse(user);
 		requestCache?.userPartials.set(user.id, response);
-		void this.invalidateUserCache(user.id);
+		void this.invalidateUserCache(user.id).catch((error: unknown) => {
+			Logger.warn({userId: user.id.toString(), error}, 'Failed to invalidate users service cache');
+		});
 		return response;
 	}
 

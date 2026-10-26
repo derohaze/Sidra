@@ -6,7 +6,7 @@ import type {SetupBrandingAssetKind} from '@app/features/app/components/setup/Se
 import {formatFileSize} from '@app/features/messaging/utils/FileUtils';
 import {contrastRatio} from '@app/features/theme/utils/InstanceBrandColors';
 import {Button} from '@app/features/ui/button/Button';
-import {formatAssetUploadExtensions, getPolicy} from '@fluxer/constants/src/AssetFormatPolicy';
+import {formatAssetUploadExtensions, getPolicy} from '@sidra/constants/src/AssetFormatPolicy';
 import type {MessageDescriptor} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -135,28 +135,6 @@ export const ASSET_COPY: Record<SetupBrandingAssetKind, AssetCopy> = {
 		minWidth: 0,
 		minHeight: 64,
 	},
-	sign_in_backdrop: {
-		label: msg({
-			message: 'Sign-in background',
-			comment: 'Label for the sign-in page background image in the setup wizard.',
-		}),
-		hint: msg({
-			message: 'A landscape image, at least 1920 by 1080 pixels.',
-			comment: 'Short hint under the sign-in background field in the setup wizard branding step.',
-		}),
-		help: msg({
-			message:
-				'Fills the sign-in page behind the form, darkened so the form stays easy to read. Use a landscape JPEG, PNG, WebP or AVIF, at least 1920 by 1080 pixels and up to {size}.',
-			comment:
-				'Where the sign-in background image appears and the recommended format, in the setup wizard. size is a file size such as 4 MB.',
-		}),
-		empty: msg({
-			message: 'If you leave it empty, the sign-in page has the dark starry background.',
-			comment: 'What the app shows when no sign-in background is set, in the setup wizard.',
-		}),
-		minWidth: 1920,
-		minHeight: 1080,
-	},
 	icon: {
 		label: msg({message: 'App icon', comment: 'Label for the icon branding image in the setup wizard.'}),
 		hint: msg({
@@ -209,28 +187,6 @@ export const ASSET_COPY: Record<SetupBrandingAssetKind, AssetCopy> = {
 		empty: msg({
 			message: 'If you leave it empty, the tab uses your app icon, or the Fluxer icon if that is empty too.',
 			comment: 'What the app shows when no favicon is set, in the setup wizard.',
-		}),
-		minWidth: 64,
-		minHeight: 64,
-	},
-	favicon_dark: {
-		label: msg({
-			message: 'Dark mode favicon',
-			comment: 'Label for the favicon that browsers show while they use a dark theme, in the setup wizard.',
-		}),
-		hint: msg({
-			message: 'Square, at least 64 by 64 pixels, for dark browser tabs.',
-			comment: 'Short hint under the dark mode favicon field in the setup wizard branding step.',
-		}),
-		help: msg({
-			message:
-				'Browsers set to a dark theme show this instead of the favicon. Add one when your favicon is too dark to see on a dark tab. Use a square PNG, at least 64 by 64 pixels and up to {size}.',
-			comment:
-				'Where the dark mode favicon appears and the recommended format, in the setup wizard. size is a file size such as 10 MB.',
-		}),
-		empty: msg({
-			message: 'If you leave it empty, the tab shows the same favicon in light and dark themes.',
-			comment: 'What the app shows when no dark mode favicon is set, in the setup wizard.',
 		}),
 		minWidth: 64,
 		minHeight: 64,
@@ -410,7 +366,6 @@ export const BrandingAssetField = observer(
 				<div
 					className={clsx(
 						styles.thumbnail,
-						asset.kind === 'sign_in_backdrop' && styles.thumbnailCover,
 						source == null && styles.thumbnailEmpty,
 					)}
 					data-flx="app.setup.setup-branding-step.branding-asset-field.thumbnail"

@@ -321,6 +321,7 @@ interface SsoConfig {
 	auto_provision: boolean;
 	redirect_uri: string;
 	display_name?: string;
+	button_label?: string;
 }
 
 export async function enableSso(

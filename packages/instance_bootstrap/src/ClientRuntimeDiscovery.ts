@@ -12,6 +12,7 @@ import type {
 	InstanceDomainMigration,
 	InstanceFeatures,
 	InstanceGif,
+	InstanceNotice,
 	InstancePush,
 	InstanceRegistration,
 	InstanceServices,
@@ -52,6 +53,7 @@ export interface ClientRuntimeDiscovery {
 	readonly appPublic: InstanceAppPublic;
 	readonly agePolicy: InstanceAgePolicy | null;
 	readonly domainMigration: InstanceDomainMigration | null;
+	readonly notice: InstanceNotice | null;
 }
 
 export function projectClientRuntimeDiscovery(document: InstanceDiscoveryDocument): ClientRuntimeDiscovery {
@@ -70,6 +72,7 @@ export function projectClientRuntimeDiscovery(document: InstanceDiscoveryDocumen
 		appPublic: projectAppPublic(document.appPublic),
 		agePolicy: document.agePolicy,
 		domainMigration: document.domainMigration,
+		notice: document.notice,
 	};
 }
 

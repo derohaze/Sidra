@@ -1,18 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type {SetupBrandingAssetKind} from '@app/features/app/components/setup/SetupWizardClient';
-import {type AssetKind, getPolicy, isExtensionAllowed} from '@fluxer/constants/src/AssetFormatPolicy';
-import type {InstanceConfigResponse} from '@fluxer/schema/src/domains/admin/AdminSchemas';
+import {type AssetKind, getPolicy, isExtensionAllowed} from '@sidra/constants/src/AssetFormatPolicy';
+import type {InstanceConfigResponse} from '@sidra/schema/src/domains/admin/AdminSchemas';
 import {createContext, type ReactNode, useCallback, useContext, useMemo, useState} from 'react';
 
 const BRANDING_ASSET_KINDS: ReadonlyArray<SetupBrandingAssetKind> = [
 	'logo',
 	'wordmark',
-	'sign_in_backdrop',
 	'icon',
 	'symbol',
 	'favicon',
-	'favicon_dark',
 ];
 
 export type BrandingAssetError = 'too_large' | 'unsupported' | 'unreadable' | 'not_saved';
@@ -25,8 +23,8 @@ export interface BrandingAssetState {
 	error: BrandingAssetError | null;
 }
 
-export function brandingAssetPolicyKind(kind: SetupBrandingAssetKind): AssetKind {
-	return kind === 'sign_in_backdrop' ? 'sign_in_backdrop' : 'guild_icon';
+export function brandingAssetPolicyKind(_kind: SetupBrandingAssetKind): AssetKind {
+	return 'guild_icon';
 }
 
 export function validateBrandingFile(kind: SetupBrandingAssetKind, file: File): BrandingAssetError | null {
@@ -61,10 +59,6 @@ export function brandingAssetUrl(config: InstanceConfigResponse, kind: SetupBran
 			return branding.wordmark_url;
 		case 'favicon':
 			return branding.favicon_url;
-		case 'favicon_dark':
-			return branding.favicon_dark_url;
-		case 'sign_in_backdrop':
-			return branding.sign_in_backdrop_url;
 	}
 }
 

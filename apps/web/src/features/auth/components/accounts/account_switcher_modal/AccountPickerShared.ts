@@ -18,6 +18,22 @@ export const SESSION_EXPIRED_DESCRIPTOR = msg({
 	message: 'Session expired',
 	comment: 'Short status label for a saved account whose session token has expired.',
 });
+export const ACCOUNT_OPTIONS_DESCRIPTOR = msg({
+	message: 'Account options for {displayName}',
+	comment: 'Accessible label for the menu of actions available for a saved account.',
+});
+export const CONFIRM_SIGN_OUT_DESCRIPTOR = msg({
+	message: 'Sign out of {displayName}?',
+	comment: 'Confirmation shown before signing one saved account out of this device.',
+});
+export const SIGN_IN_AGAIN_DESCRIPTOR = msg({
+	message: 'Sign in again',
+	comment: 'Action shown for a saved account whose session has expired.',
+});
+export const SIGN_OUT_EXPIRED_ACCOUNTS_DESCRIPTOR = msg({
+	message: 'Sign out expired accounts',
+	comment: 'Action that removes every saved account whose session has expired.',
+});
 
 export interface AccountPickerContext {
 	readonly accountKey: string;

@@ -3,18 +3,18 @@
 use crate::{
     api::client::AdminApiClient,
     config::AdminConfig,
+    middleware::csrf::CsrfToken,
     oauth2,
     session::{
-        self, SESSION_COOKIE_NAME, SESSION_MAX_AGE, admin_cookie_path, append_cookies,
-        clear_cookie_values,
+        self, SESSION_COOKIE_NAME, SESSION_MAX_AGE, SessionAuthMethod, admin_cookie_path,
+        append_cookies, clear_cookie_values,
     },
     state::AppState,
-    templates::pages::login,
 };
 use axum::{
     Json, Router,
-    extract::{Query, State},
-    http::{HeaderMap, StatusCode, header},
+    extract::{Extension, Query, State},
+    http::{HeaderMap, Method, StatusCode, header},
     response::{Html, IntoResponse, Redirect, Response},
     routing::{get, post},
 };
@@ -22,6 +22,7 @@ use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use hmac::{Hmac, KeyInit, Mac};
 use rand::RngExt;
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -34,11 +35,6 @@ const OAUTH_STATE_PAYLOAD_BYTES: usize =
     std::mem::size_of::<u64>() + OAUTH_STATE_NONCE_BYTES + OAUTH_STATE_VERIFIER_HASH_BYTES;
 const OAUTH_FLOW_STORAGE_KEY: &str = "sidra-admin-oauth-flow";
 const OAUTH_FINISH_HEADER: &str = "x-sidra-admin-oauth";
-
-#[derive(Deserialize)]
-struct LoginQuery {
-    error: Option<String>,
-}
 
 #[derive(Deserialize)]
 struct CallbackQuery {
@@ -58,40 +54,332 @@ struct CallbackFinishResponse {
     redirect_to: String,
 }
 
+#[derive(Deserialize)]
+struct PasswordLoginBody {
+    identifier: String,
+    password: String,
+    captcha_token: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct TotpLoginBody {
+    code: String,
+}
+
+#[derive(Deserialize)]
+struct WebAuthnLoginBody {
+    response: Value,
+    challenge: String,
+}
+
+const PENDING_MFA_COOKIE_NAME: &str = "admin_login_mfa";
+const PENDING_MFA_MAX_AGE: i64 = 300;
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/login", get(login_page))
+        .route("/auth/password/login", post(password_login))
+        .route("/auth/password/mfa/totp", post(password_mfa_totp))
+        .route(
+            "/auth/password/mfa/webauthn/options",
+            post(password_mfa_webauthn_options),
+        )
+        .route(
+            "/auth/password/mfa/webauthn",
+            post(password_mfa_webauthn),
+        )
         .route("/auth/start", get(auth_start))
         .route(
             "/oauth2_callback",
             get(oauth2_callback_page).post(oauth2_callback_finish),
         )
         .route("/logout", post(logout))
-        .route("/logout", get(logout_get))
 }
 
 async fn login_page(
     State(state): State<AppState>,
     headers: axum::http::HeaderMap,
-    Query(query): Query<LoginQuery>,
+    Extension(csrf): Extension<CsrfToken>,
 ) -> Response {
     let config = state.config();
     if let Some(session_value) = extract_cookie(&headers, SESSION_COOKIE_NAME)
         && session::parse_session(&session_value, &config.secret_key_base).is_some()
     {
-        return Redirect::to(&format!("{}/dashboard", config.base_path)).into_response();
+        return Redirect::to(&format!("{}/", config.base_path.trim_end_matches('/'))).into_response();
     }
-    let error_msg = match query.error.as_deref() {
-        Some("oauth_failed") => Some("Authentication failed. Please try again."),
-        Some("missing_admin_acl") => Some(
-            "Access denied: missing admin:authenticate permission. \
-             Ask an administrator to grant access.",
-        ),
-        Some(_) => Some("Login error. Please try again."),
-        None => None,
+    crate::routes::ui::login_index_html(&state, &csrf)
+}
+
+async fn password_login(
+    State(state): State<AppState>,
+    Json(body): Json<PasswordLoginBody>,
+) -> Response {
+    let captcha_token = body.captcha_token.clone();
+    let api_body = json!({"login": body.identifier, "password": body.password});
+    let (status, response) = match public_api_post(
+        &state,
+        "/auth/login",
+        &api_body,
+        captcha_token.as_deref(),
+    )
+    .await
+    {
+        Ok(reply) => reply,
+        Err(response) => return response,
     };
-    let branding = state.self_hosted_branding().await;
-    Html(login::login_page(config, branding.as_ref(), error_msg).into_string()).into_response()
+    if !status.is_success() {
+        return api_error_response(status, &response);
+    }
+
+    if response.get("mfa").and_then(Value::as_bool) == Some(true) {
+        let Some(ticket) = response.get("ticket").and_then(Value::as_str) else {
+            return StatusCode::BAD_GATEWAY.into_response();
+        };
+        let config = state.config();
+        let cookie = pending_mfa_cookie(
+            config,
+            &session::create_pending_mfa_ticket(ticket, &config.secret_key_base),
+        );
+        return json_response(
+            StatusCode::OK,
+            json!({
+                "mfa_required": true,
+                "totp": response.get("totp").and_then(Value::as_bool).unwrap_or(false),
+                "webauthn": response.get("webauthn").and_then(Value::as_bool).unwrap_or(false),
+                "backup_codes": response.get("backup_codes").and_then(Value::as_bool).unwrap_or(false),
+            }),
+            &[cookie],
+        );
+    }
+
+    finish_password_login(&state, &response).await
+}
+
+async fn password_mfa_totp(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<TotpLoginBody>,
+) -> Response {
+    let Some(ticket) = pending_mfa_ticket(&state, &headers) else {
+        return json_response(
+            StatusCode::UNAUTHORIZED,
+            json!({"message": "Your sign-in challenge expired. Sign in again."}),
+            &clear_cookie_values(PENDING_MFA_COOKIE_NAME, state.config()),
+        );
+    };
+    let api_body = json!({"ticket": ticket, "code": body.code});
+    let (status, response) = match public_api_post(&state, "/auth/login/mfa/totp", &api_body, None).await {
+        Ok(reply) => reply,
+        Err(response) => return response,
+    };
+    if !status.is_success() {
+        return api_error_response(status, &response);
+    }
+    finish_password_login(&state, &response).await
+}
+
+async fn password_mfa_webauthn_options(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(ticket) = pending_mfa_ticket(&state, &headers) else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let api_body = json!({"ticket": ticket});
+    let (status, response) = match public_api_post(
+        &state,
+        "/auth/login/mfa/webauthn/authentication-options",
+        &api_body,
+        None,
+    )
+    .await
+    {
+        Ok(reply) => reply,
+        Err(response) => return response,
+    };
+    if !status.is_success() {
+        return api_error_response(status, &response);
+    }
+    Json(response).into_response()
+}
+
+async fn password_mfa_webauthn(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<WebAuthnLoginBody>,
+) -> Response {
+    let Some(ticket) = pending_mfa_ticket(&state, &headers) else {
+        return json_response(
+            StatusCode::UNAUTHORIZED,
+            json!({"message": "Your sign-in challenge expired. Sign in again."}),
+            &clear_cookie_values(PENDING_MFA_COOKIE_NAME, state.config()),
+        );
+    };
+    let api_body = json!({"ticket": ticket, "response": body.response, "challenge": body.challenge});
+    let (status, response) = match public_api_post(
+        &state,
+        "/auth/login/mfa/webauthn",
+        &api_body,
+        None,
+    )
+    .await
+    {
+        Ok(reply) => reply,
+        Err(response) => return response,
+    };
+    if !status.is_success() {
+        return api_error_response(status, &response);
+    }
+    finish_password_login(&state, &response).await
+}
+
+async fn public_api_post(
+    state: &AppState,
+    path: &str,
+    body: &Value,
+    captcha_token: Option<&str>,
+) -> Result<(StatusCode, Value), Response> {
+    let client = AdminApiClient::anonymous(state.http_client(), state.config());
+    let upstream = client
+        .send_raw(
+            Method::POST,
+            path,
+            body,
+            captcha_token.map(|token| ("x-captcha-token", token)),
+        )
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, "admin sign-in API request failed");
+            StatusCode::BAD_GATEWAY.into_response()
+        })?;
+    let status = upstream.status();
+    let response = upstream.json::<Value>().await.unwrap_or(Value::Null);
+    Ok((status, response))
+}
+
+fn api_error_response(status: StatusCode, response: &Value) -> Response {
+    if matches!(
+        response.get("code").and_then(Value::as_str),
+        Some("CAPTCHA_REQUIRED" | "INVALID_CAPTCHA")
+    ) && response.get("captcha_provider").and_then(Value::as_str) == Some("altcha")
+        && response.get("altcha_challenge").is_some()
+    {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({
+                "code": response.get("code"),
+                "captcha_provider": "altcha",
+                "altcha_challenge": response.get("altcha_challenge"),
+            }),
+            &[],
+        );
+    }
+    let (status, message) = match status {
+        StatusCode::UNAUTHORIZED => (
+            StatusCode::UNAUTHORIZED,
+            "The username or email and password do not match.",
+        ),
+        StatusCode::FORBIDDEN => (
+            StatusCode::FORBIDDEN,
+            "Sign-in was blocked. Check your account or contact an administrator.",
+        ),
+        StatusCode::TOO_MANY_REQUESTS => (
+            StatusCode::TOO_MANY_REQUESTS,
+            "Too many sign-in attempts. Try again shortly.",
+        ),
+        _ => (
+            StatusCode::BAD_REQUEST,
+            "Unable to complete sign-in. Check the details and try again.",
+        ),
+    };
+    json_response(status, json!({"message": message}), &[])
+}
+
+async fn finish_password_login(state: &AppState, response: &Value) -> Response {
+    let (Some(user_id), Some(access_token)) = (
+        response.get("user_id").and_then(Value::as_str),
+        response.get("token").and_then(Value::as_str),
+    ) else {
+        return StatusCode::BAD_GATEWAY.into_response();
+    };
+    let config = state.config();
+    let candidate = session::Session {
+        user_id: user_id.to_owned(),
+        access_token: access_token.to_owned(),
+        created_at: now_seconds(),
+        auth_method: SessionAuthMethod::Password,
+    };
+    let api_client = AdminApiClient::new(state.http_client(), config, &candidate);
+    let authorized_admin = match api_client.get_current_admin().await {
+        Ok(admin) if admin.id == user_id => true,
+        Ok(admin) => {
+            tracing::warn!(
+                expected_user_id = %user_id,
+                admin_user_id = %admin.id,
+                "password sign-in returned a different admin identity"
+            );
+            false
+        }
+        Err(error) => {
+            tracing::warn!(%error, "password sign-in could not verify admin access");
+            false
+        }
+    };
+    if !authorized_admin {
+        if let Err(error) = api_client
+            .send_void(Method::POST, "/auth/logout", None::<&Value>, None)
+            .await
+        {
+            tracing::warn!(%error, "failed to revoke a non-admin password sign-in token");
+        }
+        return json_response(
+            StatusCode::FORBIDDEN,
+            json!({"message": "This account cannot access the admin console."}),
+            &clear_cookie_values(PENDING_MFA_COOKIE_NAME, config),
+        );
+    }
+
+    let cookie = session_cookie(
+        config,
+        &session::create_password_session(user_id, access_token, &config.secret_key_base),
+    );
+    let mut cookies = clear_cookie_values(SESSION_COOKIE_NAME, config);
+    cookies.extend(clear_cookie_values(PENDING_MFA_COOKIE_NAME, config));
+    cookies.push(cookie);
+    json_response(
+        StatusCode::OK,
+        json!({"redirect_to": format!("{}/", config.base_path.trim_end_matches('/'))}),
+        &cookies,
+    )
+}
+
+fn pending_mfa_ticket(state: &AppState, headers: &HeaderMap) -> Option<String> {
+    let config = state.config();
+    let cookie = extract_cookie(headers, PENDING_MFA_COOKIE_NAME)?;
+    session::parse_pending_mfa_ticket(&cookie, &config.secret_key_base)
+}
+
+fn pending_mfa_cookie(config: &AdminConfig, value: &str) -> String {
+    let secure = if config.secure_cookies() { "; Secure" } else { "" };
+    format!(
+        "{PENDING_MFA_COOKIE_NAME}={value}; Path={}; HttpOnly; SameSite=Lax; Max-Age={PENDING_MFA_MAX_AGE}{secure}",
+        admin_cookie_path(config)
+    )
+}
+
+fn session_cookie(config: &AdminConfig, value: &str) -> String {
+    let secure = if config.secure_cookies() { "; Secure" } else { "" };
+    format!(
+        "{}={value}; Path={}; HttpOnly; SameSite=Lax; Max-Age={SESSION_MAX_AGE}{secure}",
+        SESSION_COOKIE_NAME,
+        admin_cookie_path(config)
+    )
+}
+
+fn json_response(status: StatusCode, body: Value, cookies: &[String]) -> Response {
+    let mut response = (status, Json(body)).into_response();
+    append_cookies(&mut response, cookies);
+    response
 }
 
 async fn auth_start(State(state): State<AppState>) -> Response {
@@ -178,7 +466,8 @@ async fn oauth2_callback_finish(
     let temp_session = session::Session {
         user_id: user.id.clone(),
         access_token: token.access_token.clone(),
-        created_at: 0,
+        created_at: now_seconds(),
+        auth_method: SessionAuthMethod::OAuth,
     };
     let api_client = AdminApiClient::new(state.http_client(), config, &temp_session);
     if api_client.get_current_admin().await.is_err() {
@@ -189,25 +478,18 @@ async fn oauth2_callback_finish(
         );
     }
 
-    let session_cookie_value =
-        session::create_session(&user.id, &token.access_token, &config.secret_key_base);
-    let secure = if config.secure_cookies() {
-        "; Secure"
-    } else {
-        ""
-    };
-    let session_cookie = format!(
-        "{}={}; Path={}; HttpOnly; SameSite=Lax; Max-Age={}{}",
-        SESSION_COOKIE_NAME,
-        session_cookie_value,
-        admin_cookie_path(config),
-        SESSION_MAX_AGE,
-        secure
+    let session_cookie = session_cookie(
+        config,
+        &session::create_session(&user.id, &token.access_token, &config.secret_key_base),
     );
 
     let mut cookies = clear_cookie_values(SESSION_COOKIE_NAME, config);
     cookies.push(session_cookie);
-    oauth_finish_response(StatusCode::OK, &format!("{base}/dashboard"), &cookies)
+    oauth_finish_response(
+        StatusCode::OK,
+        &format!("{}/", base.trim_end_matches('/')),
+        &cookies,
+    )
 }
 
 async fn logout(State(state): State<AppState>, headers: axum::http::HeaderMap) -> Response {
@@ -215,22 +497,28 @@ async fn logout(State(state): State<AppState>, headers: axum::http::HeaderMap) -
     if let Some(session_value) = extract_cookie(&headers, SESSION_COOKIE_NAME)
         && let Some(session) = session::parse_session(&session_value, &config.secret_key_base)
     {
-        let _ = oauth2::revoke_token(state.http_client(), config, &session.access_token).await;
+        let result = match session.auth_method {
+            SessionAuthMethod::OAuth => {
+                oauth2::revoke_token(state.http_client(), config, &session.access_token).await
+                    .map_err(|error| error.to_string())
+            }
+            SessionAuthMethod::Password => {
+                let api = AdminApiClient::new(state.http_client(), config, &session);
+                api.send_void(Method::POST, "/auth/logout", None::<&Value>, None)
+                    .await
+                    .map_err(|error| error.to_string())
+            }
+        };
+        if let Err(error) = result {
+            tracing::warn!(%error, "admin sign-out could not revoke the API token");
+        }
     }
+    let mut cookies = clear_cookie_values(SESSION_COOKIE_NAME, config);
+    cookies.extend(clear_cookie_values(PENDING_MFA_COOKIE_NAME, config));
     redirect_with_cookies(
         &format!("{}/login", config.base_path),
-        &clear_cookie_values(SESSION_COOKIE_NAME, config),
+        &cookies,
     )
-}
-
-async fn logout_get(State(state): State<AppState>, headers: axum::http::HeaderMap) -> Response {
-    let config = state.config();
-    if let Some(session_value) = extract_cookie(&headers, SESSION_COOKIE_NAME)
-        && session::parse_session(&session_value, &config.secret_key_base).is_some()
-    {
-        return Redirect::to(&format!("{}/dashboard", config.base_path)).into_response();
-    }
-    Redirect::to(&format!("{}/login", config.base_path)).into_response()
 }
 
 fn extract_cookie(headers: &axum::http::HeaderMap, name: &str) -> Option<String> {

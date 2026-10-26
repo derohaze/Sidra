@@ -119,6 +119,7 @@ export function runtimeSnapshotFromDiscovery(document: InstanceDiscoveryDocument
 		appPublic: discovery.appPublic,
 		agePolicy: discovery.agePolicy,
 		domainMigration: discovery.domainMigration,
+		instanceNotice: discovery.notice,
 	});
 }
 

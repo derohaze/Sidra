@@ -370,4 +370,23 @@ describe.skipIf(!dockerAvailable)('ReportRepository on Postgres KV', () => {
 		const [ticket] = await storedRows(DSAReportTickets.name);
 		expectExpiresIn(ticket!.expires_at, 3600);
 	});
+
+	it('reclaims an expired report reservation but rejects an active one', async () => {
+		const reservation = {
+			reporter_id: 10n,
+			channel_id: 20n,
+			message_id: 30n,
+			report_id: 160n,
+			reported_at: new Date(),
+		};
+		expect(await repository.reserveMessageReportByReporter(reservation)).toBe(true);
+		expect(await repository.reserveMessageReportByReporter({...reservation, report_id: 161n})).toBe(false);
+		await raw.query(
+			`UPDATE ${KV_TABLE} SET expires_at = now() - interval '1 second'
+WHERE table_name = $1 AND row_data ->> 'report_id' = $2`,
+			[MessageReportSubmissionsByReporter.name, '160'],
+		);
+		expect(await repository.reserveMessageReportByReporter({...reservation, report_id: 162n})).toBe(true);
+		expect((await storedRows(MessageReportSubmissionsByReporter.name))[0]?.row_data.report_id).toBe('162');
+	});
 });

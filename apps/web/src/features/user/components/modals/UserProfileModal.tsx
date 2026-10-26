@@ -462,7 +462,7 @@ export const UserProfileModal: UserProfileModalComponent = observer(
 							</MenuItem>
 						</MenuGroup>
 					)}
-					{!isCurrentUser && relationshipType === RelationshipTypes.FRIEND && !RuntimeConfig.directMessagesDisabled && (
+					{!isCurrentUser && relationshipType === RelationshipTypes.FRIEND && !RuntimeConfig.friendsDisabled && (
 						<MenuGroup data-flx="user.user-profile-modal.open-more-options-menu.menu-group--4">
 							<MenuItem
 								icon={
@@ -611,7 +611,7 @@ export const UserProfileModal: UserProfileModalComponent = observer(
 				if (isUserBot && !isFriendlyBot) {
 					return null;
 				}
-				if (RuntimeConfig.directMessagesDisabled && relationshipType !== RelationshipTypes.BLOCKED) {
+				if (RuntimeConfig.friendsDisabled && relationshipType !== RelationshipTypes.BLOCKED) {
 					return null;
 				}
 				if (relationshipType === RelationshipTypes.FRIEND) {

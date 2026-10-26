@@ -67,6 +67,7 @@ function discoveryDocument(
 			single_community: false,
 			single_community_guild_id: null,
 			direct_messages_disabled: false,
+			friends_disabled: false,
 			guild_create_access: true,
 		},
 		services: {gif_enabled: true, youtube_enabled: true, bluesky_enabled: false},
@@ -186,6 +187,20 @@ describe('runtimeSnapshotFromDiscovery', () => {
 		expect(snapshot.appPublic.branding.product_name).toBe('Sidra a.test');
 	});
 
+	test('carries a published instance notice through discovery into the runtime snapshot', () => {
+		const notice = {
+			id: 'notice-1',
+			message: 'Scheduled maintenance tonight',
+			url: 'https://status.example.test',
+			starts_at: '2026-10-25T20:00:00.000Z',
+			ends_at: '2026-10-27T02:00:00.000Z',
+		};
+		const document = parseInstanceDiscoveryDocument(discoveryDocument('notice.test', {notice}));
+
+		expect(document.notice).toEqual(notice);
+		expect(runtimeSnapshotFromDiscovery(document).instanceNotice).toEqual(notice);
+	});
+
 	test('rejects a document that omits required runtime blocks', () => {
 		const document = discoveryDocument('b.test');
 		expect(() =>
@@ -233,6 +248,7 @@ describe('runtimeSnapshotFromDiscovery', () => {
 				status_page_incident_history_url: 'https://status.q.test/history',
 				premium_product_name: 'Supporter',
 				premium_info_url: 'https://q.test/premium',
+				trusted_domains: [],
 			},
 			setup: {
 				configured: false,

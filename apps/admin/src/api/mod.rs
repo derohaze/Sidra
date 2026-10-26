@@ -8,6 +8,7 @@ pub mod archives;
 pub mod assets;
 pub mod audit;
 pub mod bans;
+pub mod basis_submission;
 pub mod bulk;
 pub mod client;
 pub mod codes;

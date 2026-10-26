@@ -19,11 +19,114 @@ fn main() {
 
     println!("cargo:rerun-if-changed=src/styles/app.css");
     println!("cargo:rerun-if-changed=src/");
+    println!("cargo:rerun-if-changed=ui/index.html");
+    println!("cargo:rerun-if-changed=ui/src/");
+    println!("cargo:rerun-if-changed=ui/public/");
+    println!("cargo:rerun-if-changed=ui/vite.config.ts");
+    println!("cargo:rerun-if-changed=package.json");
     println!("cargo:rerun-if-changed=openapi-admin.json");
 
+    build_admin_ui(&manifest_dir, &out_dir);
     generate_admin_api(&manifest_dir, &out_dir);
     build_fonts(&manifest_dir, &out_dir);
     build_tailwind(&manifest_dir, &out_dir);
+}
+
+fn build_admin_ui(manifest_dir: &Path, out_dir: &Path) {
+    let vite = manifest_dir.join("node_modules/vite/bin/vite.js");
+    if !vite.is_file() {
+        panic!(
+            "Vite not found at {}. Run `pnpm install` before building sidra_admin.",
+            vite.display()
+        );
+    }
+
+    let status = Command::new("node")
+        .arg(vite)
+        .args(["build", "--config", "ui/vite.config.ts"])
+        .current_dir(manifest_dir)
+        .status()
+        .expect("failed to run Vite for the admin UI");
+    if !status.success() {
+        panic!("Vite admin UI build failed with status {status}");
+    }
+
+    let dist_dir = manifest_dir.join("ui/dist");
+    let asset_dir = out_dir.join("admin-ui");
+    let _ = fs::remove_dir_all(&asset_dir);
+    fs::create_dir_all(&asset_dir).expect("failed to create embedded admin UI directory");
+
+    let mut assets = Vec::new();
+    collect_admin_ui_assets(&dist_dir, &dist_dir, &asset_dir, &mut assets);
+    assets.sort_by(|left, right| left.0.cmp(&right.0));
+    assert!(
+        assets.iter().any(|(path, _, _)| path == "index.html"),
+        "Vite admin UI build did not produce index.html"
+    );
+
+    let mut generated = String::from("pub const ADMIN_UI_ASSETS: &[(&str, &str, &[u8])] = &[\n");
+    for (path, content_type, _) in &assets {
+        generated.push_str(&format!(
+            "    ({path:?}, {content_type:?}, include_bytes!(concat!(env!(\"OUT_DIR\"), \"/admin-ui/\", {path:?}))),\n"
+        ));
+    }
+    generated.push_str("];\n");
+    fs::write(out_dir.join("admin_ui_assets.rs"), generated)
+        .expect("failed to write embedded admin UI asset table");
+}
+
+fn collect_admin_ui_assets(
+    root: &Path,
+    directory: &Path,
+    destination: &Path,
+    assets: &mut Vec<(String, &'static str, PathBuf)>,
+) {
+    let entries = fs::read_dir(directory)
+        .unwrap_or_else(|error| panic!("failed to read {}: {error}", directory.display()));
+    for entry in entries {
+        let entry = entry.expect("failed to read admin UI asset directory entry");
+        let path = entry.path();
+        let file_type = entry
+            .file_type()
+            .expect("failed to inspect admin UI asset directory entry");
+        if file_type.is_dir() {
+            collect_admin_ui_assets(root, &path, destination, assets);
+            continue;
+        }
+        if !file_type.is_file() {
+            continue;
+        }
+
+        let relative = path
+            .strip_prefix(root)
+            .expect("admin UI asset escaped the build directory");
+        let relative = relative
+            .to_str()
+            .expect("admin UI asset path is not valid UTF-8")
+            .replace('\\', "/");
+        let output_path = destination.join(&relative);
+        if let Some(parent) = output_path.parent() {
+            fs::create_dir_all(parent).expect("failed to create admin UI asset subdirectory");
+        }
+        fs::copy(&path, &output_path).expect("failed to copy admin UI asset into Cargo output");
+        assets.push((relative, admin_ui_content_type(&path), output_path));
+    }
+}
+
+fn admin_ui_content_type(path: &Path) -> &'static str {
+    match path.extension().and_then(|extension| extension.to_str()) {
+        Some("css") => "text/css; charset=utf-8",
+        Some("html") => "text/html; charset=utf-8",
+        Some("js" | "mjs") => "text/javascript; charset=utf-8",
+        Some("json") | Some("map") => "application/json; charset=utf-8",
+        Some("svg") => "image/svg+xml",
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("webp") => "image/webp",
+        Some("ico") => "image/x-icon",
+        Some("woff2") => "font/woff2",
+        _ => "application/octet-stream",
+    }
 }
 
 fn generate_admin_api(manifest_dir: &Path, out_dir: &Path) {

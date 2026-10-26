@@ -89,6 +89,7 @@ export interface AccountSwitcherLogic {
 	readonly currentAccountKey: string | null;
 	readonly isBusy: boolean;
 	readonly handleSwitchAccount: (accountKey: string) => Promise<void>;
+	readonly handleSelectAccount: (account: Account) => Promise<void>;
 	readonly handleLogout: () => Promise<void>;
 	readonly handleLogoutStoredAccount: (account: Account) => Promise<void>;
 }
@@ -96,6 +97,8 @@ export interface AccountSwitcherLogic {
 export interface AccountSwitcherLogicOptions {
 	readonly onSessionExpired: ((account: Account) => void) | null;
 	readonly switchAccount: ((accountKey: string) => Promise<void>) | null;
+	readonly redirectAfterSwitch?: string | null;
+	readonly onSelectCurrent?: (() => void) | null;
 }
 
 export interface SwitchStoredAccountRequest {
@@ -168,7 +171,7 @@ export async function switchStoredAccountFromSwitcher({
 
 export interface SavedAccountSwitchRequest {
 	readonly accountKey: string;
-	readonly redirectAfterSwitch?: string;
+	readonly redirectAfterSwitch?: string | null;
 	readonly onSessionExpired?: ((account: Account) => void) | null;
 	readonly onSelectCurrent?: (() => void) | null;
 	readonly onSuccess?: (() => void) | null;
@@ -268,6 +271,8 @@ export async function logoutCurrentAccountFromSwitcher(
 export function useAccountSwitcherLogic({
 	onSessionExpired,
 	switchAccount,
+	redirectAfterSwitch,
+	onSelectCurrent,
 }: AccountSwitcherLogicOptions): AccountSwitcherLogic {
 	const accounts = switcherAccounts();
 	const currentAccount = Accounts.currentAccount;
@@ -277,12 +282,26 @@ export function useAccountSwitcherLogic({
 		async (accountKey: string): Promise<void> => {
 			await switchToSavedAccount({
 				accountKey,
+				redirectAfterSwitch,
 				onSessionExpired,
+				onSelectCurrent,
 				onSuccess: ModalCommands.pop,
 				switchAccount,
 			});
 		},
-		[onSessionExpired, switchAccount],
+		[onSelectCurrent, onSessionExpired, redirectAfterSwitch, switchAccount],
+	);
+	const handleSelectAccount = useCallback(
+		async (account: Account): Promise<void> => {
+			await switchToSavedAccount({
+				accountKey: getAccountKey(account),
+				redirectAfterSwitch,
+				onSessionExpired,
+				onSelectCurrent,
+				switchAccount,
+			});
+		},
+		[onSelectCurrent, onSessionExpired, redirectAfterSwitch, switchAccount],
 	);
 	const handleLogout = useCallback(async (): Promise<void> => {
 		if (await logoutCurrentAccountFromSwitcher(Routes.LOGIN, null)) {
@@ -295,6 +314,7 @@ export function useAccountSwitcherLogic({
 		currentAccountKey,
 		isBusy,
 		handleSwitchAccount,
+		handleSelectAccount,
 		handleLogout,
 		handleLogoutStoredAccount: logoutStoredAccountFromSwitcher,
 	};

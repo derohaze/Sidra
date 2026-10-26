@@ -25,6 +25,7 @@ export const NagbarType = {
 	SOFTWARE_ENCODER: 'software-encoder',
 	STREAMER_MODE: 'streamer-mode',
 	DOMAIN_MOVED: 'domain-moved',
+	INSTANCE_NOTICE: 'instance-notice',
 	WINDOWS_FONT: 'windows-font',
 } as const;
 
@@ -64,5 +65,6 @@ export interface NagbarConditions {
 	canShowSoftwareEncoder: boolean;
 	canShowStreamerMode: boolean;
 	canShowDomainMoved: boolean;
+	canShowInstanceNotice: boolean;
 	canShowWindowsFont: boolean;
 }

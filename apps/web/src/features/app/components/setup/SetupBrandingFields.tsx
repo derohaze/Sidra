@@ -24,8 +24,8 @@ import {ColorPickerField} from '@app/features/ui/components/form/ColorPickerFiel
 import {Scroller} from '@app/features/ui/components/Scroller';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {getNextTabIndex, getTabNavigationDirection} from '@app/features/ui/tabs/TabKeyboardNavigation';
-import {getPolicy} from '@fluxer/constants/src/AssetFormatPolicy';
-import {ThemeTypes} from '@fluxer/constants/src/UserConstants';
+import {getPolicy} from '@sidra/constants/src/AssetFormatPolicy';
+import {ThemeTypes} from '@sidra/constants/src/UserConstants';
 import type {MessageDescriptor} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -335,8 +335,7 @@ const ASSET_GROUPS: ReadonlyArray<{
 	kinds: ReadonlyArray<SetupBrandingAssetKind>;
 }> = [
 	{id: 'logos', heading: LOGOS_HEADING_DESCRIPTOR, kinds: ['logo', 'wordmark']},
-	{id: 'backdrop', heading: ASSET_COPY.sign_in_backdrop.label, kinds: ['sign_in_backdrop']},
-	{id: 'app-icons', heading: APP_ICONS_HEADING_DESCRIPTOR, kinds: ['icon', 'symbol', 'favicon', 'favicon_dark']},
+	{id: 'app-icons', heading: APP_ICONS_HEADING_DESCRIPTOR, kinds: ['icon', 'symbol', 'favicon']},
 ];
 
 interface BrandingFieldsProps {

@@ -1,0 +1,216 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.slot {
+	width: 100%;
+	min-width: 0;
+}
+
+.slotDimmed {
+	opacity: 0.5;
+}
+
+.slotDragging {
+	opacity: 0.4;
+}
+
+.tile {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	width: 100%;
+	min-width: 0;
+	padding: 0.25rem 0.4rem 0.5rem;
+	border: 1px solid transparent;
+	border-radius: 0.75rem;
+	background: transparent;
+	color: var(--text-primary);
+	cursor: pointer;
+	text-align: center;
+	transition: background-color 120ms ease, transform 120ms ease;
+}
+
+.tile:hover:not(:disabled) {
+	background: var(--background-modifier-hover);
+	transform: translateY(-1px);
+}
+
+.tile:focus-visible {
+	outline: 2px solid var(--focus-primary);
+	outline-offset: 2px;
+}
+
+.tile:disabled {
+	cursor: default;
+}
+
+.tileStill {
+	transform: none;
+}
+
+.tileExpired .name {
+	color: var(--text-secondary);
+}
+
+.avatarFrame {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: clamp(4.5rem, 12vw, 7rem);
+	 aspect-ratio: 1;
+	margin-bottom: 0.5rem;
+	border-radius: 1.4rem;
+	background: var(--background-secondary);
+}
+
+.avatarClip {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	border-radius: inherit;
+}
+
+.avatar {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border-radius: inherit;
+	object-fit: cover;
+}
+
+.cutoutDefs {
+	position: absolute;
+	width: 0;
+	height: 0;
+}
+
+.cornerBadge {
+	position: absolute;
+	z-index: 2;
+	right: -0.15rem;
+	bottom: -0.15rem;
+	display: grid;
+	place-items: center;
+	min-width: 1.4rem;
+	height: 1.4rem;
+	border: 3px solid var(--background-primary);
+	border-radius: 50%;
+	background: var(--status-positive);
+	color: var(--text-on-dark);
+}
+
+.currentBadge {
+	background: var(--status-positive);
+}
+
+.expiredBadge {
+	background: var(--status-danger);
+}
+
+.mentionBadge {
+	background: var(--status-danger);
+}
+
+.unreadDot {
+	min-width: 0.8rem;
+	width: 0.8rem;
+	height: 0.8rem;
+	background: var(--brand-primary);
+}
+
+.instanceBadge {
+	position: absolute;
+	z-index: 1;
+	right: -0.15rem;
+	top: -0.15rem;
+	display: grid;
+	place-items: center;
+	width: 1.6rem;
+	height: 1.6rem;
+	border: 3px solid var(--background-primary);
+	border-radius: 50%;
+	background: var(--background-tertiary);
+}
+
+.instanceTooltip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+}
+
+.instanceTooltipLabel {
+	white-space: nowrap;
+}
+
+.instanceTooltipOfficial {
+	display: inline-flex;
+}
+
+.busyRing {
+	position: absolute;
+	inset: -0.18rem;
+	width: calc(100% + 0.36rem);
+	height: calc(100% + 0.36rem);
+	fill: none;
+	stroke: var(--brand-primary);
+	stroke-width: 2;
+	stroke-dasharray: 22 78;
+	stroke-linecap: round;
+	animation: account-switcher-busy 1s linear infinite;
+}
+
+.manageOverlay {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	background: rgb(0 0 0 / 42%);
+	color: white;
+	font-size: 1.5rem;
+}
+
+.name {
+	width: 100%;
+	overflow: hidden;
+	font-size: 0.875rem;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.secondLine {
+	width: 100%;
+	margin-top: 0.12rem;
+	overflow: hidden;
+	color: var(--text-muted);
+	font-size: 0.75rem;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.secondLineWarning {
+	color: var(--status-warning);
+}
+
+.secondLineDanger {
+	color: var(--status-danger);
+}
+
+.tileAdd {
+	color: var(--text-secondary);
+}
+
+.addFrame {
+	border: 2px dashed var(--border-subtle);
+	background: var(--background-secondary);
+	color: var(--text-muted);
+	font-size: 1.5rem;
+}
+
+@keyframes account-switcher-busy {
+	to { transform: rotate(1turn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.busyRing { animation-duration: 3s; }
+	.tile { transition: none; }
+}

@@ -372,7 +372,7 @@ const UserProfileMobileSheetContent: React.FC<UserProfileMobileSheetContentProps
 		const renderRelationshipButton = () => {
 			const isFriendlyBot = user.bot && (user.flags & PublicUserFlags.FRIENDLY_BOT) === PublicUserFlags.FRIENDLY_BOT;
 			if (isCurrentUser || (user.bot && !isFriendlyBot)) return null;
-			if (RuntimeConfig.directMessagesDisabled && relationshipType !== RelationshipTypes.BLOCKED) {
+			if (RuntimeConfig.friendsDisabled && relationshipType !== RelationshipTypes.BLOCKED) {
 				return null;
 			}
 			if (relationshipType === RelationshipTypes.FRIEND) {

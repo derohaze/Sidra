@@ -6,7 +6,7 @@ import {useSetupPolicyDraft} from '@app/features/app/components/setup/SetupPolic
 import type {updateInstanceConfig} from '@app/features/app/components/setup/SetupWizardClient';
 import {StepError, StepHeader} from '@app/features/app/components/setup/SetupWizardSteps';
 import {Input} from '@app/features/ui/components/form/FormInput';
-import type {InstanceConfigResponse} from '@fluxer/schema/src/domains/admin/AdminSchemas';
+import type {InstanceConfigResponse} from '@sidra/schema/src/domains/admin/AdminSchemas';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';

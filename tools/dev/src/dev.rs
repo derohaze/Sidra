@@ -507,19 +507,31 @@ pub fn task_table() -> Result<BTreeMap<&'static str, DevTask>> {
         name: "gateway",
         args: tool_args(&self_tool, &["gateway"]),
         cwd: ROOT.clone(),
-        env: vec![(
-            "SIDRA_DISABLE_RATE_LIMITS".to_owned(),
-            Some("true".to_owned()),
-        )],
+        env: vec![
+            (
+                "SIDRA_DISABLE_RATE_LIMITS".to_owned(),
+                Some("true".to_owned()),
+            ),
+            (
+                "REBAR_SKIP_PROJECT_PLUGINS".to_owned(),
+                Some("1".to_owned()),
+            ),
+        ],
     });
     insert(DevTask {
         name: "gateway-single",
         args: tool_args(&self_tool, &["gateway", "single"]),
         cwd: ROOT.clone(),
-        env: vec![(
-            "SIDRA_DISABLE_RATE_LIMITS".to_owned(),
-            Some("true".to_owned()),
-        )],
+        env: vec![
+            (
+                "SIDRA_DISABLE_RATE_LIMITS".to_owned(),
+                Some("true".to_owned()),
+            ),
+            (
+                "REBAR_SKIP_PROJECT_PLUGINS".to_owned(),
+                Some("1".to_owned()),
+            ),
+        ],
     });
     insert(DevTask {
         name: "admin",
@@ -536,16 +548,13 @@ pub fn task_table() -> Result<BTreeMap<&'static str, DevTask>> {
             "-w",
             "apps/admin/openapi-admin.json",
             "-w",
-            "apps/admin/static",
+            "apps/admin/ui",
             "-x",
             "run -p sidra_admin",
         ]),
         cwd: ROOT.clone(),
         env: vec![
-            (
-                "SIDRA_ADMIN_HOST".to_owned(),
-                Some(LOOPBACK_HOST.to_owned()),
-            ),
+            ("SIDRA_ADMIN_HOST".to_owned(), Some("0.0.0.0".to_owned())),
             ("SIDRA_ADMIN_ENDPOINT".to_owned(), Some(admin_endpoint)),
             ("SIDRA_ADMIN_PORT".to_owned(), Some(ADMIN_PORT.to_string())),
             (
@@ -1093,6 +1102,18 @@ mod tests {
                 .as_deref(),
             Some("true")
         );
+        for task in ["gateway", "gateway-single"] {
+            assert_eq!(
+                tasks[task]
+                    .env
+                    .iter()
+                    .find(|(key, _)| key == "REBAR_SKIP_PROJECT_PLUGINS")
+                    .unwrap()
+                    .1
+                    .as_deref(),
+                Some("1")
+            );
+        }
         assert_eq!(
             tasks["api"]
                 .env
@@ -1205,7 +1226,7 @@ mod tests {
                 "-w".to_owned(),
                 "apps/admin/openapi-admin.json".to_owned(),
                 "-w".to_owned(),
-                "apps/admin/static".to_owned(),
+                "apps/admin/ui".to_owned(),
                 "-x".to_owned(),
                 "run -p sidra_admin".to_owned()
             ]
@@ -1218,7 +1239,7 @@ mod tests {
                 .unwrap()
                 .1
                 .as_deref(),
-            Some(LOOPBACK_HOST)
+            Some("0.0.0.0")
         );
         for task in ["api", "worker", "app", "admin"] {
             assert_eq!(

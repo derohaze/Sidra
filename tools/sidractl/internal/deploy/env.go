@@ -208,6 +208,15 @@ func RandomBase64URL(n int) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(buf), nil
 }
 
+// RandomBase64 returns n random bytes as standard padded base64.
+func RandomBase64(n int) (string, error) {
+	buf := make([]byte, n)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	return base64.StdEncoding.EncodeToString(buf), nil
+}
+
 // GenerateVAPID returns a P-256 VAPID key pair in the form web push expects:
 // an uncompressed public point and a 32-byte private scalar, both base64url.
 func GenerateVAPID() (publicKey, privateKey string, err error) {
@@ -256,7 +265,7 @@ func RenderInitialEnv(domain string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	values["SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SECRET_BASE64"], err = RandomBase64URL(32)
+	values["SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SECRET_BASE64"], err = RandomBase64(32)
 	if err != nil {
 		return nil, err
 	}

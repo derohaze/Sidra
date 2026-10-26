@@ -10,6 +10,7 @@ import {
 } from '@app/features/i18n/utils/CommonMessageDescriptors';
 import styles from '@app/features/messaging/components/modals/MediaModal.module.css';
 import {ControlButton} from '@app/features/messaging/components/modals/media_modal/MediaControls';
+import type {MediaOverlayActionsProps} from '@app/features/messaging/components/modals/media_modal/MediaControls';
 import {
 	CLOSE_MODAL_DESCRIPTOR,
 	COPY_MEDIA_TO_CLIPBOARD_DESCRIPTOR,
@@ -48,6 +49,8 @@ import {observer} from 'mobx-react-lite';
 import {type FC, type ReactNode, type Ref, useCallback, useMemo, useState} from 'react';
 
 const iconSize = remFromPx(20);
+
+type MobileMediaActionsProps = Omit<MediaOverlayActionsProps, 'onDeleteAttachment'>;
 
 function compactGroups(groups: Array<MenuGroupType>): Array<MenuGroupType> {
 	return groups.filter((group) => group.items.length > 0);

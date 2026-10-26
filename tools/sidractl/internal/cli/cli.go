@@ -269,8 +269,8 @@ func runInstall(options globalOptions, args []string, stdout, stderr io.Writer) 
 		fmt.Fprintln(stderr, "sidractl: .env is missing required values:", strings.Join(missing, ", "))
 		return 1
 	}
-	if err := deploy.ValidateTrustedProxies(env.Value("FLUXER_EDGE_TRUSTED_PROXIES", "127.0.0.1/32")); err != nil {
-		fmt.Fprintln(stderr, "sidractl: FLUXER_EDGE_TRUSTED_PROXIES:", err)
+	if err := validateTrustedProxies(env); err != nil {
+		fmt.Fprintln(stderr, "sidractl: SIDRA_EDGE_TRUSTED_PROXIES:", err)
 		return 1
 	}
 	deployment, err := deploy.ResolveDeployment(absolute, options.runtime, options.overlays)
@@ -346,8 +346,8 @@ func runDoctor(deployment deploy.Deployment, args []string, stdout, stderr io.Wr
 			report("fail", "SIDRA_DOMAIN: "+err.Error())
 			failures++
 		}
-		if err := deploy.ValidateTrustedProxies(env.Value("FLUXER_EDGE_TRUSTED_PROXIES", "127.0.0.1/32")); err != nil {
-			report("fail", "FLUXER_EDGE_TRUSTED_PROXIES: "+err.Error())
+		if err := validateTrustedProxies(env); err != nil {
+			report("fail", "SIDRA_EDGE_TRUSTED_PROXIES: "+err.Error())
 			failures++
 		} else {
 			report("ok", "trusted proxy addresses are valid")
@@ -383,8 +383,8 @@ func runConfig(deployment deploy.Deployment, args []string, stdout, stderr io.Wr
 		fmt.Fprintln(stderr, "sidractl: cannot read env file:", err)
 		return 1
 	}
-	if err := deploy.ValidateTrustedProxies(env.Value("FLUXER_EDGE_TRUSTED_PROXIES", "127.0.0.1/32")); err != nil {
-		fmt.Fprintln(stderr, "sidractl: FLUXER_EDGE_TRUSTED_PROXIES:", err)
+	if err := validateTrustedProxies(env); err != nil {
+		fmt.Fprintln(stderr, "sidractl: SIDRA_EDGE_TRUSTED_PROXIES:", err)
 		return 1
 	}
 	if err := deployment.Run(stdout, stderr, "config", "--quiet"); err != nil {
@@ -455,6 +455,16 @@ func runUpgrade(deployment deploy.Deployment, args []string, stdout, stderr io.W
 	} else if state.CurrentTag == "" {
 		state.CurrentTag = current
 	}
+	statePath := deploy.StatePath(deployment.Dir)
+	if err := deploy.SaveState(statePath, state); err != nil {
+		if target != current {
+			if restoreErr := updateEnvTag(deployment.EnvFile, current); restoreErr != nil {
+				fmt.Fprintln(stderr, "sidractl: could not restore the previous image tag:", restoreErr)
+			}
+		}
+		fmt.Fprintln(stderr, "sidractl: could not record rollback state:", err)
+		return 1
+	}
 	if !*noPull {
 		fmt.Fprintf(stdout, "Pulling images for tag %s...\n", target)
 		if err := deployment.Run(stdout, stderr, "pull"); err != nil {
@@ -466,9 +476,6 @@ func runUpgrade(deployment deploy.Deployment, args []string, stdout, stderr io.W
 	if err := deployment.Run(stdout, stderr, "up", "-d", "--remove-orphans"); err != nil {
 		fmt.Fprintln(stderr, "sidractl: upgrade failed:", err)
 		return 1
-	}
-	if err := deploy.SaveState(deploy.StatePath(deployment.Dir), state); err != nil {
-		fmt.Fprintln(stderr, "sidractl: warning: could not record rollback state:", err)
 	}
 	fmt.Fprintf(stdout, "Deployment now uses tag %s.\n", target)
 	return 0
@@ -609,21 +616,16 @@ func pruneBackups(dir string, keep int) (int, error) {
 }
 
 func runRestore(deployment deploy.Deployment, args []string, stdout, stderr io.Writer) int {
-	flags := flag.NewFlagSet("restore", flag.ContinueOnError)
-	flags.SetOutput(stderr)
-	confirmed := flags.Bool("yes", false, "confirm that the database will be replaced")
-	if err := flags.Parse(args); err != nil {
+	path, confirmed, err := parseRestoreArgs(args)
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl: usage: sidractl restore FILE --yes")
+		fmt.Fprintln(stderr, "sidractl:", err)
 		return 2
 	}
-	if !*confirmed {
+	if !confirmed {
 		fmt.Fprintln(stderr, "sidractl: restore replaces the live database; pass --yes to confirm")
 		return 2
 	}
-	if len(flags.Args()) != 1 {
-		fmt.Fprintln(stderr, "sidractl: usage: sidractl restore FILE --yes")
-		return 2
-	}
-	path := flags.Args()[0]
 	file, err := os.Open(path)
 	if err != nil {
 		fmt.Fprintln(stderr, "sidractl:", err)
@@ -652,6 +654,46 @@ func runRestore(deployment deploy.Deployment, args []string, stdout, stderr io.W
 	}
 	fmt.Fprintln(stdout, "Restore complete.")
 	return 0
+}
+
+func parseRestoreArgs(args []string) (string, bool, error) {
+	var path string
+	confirmed := false
+	endOptions := false
+	for _, arg := range args {
+		if endOptions {
+			if path != "" {
+				return "", false, errors.New("restore accepts exactly one backup file")
+			}
+			path = arg
+			continue
+		}
+		switch arg {
+		case "--":
+			endOptions = true
+		case "--yes":
+			if confirmed {
+				return "", false, errors.New("--yes may only be specified once")
+			}
+			confirmed = true
+		default:
+			if strings.HasPrefix(arg, "-") {
+				return "", false, fmt.Errorf("unknown restore option %q", arg)
+			}
+			if path != "" {
+				return "", false, errors.New("restore accepts exactly one backup file")
+			}
+			path = arg
+		}
+	}
+	if path == "" {
+		return "", false, errors.New("a backup file is required")
+	}
+	return path, confirmed, nil
+}
+
+func validateTrustedProxies(env deploy.Env) error {
+	return deploy.ValidateTrustedProxies(env.Value("SIDRA_EDGE_TRUSTED_PROXIES", "127.0.0.1/32"))
 }
 
 func externalPostgres(env deploy.Env) bool {
