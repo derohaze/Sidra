@@ -29,7 +29,7 @@ pub async fn version_json(State(state): State<AppState>, headers: HeaderMap) -> 
 }
 
 pub async fn manifest_json(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let branding = state.config.self_hosted.then(|| state.branding.snapshot());
+    let branding = state.config.self_hosted.then(|| state.branding_snapshot());
     serve_static_text_file_with_substitutions(
         &state,
         &headers,
@@ -110,7 +110,7 @@ pub async fn browserconfig_xml(State(state): State<AppState>, headers: HeaderMap
 }
 
 pub async fn favicon_ico(State(state): State<AppState>) -> Response {
-    let location = match state.branding.snapshot().favicon_url.as_deref() {
+    let location = match state.branding_snapshot().favicon_url.as_deref() {
         Some(favicon_url) => favicon_url.to_owned(),
         None => format!(
             "{}/web/favicon.ico",
@@ -359,8 +359,7 @@ mod tests {
 
     #[test]
     fn the_official_manifest_is_left_byte_identical() {
-        let text =
-            GENERATED_MANIFEST.replace("{{STATIC_CDN_ENDPOINT}}", "https://cdn.onsidra.com");
+        let text = GENERATED_MANIFEST.replace("{{STATIC_CDN_ENDPOINT}}", "https://cdn.onsidra.com");
         assert_eq!(finish_manifest(text.clone(), &[], None), text);
     }
 

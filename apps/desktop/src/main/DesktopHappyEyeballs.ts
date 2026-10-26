@@ -18,6 +18,7 @@ type Dial = (options: net.TcpNetConnectOpts) => net.Socket;
 
 interface RaceOptions {
 	readonly attemptDelayMs?: number;
+	readonly connectionSignal?: AbortSignal;
 	readonly dial?: Dial;
 	readonly keepAlive?: boolean;
 	readonly keepAliveInitialDelay?: number;
@@ -26,13 +27,10 @@ interface RaceOptions {
 
 type CreatedConnectionCallback = (error: Error | null, stream: Duplex) => void;
 
-interface HappyEyeballsConnectOptions {
+interface HappyEyeballsConnectOptions extends RaceOptions {
 	readonly host?: string | null;
 	readonly hostname?: string | null;
-	readonly keepAlive?: boolean;
-	readonly keepAliveInitialDelay?: number;
 	readonly lookup?: LookupFunction;
-	readonly noDelay?: boolean;
 	readonly port?: number | string | null;
 }
 
@@ -92,6 +90,7 @@ export function connectToFirstAnsweringAddress(
 			return;
 		}
 		settled = true;
+		options.connectionSignal?.removeEventListener('abort', onAbort);
 		clearTimeout(attemptTimer);
 		clearTimeout(deadline);
 		for (const socket of pending) {
@@ -101,6 +100,11 @@ export function connectToFirstAnsweringAddress(
 		}
 		pending.clear();
 		callback(error, winner);
+	};
+	const onAbort = (): void => {
+		const reason: unknown = options.connectionSignal?.reason;
+		const error = reason instanceof Error ? reason : new DOMException('The operation was aborted', 'AbortError');
+		finish(error, null);
 	};
 	const startNext = (): void => {
 		clearTimeout(attemptTimer);
@@ -144,6 +148,11 @@ export function connectToFirstAnsweringAddress(
 		finish(connectFailure(errors), null);
 	}, HAPPY_EYEBALLS_CONNECT_TIMEOUT_MS);
 	deadline.unref();
+	options.connectionSignal?.addEventListener('abort', onAbort, {once: true});
+	if (options.connectionSignal?.aborted === true) {
+		onAbort();
+		return;
+	}
 	if (ordered.length === 0) {
 		finish(connectTimeoutError(), null);
 		return;
@@ -166,6 +175,7 @@ function connectThroughLookup(options: HappyEyeballsConnectOptions, callback: Co
 			addresses,
 			Number(options.port),
 			{
+				connectionSignal: options.connectionSignal,
 				keepAlive: options.keepAlive,
 				keepAliveInitialDelay: options.keepAliveInitialDelay,
 				noDelay: options.noDelay,

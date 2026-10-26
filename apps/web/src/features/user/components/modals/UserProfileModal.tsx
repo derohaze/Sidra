@@ -483,7 +483,7 @@ export const UserProfileModal: UserProfileModalComponent = observer(
 							</MenuItem>
 						</MenuGroup>
 					)}
-					{!isCurrentUser && (
+					{!isCurrentUser && !displayUser.system && (
 						<MenuGroup data-flx="user.user-profile-modal.open-more-options-menu.menu-group--5">
 							<MenuItem
 								icon={<FlagIcon data-flx="user.user-profile-modal.open-more-options-menu.flag-icon" />}

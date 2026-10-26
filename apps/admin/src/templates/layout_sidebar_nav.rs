@@ -47,7 +47,7 @@ pub const NAV_SECTIONS: &[NavSection] = &[
                 [acl::ENFORCEMENT_VIEW]
             ),
             item!(
-                "Discovery Review",
+                "Explore Review",
                 "/discovery",
                 "discovery",
                 [acl::DISCOVERY_REVIEW]

@@ -47,7 +47,7 @@ function toSmtpConfig(
 		port: smtp.port,
 		username: smtp.username,
 		password: smtp.password,
-		tlsMode: smtp.tls_mode ?? smtpTlsModeFromSecure(smtp.secure),
+		tlsMode: smtp.tls_mode ?? smtpTlsModeFromSecure(smtp.secure, smtp.port),
 	};
 }
 

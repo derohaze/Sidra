@@ -32,6 +32,10 @@
 
 -type ws_frame() :: {text, binary()} | {binary, binary()}.
 -type ws_result() :: {ok, state()} | {[ws_frame() | {close, integer(), binary()}], state()}.
+-type ws_info_result() ::
+    ws_result()
+    | {ok, state(), hibernate}
+    | {[ws_frame() | {close, integer(), binary()}], state(), hibernate}.
 
 -export_type([state/0, ws_frame/0, ws_result/0]).
 
@@ -58,7 +62,8 @@ new_state() ->
         pending_identify_retry_timer => undefined
     }.
 
--spec init(cowboy_req:req(), term()) -> {cowboy_websocket, cowboy_req:req(), state()}.
+-spec init(cowboy_req:req(), term()) ->
+    {cowboy_websocket, cowboy_req:req(), state(), cowboy_websocket:opts()}.
 init(Req, _Opts) ->
     QS = cowboy_req:parse_qs(Req),
     Version = parse_version(proplists:get_value(<<"v">>, QS)),
@@ -71,13 +76,24 @@ init(Req, _Opts) ->
     PeerIPBinary = extract_client_ip(Req),
     State = new_state(),
     ReqWithVersion = gateway_build_info:set_version_header(Req),
-    {cowboy_websocket, ReqWithVersion, State#{
-        version => Version,
-        encoding => Encoding,
-        compress_ctx => CompressCtx,
-        socket_pid => self(),
-        peer_ip => PeerIPBinary
-    }}.
+    {cowboy_websocket, ReqWithVersion,
+        State#{
+            version => Version,
+            encoding => Encoding,
+            compress_ctx => CompressCtx,
+            socket_pid => self(),
+            peer_ip => PeerIPBinary
+        },
+        #{
+            idle_timeout => infinity,
+            active_n => 16,
+            max_frame_size => constants:max_payload_size(),
+            req_filter => fun drop_req/1
+        }}.
+
+-spec drop_req(cowboy_req:req()) -> map().
+drop_req(_Req) ->
+    #{}.
 
 -spec websocket_init(state()) -> ws_result().
 websocket_init(#{version := 1} = State) ->
@@ -104,9 +120,11 @@ websocket_handle({binary, Binary}, State) when is_binary(Binary) ->
 websocket_handle(_, State) ->
     {ok, State}.
 
--spec websocket_info(term(), state()) -> ws_result().
+-spec websocket_info(term(), state()) -> ws_info_result().
 websocket_info({heartbeat_check, Token}, State) when is_reference(Token) ->
-    gateway_handler_heartbeat:handle_heartbeat_check(Token, State);
+    hibernate(gateway_handler_heartbeat:handle_heartbeat_check(Token, State));
+websocket_info({dispatch, ready, Data, Seq}, State) when is_integer(Seq), is_map(Data) ->
+    hibernate(gateway_handler_dispatch:handle_dispatch(ready, Data, Seq, State));
 websocket_info({dispatch, Event, Data, Seq}, State) when
     is_integer(Seq), is_atom(Event), is_map(Data);
     is_integer(Seq), is_binary(Event), is_map(Data);
@@ -147,6 +165,10 @@ websocket_info({process_voice_queue}, State) ->
     {ok, NewState};
 websocket_info(_, State) ->
     {ok, State}.
+
+-spec hibernate(ws_result()) -> ws_info_result().
+hibernate({Frames, State}) ->
+    {Frames, State, hibernate}.
 
 -spec terminate(term(), cowboy_req:req(), state() | term()) -> ok.
 terminate(Reason, _Req, State) when is_map(State) ->

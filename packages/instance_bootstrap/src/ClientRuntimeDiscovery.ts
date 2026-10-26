@@ -4,7 +4,7 @@ import {
 	type InstanceDiscoveryDocument,
 	type InstanceGeneration,
 	InvalidInstanceDiscoveryDocumentError,
-} from '@sidra/instance_bootstrap/src/Discovery';
+} from "@sidra/instance_bootstrap/src/Discovery";
 import type {
 	InstanceAgePolicy,
 	InstanceAppPublic,
@@ -16,10 +16,10 @@ import type {
 	InstanceRegistration,
 	InstanceServices,
 	InstanceSso,
-} from '@sidra/instance_bootstrap/src/Types';
-import type {LimitConfigSnapshot, LimitConfigWireFormat} from '@sidra/limits/src/LimitTypes';
+} from "@sidra/instance_bootstrap/src/Types";
+import type { LimitConfigSnapshot, LimitConfigWireFormat } from "@sidra/limits/src/LimitTypes";
 
-const DEFAULT_PREMIUM_PRODUCT_NAME = 'Plutonium';
+const DEFAULT_PREMIUM_PRODUCT_NAME = "Plutonium";
 
 export interface ClientRuntimeDiscoveryEndpoints {
 	readonly discoveryApiEndpoint: string;
@@ -57,15 +57,15 @@ export interface ClientRuntimeDiscovery {
 export function projectClientRuntimeDiscovery(document: InstanceDiscoveryDocument): ClientRuntimeDiscovery {
 	return {
 		generation: document.generation,
-		apiCodeVersion: requireValue(document.apiCodeVersion, 'api_code_version'),
+		apiCodeVersion: requireValue(document.apiCodeVersion, "api_code_version"),
 		endpoints: projectEndpoints(document),
 		features: projectFeatures(document.features),
-		gif: requireValue(document.gif, 'gif'),
+		gif: requireValue(document.gif, "gif"),
 		sso: document.sso,
-		registration: requireValue(document.registration, 'registration'),
-		community: requireValue(document.community, 'community'),
-		services: requireValue(document.services, 'services'),
-		limits: requireValue(document.limits, 'limits'),
+		registration: requireValue(document.registration, "registration"),
+		community: requireValue(document.community, "community"),
+		services: requireValue(document.services, "services"),
+		limits: requireValue(document.limits, "limits"),
 		push: projectPush(document.push),
 		appPublic: projectAppPublic(document.appPublic),
 		agePolicy: document.agePolicy,
@@ -77,32 +77,32 @@ function projectEndpoints(document: InstanceDiscoveryDocument): ClientRuntimeDis
 	const endpoints = document.endpoints;
 	return {
 		discoveryApiEndpoint: endpoints.api,
-		apiEndpoint: requireValue(endpoints.api_client, 'endpoints.api_client'),
-		apiPublicEndpoint: requireValue(endpoints.api_public, 'endpoints.api_public'),
+		apiEndpoint: requireValue(endpoints.api_client, "endpoints.api_client"),
+		apiPublicEndpoint: requireValue(endpoints.api_public, "endpoints.api_public"),
 		gatewayEndpoint: endpoints.gateway,
-		mediaEndpoint: requireValue(endpoints.media, 'endpoints.media'),
+		mediaEndpoint: requireValue(endpoints.media, "endpoints.media"),
 		uploadRelayEndpoint: endpoints.upload_relay,
-		staticCdnEndpoint: requireValue(endpoints.static_cdn, 'endpoints.static_cdn'),
-		marketingEndpoint: requireValue(endpoints.marketing, 'endpoints.marketing'),
+		staticCdnEndpoint: requireValue(endpoints.static_cdn, "endpoints.static_cdn"),
+		marketingEndpoint: requireValue(endpoints.marketing, "endpoints.marketing"),
 		docsEndpoint: endpoints.docs,
-		adminEndpoint: requireValue(endpoints.admin, 'endpoints.admin'),
-		inviteEndpoint: requireValue(endpoints.invite, 'endpoints.invite'),
-		giftEndpoint: requireValue(endpoints.gift, 'endpoints.gift'),
-		webAppEndpoint: requireValue(endpoints.webapp, 'endpoints.webapp'),
+		adminEndpoint: requireValue(endpoints.admin, "endpoints.admin"),
+		inviteEndpoint: requireValue(endpoints.invite, "endpoints.invite"),
+		giftEndpoint: requireValue(endpoints.gift, "endpoints.gift"),
+		webAppEndpoint: requireValue(endpoints.webapp, "endpoints.webapp"),
 	};
 }
 
 function projectFeatures(features: Readonly<Partial<InstanceFeatures>>): InstanceFeatures {
 	return {
 		...features,
-		voice_enabled: requireDefined(features.voice_enabled, 'features.voice_enabled'),
-		stripe_enabled: requireDefined(features.stripe_enabled, 'features.stripe_enabled'),
-		self_hosted: requireDefined(features.self_hosted, 'features.self_hosted'),
+		voice_enabled: requireDefined(features.voice_enabled, "features.voice_enabled"),
+		stripe_enabled: requireDefined(features.stripe_enabled, "features.stripe_enabled"),
+		self_hosted: requireDefined(features.self_hosted, "features.self_hosted"),
 		presigned_attachment_uploads: requireDefined(
 			features.presigned_attachment_uploads,
-			'features.presigned_attachment_uploads',
+			"features.presigned_attachment_uploads",
 		),
-		emails_enabled: requireDefined(features.emails_enabled, 'features.emails_enabled'),
+		emails_enabled: requireDefined(features.emails_enabled, "features.emails_enabled"),
 		premium_enabled: features.premium_enabled ?? !features.self_hosted,
 		stripe_serviceable: features.stripe_serviceable ?? false,
 		phone_verification_enabled: false,
@@ -112,40 +112,42 @@ function projectFeatures(features: Readonly<Partial<InstanceFeatures>>): Instanc
 function projectPush(push: Readonly<Partial<InstancePush>>): InstancePush {
 	return {
 		...push,
-		public_vapid_key: requireDefined(push.public_vapid_key, 'push.public_vapid_key'),
+		public_vapid_key: requireDefined(push.public_vapid_key, "push.public_vapid_key"),
 	};
 }
 
-function projectAppPublic(appPublic: InstanceDiscoveryDocument['appPublic']): InstanceAppPublic {
-	const value = requireValue(appPublic, 'app_public');
+function projectAppPublic(appPublic: InstanceDiscoveryDocument["appPublic"]): InstanceAppPublic {
+	const value = requireValue(appPublic, "app_public");
 	return {
 		branding: {
-			product_name: requireDefined(value.branding.product_name, 'app_public.branding.product_name'),
-			icon_url: requireDefined(value.branding.icon_url, 'app_public.branding.icon_url'),
-			symbol_url: requireDefined(value.branding.symbol_url, 'app_public.branding.symbol_url'),
-			logo_url: requireDefined(value.branding.logo_url, 'app_public.branding.logo_url'),
-			wordmark_url: requireDefined(value.branding.wordmark_url, 'app_public.branding.wordmark_url'),
-			favicon_url: requireDefined(value.branding.favicon_url, 'app_public.branding.favicon_url'),
-			theme_color: requireDefined(value.branding.theme_color, 'app_public.branding.theme_color'),
+			product_name: requireDefined(value.branding.product_name, "app_public.branding.product_name"),
+			icon_url: requireDefined(value.branding.icon_url, "app_public.branding.icon_url"),
+			symbol_url: requireDefined(value.branding.symbol_url, "app_public.branding.symbol_url"),
+			logo_url: requireDefined(value.branding.logo_url, "app_public.branding.logo_url"),
+			wordmark_url: requireDefined(value.branding.wordmark_url, "app_public.branding.wordmark_url"),
+			favicon_url: requireDefined(value.branding.favicon_url, "app_public.branding.favicon_url"),
+			theme_color: requireDefined(value.branding.theme_color, "app_public.branding.theme_color"),
 			status_page_url: value.branding.status_page_url ?? null,
 			status_page_incident_history_url: value.branding.status_page_incident_history_url ?? null,
+			custom_css: value.branding.custom_css ?? null,
+			trusted_domains: value.branding.trusted_domains ?? [],
 			premium_product_name: value.branding.premium_product_name ?? DEFAULT_PREMIUM_PRODUCT_NAME,
 			premium_info_url: value.branding.premium_info_url ?? null,
 		},
 		setup: {
 			...value.setup,
-			configured: requireDefined(value.setup.configured, 'app_public.setup.configured'),
-			admin_url: requireDefined(value.setup.admin_url, 'app_public.setup.admin_url'),
+			configured: requireDefined(value.setup.configured, "app_public.setup.configured"),
+			admin_url: requireDefined(value.setup.admin_url, "app_public.setup.admin_url"),
 		},
 		legal: {
-			terms_url: requireDefined(value.legal.terms_url, 'app_public.legal.terms_url'),
-			privacy_url: requireDefined(value.legal.privacy_url, 'app_public.legal.privacy_url'),
+			terms_url: requireDefined(value.legal.terms_url, "app_public.legal.terms_url"),
+			privacy_url: requireDefined(value.legal.privacy_url, "app_public.legal.privacy_url"),
 			guidelines_url: value.legal.guidelines_url ?? null,
 		},
 		registration: {
 			collect_date_of_birth: requireDefined(
 				value.registration.collect_date_of_birth,
-				'app_public.registration.collect_date_of_birth',
+				"app_public.registration.collect_date_of_birth",
 			),
 		},
 	};

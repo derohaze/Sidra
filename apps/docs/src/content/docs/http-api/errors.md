@@ -1138,9 +1138,9 @@ This thread is locked
 
 Two-factor authentication is required
 
-### `TWO_FA_NOT_ENABLED`
+### `TWO_FA_ALREADY_ENABLED`
 
-Two-factor authentication isn't enabled
+Two-factor authentication is already enabled
 
 ### `UNAUTHORIZED`
 

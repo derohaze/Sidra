@@ -103,11 +103,14 @@ describe('desktop discovery for an account stored on the migrated official domai
 		});
 	}
 
-	test('another instance that serves a foreign API is still refused', async () => {
+	test('an alias domain resolves the API endpoint it declares', async () => {
 		network.served.set('https://chat.example.test', officialDocument('https://web.onsidra.com'));
 
-		await assert.rejects(resolveDesktopRuntimePlan({input: 'https://chat.example.test/api', signal: null}), {
-			name: 'DesktopRuntimeDiscoveryFailedError',
-		});
+		const plan = await resolveDesktopRuntimePlan({input: 'https://chat.example.test/api', signal: null});
+
+		assert.equal(plan.instanceKey, 'https://web.onsidra.com/api');
+		assert.equal(plan.endpoints.apiEndpoint, 'https://web.onsidra.com/api');
+		assert.equal(network.anchored.length, 1);
+		assert.equal(network.anchored[0].anchorOrigin, 'https://web.onsidra.com');
 	});
 });

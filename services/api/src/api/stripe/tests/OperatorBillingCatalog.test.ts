@@ -4,9 +4,10 @@ import crypto from 'node:crypto';
 import {createTestAccount} from '@app/api/auth/tests/AuthTestUtils';
 import {createUserID} from '@app/api/BrandedTypes';
 import {Config} from '@app/api/Config';
+import {getCachedAccountIdentity, setCachedAccountIdentity} from '@app/api/instance/AccountIdentityModeCache';
 import {getCachedInstancePremiumMode, setCachedInstancePremiumMode} from '@app/api/limits/InstancePremiumModeCache';
 import {getBillingRepository} from '@app/api/middleware/ServiceRegistry';
-import {getUserRepository} from '@app/api/middleware/ServiceSingletons';
+import {getInstanceConfigRepository, getUserRepository} from '@app/api/middleware/ServiceSingletons';
 import {
 	getEffectiveBillingConfig,
 	getStoredBillingConfig,
@@ -31,6 +32,7 @@ import {getCurrencyPreferences, getGiftCurrencyPreferences, isLocalizedCurrency}
 import processStripeWebhook from '@app/api/worker/tasks/ProcessStripeWebhook';
 import {setWorkerDependenciesForTest} from '@app/api/worker/WorkerContext';
 import {APIErrorCodes} from '@sidra/constants/src/ApiErrorCodes';
+import {AccountIdentityModes} from '@sidra/constants/src/AccountIdentityConstants';
 import type {PremiumStateResponse, PriceIdsResponse} from '@sidra/schema/src/domains/premium/PremiumSchemas';
 import type {WorkerTaskHelpers} from '@pkgs/worker/src/contracts/WorkerTask';
 import {HttpResponse, http} from 'msw';
@@ -96,6 +98,7 @@ interface GlobalState {
 	legacyPrices: typeof Config.stripe.legacyPrices;
 	webhookSecret: typeof Config.stripe.webhookSecret;
 	selfHosted: boolean;
+	accountIdentity: ReturnType<typeof getCachedAccountIdentity>;
 	premiumMode: ReturnType<typeof getCachedInstancePremiumMode>;
 	storedBilling: StoredBillingConfig | null;
 }
@@ -106,6 +109,7 @@ function captureGlobalState(): GlobalState {
 		legacyPrices: Config.stripe.legacyPrices,
 		webhookSecret: Config.stripe.webhookSecret,
 		selfHosted: Config.instance.selfHosted,
+		accountIdentity: getCachedAccountIdentity(),
 		premiumMode: getCachedInstancePremiumMode(),
 		storedBilling: getStoredBillingConfig(),
 	};
@@ -116,6 +120,7 @@ function restoreGlobalState(state: GlobalState): void {
 	Config.stripe.legacyPrices = state.legacyPrices;
 	Config.stripe.webhookSecret = state.webhookSecret;
 	Config.instance.selfHosted = state.selfHosted;
+	setCachedAccountIdentity(state.accountIdentity);
 	setCachedInstancePremiumMode(state.premiumMode);
 	setStoredBillingConfig(state.storedBilling);
 }
@@ -556,6 +561,32 @@ describe('operator billing catalog', () => {
 				.expect(HTTP_STATUS.OK)
 				.execute();
 			expect(state.effective.premium_purchase_disabled).toBe(false);
+		});
+
+		test('lets a username account without an email start checkout', async () => {
+			Config.instance.selfHosted = true;
+			useOperatorBilling();
+			const instanceConfigRepository = getInstanceConfigRepository();
+			const originalIdentity = await instanceConfigRepository.getAccountIdentity();
+			try {
+				await instanceConfigRepository.setAccountIdentityMode(AccountIdentityModes.USERNAME, 'setup');
+				const account = await createAccount();
+				const user = await getUserRepository().findUniqueAssert(createUserID(BigInt(account.userId)));
+				await getUserRepository().patchUpsert(user.id, {email: null, email_verified: false}, user.toRow());
+				expect(getCachedAccountIdentity().mode).toBe(AccountIdentityModes.USERNAME);
+				expect((await getUserRepository().findUniqueAssert(user.id)).email).toBeNull();
+
+				await createBuilder<{url: string}>(harness, account.token)
+					.post('/stripe/checkout/subscription')
+					.body({price_id: OPERATOR_PRICES.GBP.monthly})
+					.expect(HTTP_STATUS.OK)
+					.execute();
+
+				expect(stripeHandlers.spies.createdCheckoutSessions).toHaveLength(1);
+				expect(stripeHandlers.spies.createdCheckoutSessions[0]?.customer_email).toBeUndefined();
+			} finally {
+				await instanceConfigRepository.setAccountIdentityMode(originalIdentity.mode, 'setup', originalIdentity.tagStyle);
+			}
 		});
 
 		test('reports purchases disabled on a self-hosted instance where everyone is premium', async () => {

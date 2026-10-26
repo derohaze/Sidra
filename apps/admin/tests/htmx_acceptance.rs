@@ -10,12 +10,12 @@ use axum::{
     response::{IntoResponse, Response},
     routing,
 };
+use serde_json::{Value, json};
 use sidra_admin::{
     build_router,
     config::{AdminConfig, ProxyConfig},
     session,
 };
-use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 use tokio::net::TcpListener;
 use tower::ServiceExt;
@@ -25,6 +25,153 @@ const SECRET_KEY: &str = "htmx-acceptance-test-secret";
 struct TestApp {
     router: Router,
     session_cookie: String,
+}
+
+#[tokio::test]
+async fn discovery_admin_copy_uses_explore_name_on_load_errors() {
+    let app = setup_with_api(Router::new().fallback(mock_api)).await;
+
+    let (_, page) = get_with_headers(&app, "/discovery", &[]).await;
+
+    assert!(page.contains("Explore Review"), "{page}");
+    assert!(
+        page.contains("Failed to load pending applications to Explore."),
+        "{page}"
+    );
+    assert!(
+        !page.contains("Failed to load pending discovery applications."),
+        "{page}"
+    );
+}
+
+#[tokio::test]
+async fn user_list_shows_accounts_and_total_without_a_search_query() {
+    let requested_query = Arc::new(Mutex::new(None::<String>));
+    let sink = requested_query.clone();
+    let api = Router::new()
+        .route(
+            "/admin/users",
+            routing::get(move |uri: Uri| {
+                let sink = sink.clone();
+                async move {
+                    *sink.lock().unwrap() = uri.query().map(str::to_owned);
+                    json_response(json!({
+                        "users": [user("1800000000000000001", "ListedUser")],
+                        "total": 107
+                    }))
+                }
+            }),
+        )
+        .fallback(mock_api);
+    let app = setup_with_api(api).await;
+
+    let (_, page) = get_with_headers(&app, "/users", &[]).await;
+
+    assert!(
+        page.contains("Every account is listed, oldest first."),
+        "{page}"
+    );
+    assert!(page.contains("ListedUser"), "{page}");
+    assert!(page.contains("107 users on this instance"), "{page}");
+    let query = requested_query.lock().unwrap().clone().unwrap_or_default();
+    assert!(query.contains("limit=25"), "{query}");
+    assert!(!query.contains("q="), "{query}");
+}
+
+#[tokio::test]
+async fn self_hosted_instance_config_exposes_inactive_account_threshold() {
+    let api = Router::new()
+        .route(
+            "/admin/instance/config",
+            routing::get(|| async { json_response(instance_config(None)) }),
+        )
+        .fallback(mock_api);
+    let app = setup_with_api(api).await;
+    let (headers, page) = get_with_headers(&app, "/instance-config", &[]).await;
+    let csrf_token = csrf_cookie(&headers)
+        .unwrap_or_else(|| panic!("instance config page did not set csrf_token cookie\n{page}"));
+
+    assert_form_has_csrf(
+        &page,
+        "/instance-config?action=update_accounts",
+        &csrf_token,
+    );
+    assert!(page.contains("Inactive accounts"), "{page}");
+    assert!(
+        page.contains(r#"id="accounts_inactivity_deletion_threshold_days""#),
+        "{page}"
+    );
+    assert!(page.contains("Friend requests"), "{page}");
+    assert!(page.contains("Button Text"), "{page}");
+    assert!(page.contains(r#"value="365""#), "{page}");
+}
+
+#[tokio::test]
+async fn instance_config_notice_form_round_trips_message_and_times() {
+    let received = Arc::new(Mutex::new(Vec::<Value>::new()));
+    let sink = received.clone();
+    let api = Router::new()
+        .route(
+            "/admin/instance/config",
+            routing::get(|| async {
+                let mut config = instance_config(None);
+                config["notice"] = json!({
+                    "id": "notice-1",
+                    "message": "Maintenance tonight",
+                    "url": "https://status.example.test",
+                    "starts_at": "2026-10-25T22:00:00Z",
+                    "ends_at": "2026-10-25T23:00:00Z"
+                });
+                json_response(config)
+            })
+            .patch(move |Json(body): Json<Value>| {
+                let sink = sink.clone();
+                async move {
+                    sink.lock().unwrap().push(body);
+                    json_response(instance_config(None))
+                }
+            }),
+        )
+        .fallback(mock_api);
+    let app = setup_with_api(api).await;
+    let (headers, page) = get_with_headers(&app, "/instance-config", &[]).await;
+    let csrf_token = csrf_cookie(&headers)
+        .unwrap_or_else(|| panic!("instance config page did not set csrf_token cookie\n{page}"));
+
+    assert_form_has_csrf(&page, "/instance-config?action=update_notice", &csrf_token);
+    assert!(page.contains("Announcements"), "{page}");
+    assert!(page.contains("Maintenance tonight"), "{page}");
+    assert!(
+        page.contains(r#"id="notice_starts_at""#) && page.contains(r#"value="2026-10-25T22:00""#),
+        "{page}"
+    );
+    assert!(
+        page.contains(r#"id="notice_ends_at""#) && page.contains(r#"value="2026-10-25T23:00""#),
+        "{page}"
+    );
+    assert!(page.contains(r#"name="notice_clear""#), "{page}");
+
+    let cookie = format!("{}; csrf_token={}", app.session_cookie, csrf_token);
+    let (status, _, fragment) = post_form_with_headers(
+        &app,
+        "/instance-config?action=update_notice",
+        &[
+            ("HX-Request", "true"),
+            ("Cookie", &cookie),
+            ("X-CSRF-Token", &csrf_token),
+        ],
+        &format!(
+            "_csrf={csrf_token}&notice_message=Maintenance+tonight&notice_url=https%3A%2F%2Fstatus.example.test&notice_starts_at=2026-10-25T22%3A00&notice_ends_at=2026-10-25T23%3A00"
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{fragment}");
+    let bodies = received.lock().unwrap();
+    let body = bodies.last().expect("notice update body");
+    assert_eq!(body["notice"]["message"], "Maintenance tonight");
+    assert_eq!(body["notice"]["url"], "https://status.example.test");
+    assert_eq!(body["notice"]["starts_at"], "2026-10-25T22:00:00Z");
+    assert_eq!(body["notice"]["ends_at"], "2026-10-25T23:00:00Z");
 }
 
 #[tokio::test]
@@ -530,6 +677,8 @@ async fn branding_asset_upload_takes_a_large_image_and_swaps_the_field() {
     );
     assert!(page.contains(r#"id="branding-asset-logo""#), "{page}");
     assert!(page.contains(r#"id="branding-asset-favicon""#), "{page}");
+    assert!(page.contains(r#"id="app_custom_css""#), "{page}");
+    assert!(page.contains(r#"maxlength="32768""#), "{page}");
     assert!(
         page.contains(r#"src="https://media.example.test/branding/0/old.png""#),
         "{page}"
@@ -658,6 +807,7 @@ async fn branding_asset_upload_takes_a_large_image_and_swaps_the_field() {
 fn instance_config(logo_url: Option<&str>) -> Value {
     json!({
         "sso": {},
+        "accounts": {"inactivity_deletion_threshold_days": 365},
         "gateway_rollout": {
             "session_rollout_percentage": 100,
             "session_rollout_mode": "modulo",
@@ -823,6 +973,8 @@ fn user(id: &str, username: &str) -> Value {
         "premium_until": null,
         "premium_grace_ends_at": null,
         "premium_lifetime_sequence": null,
+        "has_password": true,
+        "claimed": true,
         "has_totp": false,
         "authenticator_types": [],
         "temp_banned_until": null,
@@ -909,6 +1061,7 @@ fn test_config(api_endpoint: String) -> AdminConfig {
         secret_key_base: SECRET_KEY.to_owned(),
         base_path: String::new(),
         api_endpoint,
+        api_public_endpoint: String::new(),
         media_endpoint: "https://media.example.test".to_owned(),
         static_cdn_endpoint: "https://static.example.test".to_owned(),
         reports_bucket_origin: "https://reports.example.test".to_owned(),

@@ -17225,10 +17225,10 @@ msgstr "ערך הקסדצימלי עבור {tokenLabel}"
 msgid "Hey {displayName}, claim your account to prevent losing access."
 msgstr "היי {displayName}, תבע בעלות על החשבון שלך כדי למנוע אובדן גישה."
 
-#. Nagbar warning shown when the current user still needs to verify email. displayName is the user display name.
+#. Nagbar warning shown when the current user still needs to verify email. A verification email is sent when the account is created. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
-msgid "Hey {displayName}, please verify your email address."
-msgstr "היי {displayName}, אנא אמת את כתובת האימייל שלך."
+msgid "Hey {displayName}, check your inbox for the email we sent to verify your address."
+msgstr "היי {displayName}, בדוק את תיבת הדואר שלך לאימייל ששלחנו לאימות הכתובת שלך."
 
 #. Nagbar warning shown when emails to the current user address bounce, so the address cannot be verified. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
@@ -29953,11 +29953,6 @@ msgstr "שליחת הודעות טקסט לדיבור"
 msgid "Send verification code"
 msgstr "שלח קוד אימות"
 
-#. Button label on prompts that ask the user to verify their email, such as the add friend form. Sends a verification email right away. Keep it concise.
-#: src/features/auth/hooks/useVerifyEmailAction.tsx
-msgid "Send verification email"
-msgstr "שלח אימייל אימות"
-
 #. Accessible label and tooltip for the send button after recording a voice message.
 #. Keyboard shortcut action label that opens the desktop voice message composer.
 #. Plus menu item that opens the desktop voice message composer to record and send a voice clip.
@@ -31056,7 +31051,7 @@ msgstr "התחבר"
 #. Short modal title for re-authenticating an expired account from the account switcher.
 #: src/features/auth/components/accounts/AccountSwitcherModal.tsx
 msgid "Sign in again"
-msgstr "התחבר/י שוב"
+msgstr "התחבר שוב"
 
 #. Heading shown while re-authenticating one saved account from the account switcher. Account display name is interpolated.
 #: src/features/auth/components/accounts/account_switcher_modal/AccountSwitcherLoginStep.tsx
@@ -41126,3 +41121,20 @@ msgstr "וובהוק"
 #: src/features/voice/utils/ScreenShareCodecPolicy.ts:32
 msgid "Your GPU encodes this in hardware."
 msgstr "ה-GPU שלך מקודד זאת בחומרה."
+
+msgid "Blocked messages"
+msgstr "הודעות חסומות"
+
+msgid "Hide messages from blocked users"
+msgstr "הסתרת הודעות ממשתמשים חסומים"
+
+msgid "Messages from people you've blocked don't show up in channels at all"
+msgstr "הודעות מאנשים שחסמת לא יופיעו בערוצים בכלל"
+
+msgid "Edit your profile"
+msgstr "עריכת הפרופיל שלך"
+
+#. Button label on prompts that ask the user to verify their email, such as the add friend form. A verification email was already sent when the account was created, so this sends another one. Keep it concise.
+#: src/features/auth/hooks/useVerifyEmailAction.tsx
+msgid "Resend verification email"
+msgstr "שלח שוב את מייל האימות"

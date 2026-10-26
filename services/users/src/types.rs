@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use crate::pseudonym::pseudonym;
+use serde::{Deserialize, Deserializer, Serialize};
 use sidra_common::user_flags::AccountStanding;
 #[cfg(test)]
 use sidra_common::user_flags::USER_FLAG_STAFF;
@@ -9,17 +10,20 @@ use sidra_common::user_flags::{USER_FLAG_PARTNER, USER_FLAG_STAFF_HIDDEN};
 pub use sidra_common::user_partial::ApiUserPartial;
 #[cfg(test)]
 use sidra_common::user_partial::SIDRA_SYSTEM_USERNAME;
-use sidra_common::user_partial::{SIDRA_SYSTEM_USER_ID, UserPartialFields};
-use serde::{Deserialize, Deserializer, Serialize};
+use sidra_common::user_partial::{SIDRA_SYSTEM_USER_ID, UserPartialFields, default_instance_name};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "op")]
 pub enum UserRequest {
     GetPartialsByIds {
         user_ids: Vec<i64>,
+        #[serde(default = "default_instance_name")]
+        instance_name: String,
     },
     GetApiPartialsByIds {
         user_ids: Vec<String>,
+        #[serde(default = "default_instance_name")]
+        instance_name: String,
     },
     Invalidate {
         #[serde(deserialize_with = "deserialize_i64_from_number_or_string")]
@@ -136,13 +140,18 @@ mod tests {
     fn api_partial_requests_use_string_snowflakes() {
         let request: UserRequest = serde_json::from_value(json!({
             "op": "GetApiPartialsByIds",
-            "user_ids": ["9007199254740993", "9223372036854775807"]
+            "user_ids": ["9007199254740993", "9223372036854775807"],
+            "instance_name": "Example Chat"
         }))
         .unwrap();
 
         match request {
-            UserRequest::GetApiPartialsByIds { user_ids } => {
+            UserRequest::GetApiPartialsByIds {
+                user_ids,
+                instance_name,
+            } => {
                 assert_eq!(user_ids, vec!["9007199254740993", "9223372036854775807"]);
+                assert_eq!(instance_name, "Example Chat");
             }
             other => panic!("unexpected request: {other:?}"),
         }

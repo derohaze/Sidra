@@ -50,13 +50,36 @@ pub fn navigate_with_flash(url: &str, flash: &FlashData, secure: bool) -> Respon
 }
 
 pub fn add_toast_header(response: &mut Response, flash: &FlashData) {
-    let payload = serde_json::json!({
-        "level": flash.flash_type,
-        "message": flash.message,
-    });
-    if let Ok(value) = HeaderValue::from_str(&payload.to_string()) {
+    let mut payload = serde_json::json!({"level": flash.flash_type});
+    if flash
+        .field_error
+        .as_ref()
+        .is_none_or(|field_error| field_error.message != flash.message)
+    {
+        payload["message"] = flash.message.clone().into();
+    }
+    if let Some(field_error) = &flash.field_error {
+        payload["field"] = field_error.field.clone().into();
+        payload["field_message"] = field_error.message.clone().into();
+    }
+    if let Ok(value) = HeaderValue::from_str(&ascii_json(&payload)) {
         response.headers_mut().insert(ADMIN_TOAST, value);
     }
+}
+
+fn ascii_json(value: &serde_json::Value) -> String {
+    let mut out = String::new();
+    for character in value.to_string().chars() {
+        if character.is_ascii() {
+            out.push(character);
+        } else {
+            let mut encoded = [0; 2];
+            for unit in character.encode_utf16(&mut encoded) {
+                out.push_str(&format!("\\u{unit:04x}"));
+            }
+        }
+    }
+    out
 }
 
 pub async fn flash_redirect_to_toast(request: Request, next: Next) -> Response {
@@ -89,4 +112,27 @@ fn flash_from_set_cookie(headers: &HeaderMap) -> Option<FlashData> {
                 .filter(|encoded| !encoded.is_empty())
                 .and_then(flash::parse_flash)
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ADMIN_TOAST, add_toast_header};
+    use crate::middleware::flash::FlashData;
+    use axum::{http::StatusCode, response::IntoResponse};
+
+    #[test]
+    fn field_error_toast_header_is_ascii_and_omits_duplicate_message() {
+        let message = "عنوان البريد 🚫 غير صالح";
+        let flash = FlashData::error(message).with_field_error("sso.issuer", message);
+        let mut response = StatusCode::NO_CONTENT.into_response();
+        add_toast_header(&mut response, &flash);
+
+        let header = response.headers().get(&ADMIN_TOAST).expect("toast header");
+        assert!(header.as_bytes().is_ascii());
+        let payload: serde_json::Value = serde_json::from_slice(header.as_bytes()).unwrap();
+        assert_eq!(payload["level"], "error");
+        assert!(payload.get("message").is_none());
+        assert_eq!(payload["field"], "sso.issuer");
+        assert_eq!(payload["field_message"], message);
+    }
 }

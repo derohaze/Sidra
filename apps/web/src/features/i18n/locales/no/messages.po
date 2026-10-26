@@ -8011,12 +8011,12 @@ msgstr "Fullfør registreringen av kontoen din for å få tilgang til sikkerhets
 #. Plutonium page note under disabled buttons for unclaimed accounts. premiumProductName is the paid tier name.
 #: src/features/premium/components/plutonium_page/PlutoniumPageMessages.ts
 msgid "Claim your account to buy {premiumProductName}."
-msgstr "Krev kontoen din for å kjøpe {premiumProductName}."
+msgstr "Fullfør registreringen av kontoen din for å kjøpe {premiumProductName}."
 
 #. Note in the gift purchase dialog for unclaimed accounts.
 #: src/features/premium/components/modals/GiftPlutoniumModal.tsx
 msgid "Claim your account to buy gifts."
-msgstr "Gjør krav på kontoen din for å kjøpe gaver."
+msgstr "Fullfør registreringen av kontoen din for å kjøpe gaver."
 
 #. Tooltip on the channel header voice call button for guest accounts. Prompts account claim.
 #: src/features/channel/components/channel_header_components/CallButtons.tsx
@@ -17225,10 +17225,10 @@ msgstr "Heksadesimalverdi for {tokenLabel}"
 msgid "Hey {displayName}, claim your account to prevent losing access."
 msgstr "Hei, {displayName}! Fullfør registreringen av kontoen din for å unngå å miste tilgangen."
 
-#. Nagbar warning shown when the current user still needs to verify email. displayName is the user display name.
+#. Nagbar warning shown when the current user still needs to verify email. A verification email is sent when the account is created. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
-msgid "Hey {displayName}, please verify your email address."
-msgstr "Hei, {displayName}! Bekreft e-postadressen din."
+msgid "Hey {displayName}, check your inbox for the email we sent to verify your address."
+msgstr "Hei {displayName}, sjekk innboksen din for e-posten vi sendte for å verifisere adressen din."
 
 #. Nagbar warning shown when emails to the current user address bounce, so the address cannot be verified. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
@@ -29953,11 +29953,6 @@ msgstr "Send tekst-til-tale-meldinger"
 msgid "Send verification code"
 msgstr "Send bekreftelseskode"
 
-#. Button label on prompts that ask the user to verify their email, such as the add friend form. Sends a verification email right away. Keep it concise.
-#: src/features/auth/hooks/useVerifyEmailAction.tsx
-msgid "Send verification email"
-msgstr "Send bekreftelsesepost"
-
 #. Accessible label and tooltip for the send button after recording a voice message.
 #. Keyboard shortcut action label that opens the desktop voice message composer.
 #. Plus menu item that opens the desktop voice message composer to record and send a voice clip.
@@ -31056,7 +31051,7 @@ msgstr "Logg på"
 #. Short modal title for re-authenticating an expired account from the account switcher.
 #: src/features/auth/components/accounts/AccountSwitcherModal.tsx
 msgid "Sign in again"
-msgstr "Logg på igjen"
+msgstr "Logg inn igjen"
 
 #. Heading shown while re-authenticating one saved account from the account switcher. Account display name is interpolated.
 #: src/features/auth/components/accounts/account_switcher_modal/AccountSwitcherLoginStep.tsx
@@ -41126,3 +41121,20 @@ msgstr "Webhook"
 #: src/features/voice/utils/ScreenShareCodecPolicy.ts:32
 msgid "Your GPU encodes this in hardware."
 msgstr "GPU-en din koder dette i maskinvare."
+
+msgid "Blocked messages"
+msgstr "Blokkerte meldinger"
+
+msgid "Hide messages from blocked users"
+msgstr "Skjul meldinger fra blokkerte brukere"
+
+msgid "Messages from people you've blocked don't show up in channels at all"
+msgstr "Meldinger fra personer du har blokkert, vises ikke i kanaler i det hele tatt"
+
+msgid "Edit your profile"
+msgstr "Rediger profilen din"
+
+#. Button label on prompts that ask the user to verify their email, such as the add friend form. A verification email was already sent when the account was created, so this sends another one. Keep it concise.
+#: src/features/auth/hooks/useVerifyEmailAction.tsx
+msgid "Resend verification email"
+msgstr "Send verifiserings-e-post på nytt"

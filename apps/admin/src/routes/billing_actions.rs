@@ -133,6 +133,9 @@ pub(super) fn billing_result<T>(result: Result<T, ApiError>) -> FlashData {
         Ok(_) => FlashData::success("Premium and billing settings updated"),
         Err(error) => {
             tracing::warn!(%error, "admin API request failed: update billing config");
+            if let Some((field, message)) = error.validation_field_error() {
+                return FlashData::error(message.clone()).with_field_error(&field, message);
+            }
             match validation_message(&error) {
                 Some(message) => FlashData::error(format!(
                     "Failed to update premium and billing settings: {message}"
@@ -587,6 +590,17 @@ mod tests {
         assert_eq!(
             validation_message(&error).as_deref(),
             Some("billing.enabled: Switch the premium model to mirror first")
+        );
+        let flash = billing_result::<()>(Err(error));
+        assert_eq!(
+            flash
+                .field_error
+                .as_ref()
+                .map(|field| (field.field.as_str(), field.message.as_str())),
+            Some((
+                "billing.enabled",
+                "Switch the premium model to mirror first"
+            ))
         );
         let server_error = ApiError::Http {
             status: 500,

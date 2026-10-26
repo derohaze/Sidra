@@ -69,7 +69,7 @@ export const DiscoveryGuildPreviewModal = observer(function DiscoveryGuildPrevie
 		}
 		setJoining(false);
 	}, [guild.id, isAlreadyMember, joining]);
-	const canJoin = !RuntimeConfig.singleCommunityEnabled;
+	const canJoin = RuntimeConfig.discoveryAvailable;
 	return (
 		<Modal.Root
 			size="large"

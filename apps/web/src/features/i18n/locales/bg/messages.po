@@ -17225,10 +17225,10 @@ msgstr "Шестнадесетична стойност за {tokenLabel}"
 msgid "Hey {displayName}, claim your account to prevent losing access."
 msgstr "Здравей, {displayName}, заяви акаунта си, за да не загубиш достъп."
 
-#. Nagbar warning shown when the current user still needs to verify email. displayName is the user display name.
+#. Nagbar warning shown when the current user still needs to verify email. A verification email is sent when the account is created. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
-msgid "Hey {displayName}, please verify your email address."
-msgstr "Здравей, {displayName}, потвърди имейл адреса си."
+msgid "Hey {displayName}, check your inbox for the email we sent to verify your address."
+msgstr "Здравей, {displayName}, провери входящите си за имейла, който изпратихме, за да потвърдим адреса ти."
 
 #. Nagbar warning shown when emails to the current user address bounce, so the address cannot be verified. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
@@ -29953,11 +29953,6 @@ msgstr "Изпращане на TTS съобщения"
 msgid "Send verification code"
 msgstr "Изпращане на код за потвърждение"
 
-#. Button label on prompts that ask the user to verify their email, such as the add friend form. Sends a verification email right away. Keep it concise.
-#: src/features/auth/hooks/useVerifyEmailAction.tsx
-msgid "Send verification email"
-msgstr "Изпрати имейл за потвърждение"
-
 #. Accessible label and tooltip for the send button after recording a voice message.
 #. Keyboard shortcut action label that opens the desktop voice message composer.
 #. Plus menu item that opens the desktop voice message composer to record and send a voice clip.
@@ -41126,3 +41121,20 @@ msgstr "Уебхук"
 #: src/features/voice/utils/ScreenShareCodecPolicy.ts:32
 msgid "Your GPU encodes this in hardware."
 msgstr "Графичният ти процесор кодира това хардуерно."
+
+msgid "Blocked messages"
+msgstr "Блокирани съобщения"
+
+msgid "Hide messages from blocked users"
+msgstr "Скриване на съобщенията от блокирани потребители"
+
+msgid "Messages from people you've blocked don't show up in channels at all"
+msgstr "Съобщенията от хора, които сте блокирали, изобщо не се показват в каналите"
+
+msgid "Edit your profile"
+msgstr "Редактирай профила си"
+
+#. Button label on prompts that ask the user to verify their email, such as the add friend form. A verification email was already sent when the account was created, so this sends another one. Keep it concise.
+#: src/features/auth/hooks/useVerifyEmailAction.tsx
+msgid "Resend verification email"
+msgstr "Изпрати отново имейл за потвърждение"

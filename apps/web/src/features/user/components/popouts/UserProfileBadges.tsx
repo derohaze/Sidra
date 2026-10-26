@@ -95,6 +95,7 @@ export const UserProfileBadges: React.FC<UserProfileBadgesProps> = observer(
 		const showPremium = shouldShowPremiumFeatures();
 		const premiumInfoUrl = RuntimeConfig.premiumInfoUrl;
 		const sidraBadgeIds = SidraBadgeStore.getBadges(user.id);
+		const sidraBadgesResolved = SidraBadgeStore.hasResolved(user.id);
 		const badges = useMemo(() => {
 			const result: Array<Badge> = [];
 			const hasPremiumBadge =
@@ -150,7 +151,7 @@ export const UserProfileBadges: React.FC<UserProfileBadgesProps> = observer(
 				const badgeOnClick = badgeUrl ? undefined : () => PremiumModalCommands.open();
 				if (!selfHosted && profile.premiumType === UserPremiumTypes.LIFETIME) {
 					if (profile.premiumSince) {
-						const premiumSinceFormatted = DateUtils.getFormattedShortDate(profile.premiumSince);
+						const premiumSinceFormatted = DateUtils.getFormattedLongDate(profile.premiumSince);
 						tooltipText = i18n._(VISIONARY_SINCE_DESCRIPTOR, {
 							productName: RuntimeConfig.productName,
 							premiumSinceFormatted,
@@ -160,7 +161,7 @@ export const UserProfileBadges: React.FC<UserProfileBadgesProps> = observer(
 					}
 					badgeUrl = Routes.helpArticle('visionary') ?? undefined;
 				} else if (profile.premiumSince) {
-					const premiumSinceFormatted = DateUtils.getFormattedShortDate(profile.premiumSince);
+					const premiumSinceFormatted = DateUtils.getFormattedLongDate(profile.premiumSince);
 					tooltipText = i18n._(SUBSCRIBER_SINCE_DESCRIPTOR, {
 						premiumProductFullName: getPremiumProductFullName(),
 						premiumSinceFormatted,
@@ -201,7 +202,7 @@ export const UserProfileBadges: React.FC<UserProfileBadgesProps> = observer(
 			profile?.premiumLifetimeSequence,
 			i18n.locale,
 		]);
-		if (badges.length === 0) {
+		if (!sidraBadgesResolved || badges.length === 0) {
 			return null;
 		}
 		const containerClassName = inline

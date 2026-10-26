@@ -22,7 +22,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, TryAcquireError};
 
 const LOCAL_FILE_BUFFER_BUDGET_BYTES: usize = 128 * 1024 * 1024;
 const LOCAL_FILE_STREAM_BUFFER_BYTES: usize = 256 * 1024;
-const PRECOMPRESSED_SIBLINGS: &[(&str, &str)] = &[("br", "br"), ("gzip", "gz")];
+const PRECOMPRESSED_SIBLINGS: &[(&str, &str)] = &[("br", "br")];
 
 #[derive(Clone)]
 pub(crate) struct LocalFileStore {

@@ -77,7 +77,7 @@
 	},
 	"password_reset": {
 		"subject": "Réinitialiser votre mot de passe {product_name}",
-		"body": "Bonjour {username},\n\nVous avez demandé la réinitialisation de votre mot de passe {product_name}. Utilisez le lien ci-dessous pour en définir un nouveau :\n\n{resetUrl}\n\nSi vous n’êtes pas à l’origine de cette demande, vous pouvez ignorer cet e-mail.\n\nCe lien est valable pendant 1 heure.\n\n– L’équipe {product_name}"
+		"body": "Bonjour {username},\n\nVous avez demandé la réinitialisation de votre mot de passe {product_name}. Utilisez le lien ci-dessous pour en définir un nouveau :\n\n{resetUrl}\n\n{ipAddress, select, null {} other {Adresse IP : {ipAddress}\nLocalisation : {location}}}\n\nSi vous n’êtes pas à l’origine de cette demande, vous pouvez ignorer cet e-mail.\n\nCe lien est valable pendant 1 heure.\n\n– L’équipe {product_name}"
 	},
 	"report_received": {
 		"subject": "Nous avons bien reçu votre signalement sur {product_name}",

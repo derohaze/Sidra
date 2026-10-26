@@ -1,0 +1,675 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// Package cli implements the sidractl command surface. Every command is a thin,
+// explicit wrapper over the existing deploy/self-hosting Compose project; the
+// CLI never invents its own deployment layout or service definitions.
+package cli
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/derohaze/sidra/tools/sidractl/internal/deploy"
+	"github.com/derohaze/sidra/tools/sidractl/internal/host"
+)
+
+// Version is overridden by release builds with -ldflags.
+var Version = "0.1.0"
+
+type globalOptions struct {
+	dir      string
+	runtime  string
+	overlays []string
+}
+
+// Run executes one invocation and returns the process exit code.
+func Run(args []string, stdout, stderr io.Writer) int {
+	options, rest, err := parseGlobal(args)
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 2
+	}
+	if len(rest) == 0 {
+		printUsage(stdout)
+		return 0
+	}
+	command, rest := rest[0], rest[1:]
+	switch command {
+	case "help", "-h", "--help":
+		printUsage(stdout)
+		return 0
+	case "version", "--version":
+		fmt.Fprintln(stdout, "sidractl", Version)
+		return 0
+	case "init":
+		return runInit(options, rest, stdout, stderr)
+	case "install":
+		return runInstall(options, rest, stdout, stderr)
+	}
+	deployment, err := deploy.ResolveDeployment(options.dir, options.runtime, options.overlays)
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	switch command {
+	case "doctor":
+		return runDoctor(deployment, rest, stdout, stderr)
+	case "config":
+		return runConfig(deployment, rest, stdout, stderr)
+	case "status":
+		return runSimple(deployment, []string{"ps"}, stdout, stderr)
+	case "start":
+		return runSimple(deployment, []string{"up", "-d", "--remove-orphans"}, stdout, stderr)
+	case "stop":
+		return runSimple(deployment, []string{"stop"}, stdout, stderr)
+	case "restart":
+		return runSimple(deployment, []string{"restart"}, stdout, stderr)
+	case "logs":
+		return runLogs(deployment, rest, stdout, stderr)
+	case "upgrade":
+		return runUpgrade(deployment, rest, stdout, stderr)
+	case "rollback":
+		return runRollback(deployment, rest, stdout, stderr)
+	case "backup":
+		return runBackup(deployment, rest, stdout, stderr)
+	case "restore":
+		return runRestore(deployment, rest, stdout, stderr)
+	case "search":
+		return runSearch(deployment, rest, stdout, stderr)
+	default:
+		fmt.Fprintf(stderr, "sidractl: unknown command %q\n\n", command)
+		printUsage(stderr)
+		return 2
+	}
+}
+
+func parseGlobal(args []string) (globalOptions, []string, error) {
+	var options globalOptions
+	rest := make([]string, 0, len(args))
+	for index := 0; index < len(args); index++ {
+		arg := args[index]
+		name, value, hasValue := strings.Cut(arg, "=")
+		readValue := func() (string, error) {
+			if hasValue {
+				return value, nil
+			}
+			if index+1 >= len(args) {
+				return "", fmt.Errorf("%s needs a value", name)
+			}
+			index++
+			return args[index], nil
+		}
+		switch name {
+		case "--dir":
+			parsed, err := readValue()
+			if err != nil {
+				return options, nil, err
+			}
+			options.dir = parsed
+		case "--runtime":
+			parsed, err := readValue()
+			if err != nil {
+				return options, nil, err
+			}
+			options.runtime = parsed
+		case "--overlay":
+			parsed, err := readValue()
+			if err != nil {
+				return options, nil, err
+			}
+			options.overlays = append(options.overlays, parsed)
+		default:
+			// Stop at the first command word so the command's own flags keep
+			// their meaning (for example restore --yes).
+			return options, args[index:], nil
+		}
+	}
+	return options, rest, nil
+}
+
+func printUsage(out io.Writer) {
+	fmt.Fprint(out, `sidractl - optional management CLI for a self-hosted SIDRA deployment
+
+Usage:
+  sidractl [--dir DIR] [--runtime auto|docker|podman] [--overlay FILE] COMMAND [FLAGS]
+
+The Compose project in deploy/self-hosting remains the deployment definition.
+sidractl does not replace it, and manual "docker compose" use keeps working.
+
+Commands:
+  init        Write a fresh .env with locally generated secrets
+  install     Create .env when needed, then start the deployment
+  doctor      Check the runtime, .env, required secrets and Compose config
+  status      Show the Compose services
+  logs        Stream logs for one service or the whole project
+  start       Create and start the project in the background
+  stop        Stop the running services
+  restart     Restart the running services
+  upgrade     Pull images, apply an image tag and recreate the services
+  rollback    Return to the tag recorded before the last upgrade
+  backup      Dump PostgreSQL to a timestamped custom-format archive
+  restore     Restore a PostgreSQL dump (requires --yes)
+  search      Manage SIDRA search indexes
+  config      Validate the Compose configuration
+
+Examples:
+  sidractl init --domain chat.example.com
+  sidractl doctor
+  sudo sidractl doctor --fix
+  sidractl upgrade --tag v2
+  sidractl rollback
+  sidractl backup --out ./backups
+  sidractl restore ./backups/sidra-postgres-20261025-120000.dump --yes
+  SIDRA_ADMIN_API_KEY=... sidractl search reindex
+`)
+}
+
+func runInit(options globalOptions, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("init", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	domain := flags.String("domain", "", "public hostname, for example chat.example.com")
+	force := flags.Bool("force", false, "overwrite an existing .env")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	if *domain == "" {
+		fmt.Fprintln(stderr, "sidractl: init requires --domain")
+		return 2
+	}
+	dir := options.dir
+	if dir == "" {
+		found, err := deploy.FindDeploymentDir()
+		if err != nil {
+			fmt.Fprintln(stderr, "sidractl:", err)
+			return 1
+		}
+		dir = found
+	}
+	absolute, err := filepath.Abs(dir)
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	envPath := filepath.Join(absolute, ".env")
+	if _, err := os.Stat(envPath); err == nil && !*force {
+		fmt.Fprintf(stderr, "sidractl: %s already exists; pass --force to replace it\n", envPath)
+		return 1
+	}
+	rendered, err := deploy.RenderInitialEnv(*domain)
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	if err := os.WriteFile(envPath, rendered, 0o600); err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "Wrote %s with generated secrets.\nNext: sidractl --dir %s doctor && sidractl --dir %s start\n", envPath, absolute, absolute)
+	return 0
+}
+
+func runInstall(options globalOptions, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("install", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	domain := flags.String("domain", "", "public hostname for a new .env")
+	force := flags.Bool("force", false, "replace an existing .env")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	dir := options.dir
+	if dir == "" {
+		found, err := deploy.FindDeploymentDir()
+		if err != nil {
+			fmt.Fprintln(stderr, "sidractl:", err)
+			return 1
+		}
+		dir = found
+	}
+	absolute, err := filepath.Abs(dir)
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	envPath := filepath.Join(absolute, ".env")
+	if _, statErr := os.Stat(envPath); statErr != nil || *force {
+		if *domain == "" {
+			fmt.Fprintln(stderr, "sidractl: install needs --domain when .env does not exist")
+			return 2
+		}
+		rendered, renderErr := deploy.RenderInitialEnv(*domain)
+		if renderErr != nil {
+			fmt.Fprintln(stderr, "sidractl:", renderErr)
+			return 1
+		}
+		if writeErr := os.WriteFile(envPath, rendered, 0o600); writeErr != nil {
+			fmt.Fprintln(stderr, "sidractl:", writeErr)
+			return 1
+		}
+		fmt.Fprintf(stdout, "Wrote %s with generated secrets.\n", envPath)
+	} else if *domain != "" {
+		fmt.Fprintf(stdout, "Keeping the existing %s; use --force to replace it.\n", envPath)
+	}
+
+	env, err := deploy.LoadEnv(envPath)
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	if missing := env.MissingRequired(); len(missing) > 0 {
+		fmt.Fprintln(stderr, "sidractl: .env is missing required values:", strings.Join(missing, ", "))
+		return 1
+	}
+	if err := deploy.ValidateTrustedProxies(env.Value("FLUXER_EDGE_TRUSTED_PROXIES", "127.0.0.1/32")); err != nil {
+		fmt.Fprintln(stderr, "sidractl: FLUXER_EDGE_TRUSTED_PROXIES:", err)
+		return 1
+	}
+	deployment, err := deploy.ResolveDeployment(absolute, options.runtime, options.overlays)
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	fmt.Fprintln(stdout, "Starting the deployment...")
+	if err := deployment.Run(stdout, stderr, "up", "-d", "--remove-orphans"); err != nil {
+		fmt.Fprintln(stderr, "sidractl: install failed:", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "SIDRA is starting at https://%s. Check progress with: sidractl --dir %s status\n", env.Value("SIDRA_DOMAIN", ""), absolute)
+	return 0
+}
+
+func runDoctor(deployment deploy.Deployment, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("doctor", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	skipCompose := flags.Bool("skip-compose", false, "skip the Compose configuration check")
+	fix := flags.Bool("fix", false, "enable Linux memory overcommit when it is disabled")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	failures := 0
+	warnings := 0
+	report := func(status, message string) {
+		fmt.Fprintf(stdout, "[%s] %s\n", status, message)
+	}
+	if runtime.GOOS == "linux" {
+		enabled, err := host.MemoryOvercommitEnabled()
+		switch {
+		case err != nil:
+			report("warn", "could not inspect Linux memory overcommit: "+err.Error())
+			warnings++
+		case enabled:
+			report("ok", "Linux memory overcommit is enabled")
+		case *fix:
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			err := host.EnableMemoryOvercommit(ctx)
+			cancel()
+			if err != nil {
+				report("fail", "could not enable Linux memory overcommit: "+err.Error())
+				failures++
+			} else {
+				report("ok", "enabled Linux memory overcommit")
+			}
+		default:
+			report("warn", "Linux memory overcommit is disabled; run sudo sidractl doctor --fix to enable it")
+			warnings++
+		}
+	}
+	report("ok", fmt.Sprintf("runtime: %s (%s)", deployment.Runtime.Name, deployment.Runtime.Binary))
+	report("ok", "compose file: "+deployment.Compose)
+	if len(deployment.Overlays) > 0 {
+		report("ok", "overlays: "+strings.Join(deployment.Overlays, ", "))
+	}
+	if _, err := os.Stat(deployment.EnvFile); err != nil {
+		report("fail", "env file is missing: "+deployment.EnvFile+" (run sidractl init)")
+		failures++
+	} else {
+		env, err := deploy.LoadEnv(deployment.EnvFile)
+		if err != nil {
+			report("fail", "cannot read env file: "+err.Error())
+			failures++
+		} else if missing := env.MissingRequired(); len(missing) > 0 {
+			report("fail", "missing required values: "+strings.Join(missing, ", "))
+			failures++
+		} else {
+			report("ok", "all required deployment secrets are set")
+		}
+		if _, err := deploy.NormalizeDomain(env.Value("SIDRA_DOMAIN", "")); err != nil {
+			report("fail", "SIDRA_DOMAIN: "+err.Error())
+			failures++
+		}
+		if err := deploy.ValidateTrustedProxies(env.Value("FLUXER_EDGE_TRUSTED_PROXIES", "127.0.0.1/32")); err != nil {
+			report("fail", "FLUXER_EDGE_TRUSTED_PROXIES: "+err.Error())
+			failures++
+		} else {
+			report("ok", "trusted proxy addresses are valid")
+		}
+	}
+	if !*skipCompose {
+		if output, err := deployment.Output("config", "--quiet"); err != nil {
+			report("fail", "compose config: "+err.Error()+" "+strings.TrimSpace(output))
+			failures++
+		} else {
+			report("ok", "compose configuration is valid")
+		}
+	}
+	if failures > 0 {
+		fmt.Fprintf(stdout, "\n%d check(s) failed.\n", failures)
+		return 1
+	}
+	if warnings > 0 {
+		fmt.Fprintf(stdout, "\n%d warning(s) need attention.\n", warnings)
+		return 0
+	}
+	fmt.Fprintln(stdout, "\nAll checks passed.")
+	return 0
+}
+
+func runConfig(deployment deploy.Deployment, args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 || args[0] != "validate" {
+		fmt.Fprintln(stderr, "sidractl: usage: sidractl config validate")
+		return 2
+	}
+	env, err := deploy.LoadEnv(deployment.EnvFile)
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl: cannot read env file:", err)
+		return 1
+	}
+	if err := deploy.ValidateTrustedProxies(env.Value("FLUXER_EDGE_TRUSTED_PROXIES", "127.0.0.1/32")); err != nil {
+		fmt.Fprintln(stderr, "sidractl: FLUXER_EDGE_TRUSTED_PROXIES:", err)
+		return 1
+	}
+	if err := deployment.Run(stdout, stderr, "config", "--quiet"); err != nil {
+		fmt.Fprintln(stderr, "sidractl: compose configuration is invalid:", err)
+		return 1
+	}
+	fmt.Fprintln(stdout, "Compose configuration is valid.")
+	return 0
+}
+
+func runSimple(deployment deploy.Deployment, command []string, stdout, stderr io.Writer) int {
+	if err := deployment.Run(stdout, stderr, command...); err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	return 0
+}
+
+func runLogs(deployment deploy.Deployment, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("logs", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	follow := flags.Bool("follow", false, "follow log output")
+	tail := flags.Int("tail", 200, "number of lines to show (0 for all)")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	command := []string{"logs", "--no-color"}
+	if *tail > 0 {
+		command = append(command, "--tail", fmt.Sprint(*tail))
+	}
+	if *follow {
+		command = append(command, "--follow")
+	}
+	command = append(command, flags.Args()...)
+	return runSimple(deployment, command, stdout, stderr)
+}
+
+func runUpgrade(deployment deploy.Deployment, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("upgrade", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	tag := flags.String("tag", "", "image tag to deploy; defaults to the current tag")
+	noPull := flags.Bool("no-pull", false, "skip pulling images")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	env, err := deploy.LoadEnv(deployment.EnvFile)
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	current := env.Value("SIDRA_IMAGE_TAG", "v1")
+	target := strings.TrimSpace(*tag)
+	if target == "" {
+		target = current
+	}
+	state, err := deploy.LoadState(deploy.StatePath(deployment.Dir))
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	if target != current {
+		if err := updateEnvTag(deployment.EnvFile, target); err != nil {
+			fmt.Fprintln(stderr, "sidractl:", err)
+			return 1
+		}
+		state.PreviousTag = current
+		state.CurrentTag = target
+	} else if state.CurrentTag == "" {
+		state.CurrentTag = current
+	}
+	if !*noPull {
+		fmt.Fprintf(stdout, "Pulling images for tag %s...\n", target)
+		if err := deployment.Run(stdout, stderr, "pull"); err != nil {
+			fmt.Fprintln(stderr, "sidractl: pull failed:", err)
+			return 1
+		}
+	}
+	fmt.Fprintln(stdout, "Recreating services...")
+	if err := deployment.Run(stdout, stderr, "up", "-d", "--remove-orphans"); err != nil {
+		fmt.Fprintln(stderr, "sidractl: upgrade failed:", err)
+		return 1
+	}
+	if err := deploy.SaveState(deploy.StatePath(deployment.Dir), state); err != nil {
+		fmt.Fprintln(stderr, "sidractl: warning: could not record rollback state:", err)
+	}
+	fmt.Fprintf(stdout, "Deployment now uses tag %s.\n", target)
+	return 0
+}
+
+func runRollback(deployment deploy.Deployment, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("rollback", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	tag := flags.String("tag", "", "tag to roll back to; defaults to the recorded previous tag")
+	noPull := flags.Bool("no-pull", false, "skip pulling images")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	state, err := deploy.LoadState(deploy.StatePath(deployment.Dir))
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	env, err := deploy.LoadEnv(deployment.EnvFile)
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	current := env.Value("SIDRA_IMAGE_TAG", "v1")
+	target := strings.TrimSpace(*tag)
+	if target == "" {
+		target = state.PreviousTag
+	}
+	if target == "" {
+		fmt.Fprintln(stderr, "sidractl: no previous tag recorded; pass --tag")
+		return 1
+	}
+	if target == current {
+		fmt.Fprintf(stdout, "Already on tag %s; nothing to do.\n", target)
+		return 0
+	}
+	if err := updateEnvTag(deployment.EnvFile, target); err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	if !*noPull {
+		fmt.Fprintf(stdout, "Pulling images for tag %s...\n", target)
+		if err := deployment.Run(stdout, stderr, "pull"); err != nil {
+			fmt.Fprintln(stderr, "sidractl: pull failed:", err)
+			return 1
+		}
+	}
+	if err := deployment.Run(stdout, stderr, "up", "-d", "--remove-orphans"); err != nil {
+		fmt.Fprintln(stderr, "sidractl: rollback failed:", err)
+		return 1
+	}
+	state.PreviousTag = current
+	state.CurrentTag = target
+	if err := deploy.SaveState(deploy.StatePath(deployment.Dir), state); err != nil {
+		fmt.Fprintln(stderr, "sidractl: warning: could not record rollback state:", err)
+	}
+	fmt.Fprintf(stdout, "Rolled back to tag %s.\n", target)
+	return 0
+}
+
+func runBackup(deployment deploy.Deployment, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("backup", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	outDir := flags.String("out", filepath.Join(deployment.Dir, "backups"), "directory for the dump")
+	keep := flags.Int("keep", 0, "keep only the newest N SIDRA PostgreSQL backups (0 keeps all)")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	if *keep < 0 {
+		fmt.Fprintln(stderr, "sidractl: --keep must be zero or greater")
+		return 2
+	}
+	env, err := deploy.LoadEnv(deployment.EnvFile)
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	if externalPostgres(env) {
+		fmt.Fprintln(stderr, "sidractl: backup does not support external PostgreSQL; back up that database separately. No backup was written.")
+		return 1
+	}
+	if err := os.MkdirAll(*outDir, 0o700); err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	user, database := deployment.PostgresTarget(env)
+	name := fmt.Sprintf("sidra-postgres-%s.dump", time.Now().UTC().Format("20060102-150405"))
+	path := filepath.Join(*outDir, name)
+	command := []string{
+		"exec", "-T", "postgres",
+		"pg_dump", "-U", user, "-d", database,
+		"--format=custom", "--no-owner", "--no-privileges",
+	}
+	fmt.Fprintf(stdout, "Dumping PostgreSQL database %q to %s...\n", database, path)
+	if err := deployment.RunToFile(path, command...); err != nil {
+		fmt.Fprintln(stderr, "sidractl: backup failed:", err)
+		return 1
+	}
+	fmt.Fprintln(stdout, "Backup complete.")
+	if removed, err := pruneBackups(*outDir, *keep); err != nil {
+		fmt.Fprintln(stderr, "sidractl: warning: backup is complete, but retention cleanup failed:", err)
+	} else if removed > 0 {
+		fmt.Fprintf(stdout, "Removed %d older backup(s); keeping the newest %d.\n", removed, *keep)
+	}
+	return 0
+}
+
+func pruneBackups(dir string, keep int) (int, error) {
+	if keep == 0 {
+		return 0, nil
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0, err
+	}
+	backups := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasPrefix(entry.Name(), "sidra-postgres-") || !strings.HasSuffix(entry.Name(), ".dump") {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return 0, err
+		}
+		if info.Mode().IsRegular() {
+			backups = append(backups, entry.Name())
+		}
+	}
+	sort.Sort(sort.Reverse(sort.StringSlice(backups)))
+	removed := 0
+	for _, name := range backups[min(keep, len(backups)):] {
+		if err := os.Remove(filepath.Join(dir, name)); err != nil {
+			return removed, err
+		}
+		removed++
+	}
+	return removed, nil
+}
+
+func runRestore(deployment deploy.Deployment, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("restore", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	confirmed := flags.Bool("yes", false, "confirm that the database will be replaced")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	if !*confirmed {
+		fmt.Fprintln(stderr, "sidractl: restore replaces the live database; pass --yes to confirm")
+		return 2
+	}
+	if len(flags.Args()) != 1 {
+		fmt.Fprintln(stderr, "sidractl: usage: sidractl restore FILE --yes")
+		return 2
+	}
+	path := flags.Args()[0]
+	file, err := os.Open(path)
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	defer file.Close()
+	env, err := deploy.LoadEnv(deployment.EnvFile)
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	if externalPostgres(env) {
+		fmt.Fprintln(stderr, "sidractl: restore does not support external PostgreSQL; restore that database separately.")
+		return 1
+	}
+	user, database := deployment.PostgresTarget(env)
+	command := []string{
+		"exec", "-T", "postgres",
+		"pg_restore", "-U", user, "-d", database,
+		"--clean", "--if-exists", "--no-owner", "--no-privileges",
+	}
+	fmt.Fprintf(stdout, "Restoring %s into database %q...\n", path, database)
+	if err := deployment.RunWithStdin(file, stdout, stderr, command...); err != nil {
+		fmt.Fprintln(stderr, "sidractl: restore failed:", err)
+		return 1
+	}
+	fmt.Fprintln(stdout, "Restore complete.")
+	return 0
+}
+
+func externalPostgres(env deploy.Env) bool {
+	if host := env["SIDRA_POSTGRES_HOST"]; host != "" && host != "postgres" {
+		return true
+	}
+	if raw := env["SIDRA_POSTGRES_URL"]; raw != "" {
+		parsed, err := url.Parse(raw)
+		return err != nil || parsed.Hostname() != "postgres"
+	}
+	return false
+}
+
+func updateEnvTag(path, tag string) error {
+	data, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	updated := deploy.SetEnvValue(data, "SIDRA_IMAGE_TAG", tag)
+	return os.WriteFile(path, updated, 0o600)
+}

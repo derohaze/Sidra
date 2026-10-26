@@ -15,17 +15,23 @@ fn deserialize_flags_as_string_and_number() {
             "date_of_birth": null, "locale": null,
             "premium_type": null, "premium_since": null, "premium_until": null,
             "premium_grace_ends_at": null, "premium_lifetime_sequence": null,
+            "account_tier": "verified", "date_of_birth_required": true,
             "temp_banned_until": null,
             "pending_deletion_at": null, "pending_bulk_message_deletion_at": null,
             "deletion_reason_code": null, "deletion_public_reason": null, "deletion_audit_log_reason": null,
             "deletion_scheduled_by": null, "deletion_scheduled_at": null,
-            "acls": [], "traits": [], "has_totp": false, "authenticator_types": [],
+            "acls": [], "traits": [], "has_password": true, "claimed": true, "has_totp": false, "authenticator_types": [],
             "last_active_at": null, "last_active_ip": null,
             "last_active_ip_reverse": null, "last_active_location": null
         }
     }"#;
     let resp: types::AdminUserMeResponse = serde_json::from_str(json_str).unwrap();
     assert_eq!(resp.user.flags, 549755813888);
+    assert_eq!(
+        resp.user.account_tier,
+        Some(generated_types::AccountTierSchema::Verified)
+    );
+    assert!(resp.user.date_of_birth_required);
 
     let json_zero = json_str.replace("\"549755813888\"", "\"0\"");
     let resp2: types::AdminUserMeResponse = serde_json::from_str(&json_zero).unwrap();
@@ -52,7 +58,7 @@ fn deserialize_discriminator_int_and_string() {
             "pending_bulk_message_deletion_at": null, "deletion_reason_code": null,
             "deletion_public_reason": null, "deletion_audit_log_reason": null,
             "deletion_scheduled_by": null, "deletion_scheduled_at": null, "acls": [], "traits": [],
-            "has_totp": false, "authenticator_types": [],
+            "has_password": true, "claimed": true, "has_totp": false, "authenticator_types": [],
             "last_active_at": null, "last_active_ip": null,
             "last_active_ip_reverse": null, "last_active_location": null
         }
@@ -191,6 +197,9 @@ fn deserialize_instance_config_response_with_unknown_keys() {
             "enabled": true,
             "enforced": false,
             "display_name": "Sidra SSO",
+            "button_label": "Continue with Sidra",
+            "groups_claim": "memberOf",
+            "group_role_mappings": [{"group": "admins", "role_id": "123456789012345678"}],
             "issuer": "https://id.example.com",
             "authorization_url": "https://id.example.com/authorize",
             "token_url": "https://id.example.com/token",
@@ -203,6 +212,7 @@ fn deserialize_instance_config_response_with_unknown_keys() {
             "auto_provision": true,
             "redirect_uri": "https://onsidra.com/sso/callback"
         },
+        "accounts": {"inactivity_deletion_threshold_days": 365},
         "gateway_rollout": {
             "session_rollout_percentage": 100,
             "session_rollout_mode": "modulo",
@@ -289,6 +299,7 @@ fn deserialize_instance_config_response_with_unknown_keys() {
             "single_community_enabled": false,
             "single_community_guild_id": null,
             "direct_messages_disabled": false,
+            "friends_disabled": false,
             "direct_messages_locked": false,
             "guild_create_access": false,
             "premium_mode": "mirror",
@@ -401,6 +412,7 @@ fn deserialize_instance_config_response_with_unknown_keys() {
     );
 
     assert!(!resp.self_hosted);
+    assert_eq!(resp.accounts.inactivity_deletion_threshold_days.get(), 365);
     assert!(resp.domain_migration.enabled);
     assert_eq!(resp.domain_migration.config_version, 2);
     assert_eq!(resp.domain_migration.rollout_basis_points, 2500);

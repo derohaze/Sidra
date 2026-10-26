@@ -4,6 +4,7 @@ import {resolveDefaultAttachmentDecayConfig} from '@app/api/attachment/Attachmen
 import type {ChannelID, GuildID, MessageID, UserID} from '@app/api/BrandedTypes';
 import {createUserID} from '@app/api/BrandedTypes';
 import {Config} from '@app/api/Config';
+import {getInstanceProductName} from '@app/api/instance/ProductName';
 import type {ChannelRepository} from '@app/api/channel/ChannelRepository';
 import {requestSvcJson} from '@app/api/infrastructure/SvcErrorReply';
 import {Logger} from '@app/api/Logger';
@@ -96,6 +97,7 @@ export class MessageResponseDataService {
 			media_proxy_secret_key: Config.mediaProxy.secretKey,
 			attachment_url_secret_base64: Config.mediaProxy.attachmentUrls.secretsBase64[0],
 			attachment_decay: await attachmentDecayEnabled(),
+			instance_name: getInstanceProductName(),
 		};
 	}
 	constructor(private readonly connectionManager: INatsConnectionManager) {}

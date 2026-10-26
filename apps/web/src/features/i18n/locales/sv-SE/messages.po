@@ -8011,12 +8011,12 @@ msgstr "Säkra ditt konto för att använda säkerhetsfunktioner som tvåfaktors
 #. Plutonium page note under disabled buttons for unclaimed accounts. premiumProductName is the paid tier name.
 #: src/features/premium/components/plutonium_page/PlutoniumPageMessages.ts
 msgid "Claim your account to buy {premiumProductName}."
-msgstr "Hämta ditt konto för att köpa {premiumProductName}."
+msgstr "Säkra ditt konto för att köpa {premiumProductName}."
 
 #. Note in the gift purchase dialog for unclaimed accounts.
 #: src/features/premium/components/modals/GiftPlutoniumModal.tsx
 msgid "Claim your account to buy gifts."
-msgstr "Hämta ditt konto för att köpa presenter."
+msgstr "Säkra ditt konto för att köpa presenter."
 
 #. Tooltip on the channel header voice call button for guest accounts. Prompts account claim.
 #: src/features/channel/components/channel_header_components/CallButtons.tsx
@@ -17225,10 +17225,10 @@ msgstr "Hexvärde för {tokenLabel}"
 msgid "Hey {displayName}, claim your account to prevent losing access."
 msgstr "Hej {displayName}, säkra ditt konto så att du inte förlorar åtkomsten."
 
-#. Nagbar warning shown when the current user still needs to verify email. displayName is the user display name.
+#. Nagbar warning shown when the current user still needs to verify email. A verification email is sent when the account is created. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
-msgid "Hey {displayName}, please verify your email address."
-msgstr "Hej {displayName}, verifiera din e-postadress."
+msgid "Hey {displayName}, check your inbox for the email we sent to verify your address."
+msgstr "Hej {displayName}, kolla din inkorg efter mejlet vi skickade för att verifiera din adress."
 
 #. Nagbar warning shown when emails to the current user address bounce, so the address cannot be verified. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
@@ -29953,11 +29953,6 @@ msgstr "Skicka TTS-meddelanden"
 msgid "Send verification code"
 msgstr "Skicka verifieringskod"
 
-#. Button label on prompts that ask the user to verify their email, such as the add friend form. Sends a verification email right away. Keep it concise.
-#: src/features/auth/hooks/useVerifyEmailAction.tsx
-msgid "Send verification email"
-msgstr "Skicka verifieringsmejl"
-
 #. Accessible label and tooltip for the send button after recording a voice message.
 #. Keyboard shortcut action label that opens the desktop voice message composer.
 #. Plus menu item that opens the desktop voice message composer to record and send a voice clip.
@@ -41126,3 +41121,20 @@ msgstr "Webhook"
 #: src/features/voice/utils/ScreenShareCodecPolicy.ts:32
 msgid "Your GPU encodes this in hardware."
 msgstr "Din GPU kodar detta i maskinvara."
+
+msgid "Blocked messages"
+msgstr "Blockerade meddelanden"
+
+msgid "Hide messages from blocked users"
+msgstr "Dölj meddelanden från blockerade användare"
+
+msgid "Messages from people you've blocked don't show up in channels at all"
+msgstr "Meddelanden från personer du har blockerat visas inte alls i kanaler"
+
+msgid "Edit your profile"
+msgstr "Redigera din profil"
+
+#. Button label on prompts that ask the user to verify their email, such as the add friend form. A verification email was already sent when the account was created, so this sends another one. Keep it concise.
+#: src/features/auth/hooks/useVerifyEmailAction.tsx
+msgid "Resend verification email"
+msgstr "Skicka verifieringsmejl igen"

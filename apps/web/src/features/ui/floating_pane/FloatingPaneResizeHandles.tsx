@@ -31,9 +31,16 @@ const HANDLES: ReadonlyArray<HandleSpec> = [
 export interface FloatingPaneResizeHandlesProps {
 	createResizeHandler: (edge: ResizeEdge) => (event: React.PointerEvent<HTMLButtonElement>) => void;
 	label: string | null;
+	onResizeKeyDown: (edge: ResizeEdge, event: React.KeyboardEvent<HTMLButtonElement>) => void;
+	onResizeDoubleClick: (edge: ResizeEdge, event: React.MouseEvent<HTMLButtonElement>) => void;
 }
 
-export function FloatingPaneResizeHandles({createResizeHandler, label}: FloatingPaneResizeHandlesProps) {
+export function FloatingPaneResizeHandles({
+	createResizeHandler,
+	label,
+	onResizeKeyDown,
+	onResizeDoubleClick,
+}: FloatingPaneResizeHandlesProps) {
 	const {i18n} = useLingui();
 	let resolvedLabel = i18n._(RESIZE_HANDLE_LABEL);
 	if (label != null) resolvedLabel = label;
@@ -53,7 +60,8 @@ export function FloatingPaneResizeHandles({createResizeHandler, label}: Floating
 					aria-label={resolvedLabel}
 					className={className.includes(styles.handle) ? className : `${styles.handle} ${className}`}
 					onPointerDown={handlerByEdge[edge]}
-					onDoubleClick={(event) => event.stopPropagation()}
+					onKeyDown={(event) => onResizeKeyDown(edge, event)}
+					onDoubleClick={(event) => onResizeDoubleClick(edge, event)}
 					data-floating-pane-resize-edge={edge}
 					data-flx="ui.floating-pane.floating-pane-resize-handles.handle.edge.button"
 				/>

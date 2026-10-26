@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import styles from '@app/features/guild/components/GuildBadge.module.css';
 import {DISCOVERABLE_COMMUNITY_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {DiscoverableBadgeIcon} from '@app/features/ui/components/icons/DiscoverableBadgeIcon';
@@ -50,7 +51,7 @@ export function GuildBadge({
 	const {i18n} = useLingui();
 	const isVerified = hasFeature(features, GuildFeatures.VERIFIED);
 	const isPartnered = hasFeature(features, GuildFeatures.PARTNERED);
-	const isDiscoverable = hasFeature(features, GuildFeatures.DISCOVERABLE);
+	const isDiscoverable = hasFeature(features, GuildFeatures.DISCOVERABLE) && RuntimeConfig.discoveryAvailable;
 	if (!isVerified && !isPartnered && !isDiscoverable) {
 		return null;
 	}

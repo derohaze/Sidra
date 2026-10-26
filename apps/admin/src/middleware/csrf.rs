@@ -210,6 +210,7 @@ mod tests {
             secret_key_base: "test-secret".to_owned(),
             base_path: String::new(),
             api_endpoint: String::new(),
+            api_public_endpoint: String::new(),
             media_endpoint: String::new(),
             static_cdn_endpoint: String::new(),
             reports_bucket_origin: String::new(),

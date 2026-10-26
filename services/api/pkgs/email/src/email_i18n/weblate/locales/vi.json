@@ -77,7 +77,7 @@
 	},
 	"password_reset": {
 		"subject": "Đặt lại mật khẩu của bạn trên {product_name}",
-		"body": "Xin chào {username},\n\nBạn đã yêu cầu đặt lại mật khẩu {product_name}. Sử dụng liên kết bên dưới để đặt mật khẩu mới:\n\n{resetUrl}\n\nNếu bạn không yêu cầu điều này, bạn có thể bỏ qua email này.\n\nLiên kết này có hiệu lực trong 1 giờ.\n\n– Đội ngũ {product_name}"
+		"body": "Xin chào {username},\n\nBạn đã yêu cầu đặt lại mật khẩu {product_name}. Sử dụng liên kết bên dưới để đặt mật khẩu mới:\n\n{resetUrl}\n\n{ipAddress, select, null {} other {Địa chỉ IP: {ipAddress}\nVị trí: {location}}}\n\nNếu bạn không yêu cầu điều này, bạn có thể bỏ qua email này.\n\nLiên kết này có hiệu lực trong 1 giờ.\n\n– Đội ngũ {product_name}"
 	},
 	"report_received": {
 		"subject": "Chúng tôi đã nhận được báo cáo của bạn trên {product_name}",

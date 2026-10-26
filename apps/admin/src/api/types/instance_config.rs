@@ -7,6 +7,8 @@ use super::{InstanceBillingResponse, InstanceBillingUpdateRequest};
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct InstanceConfigResponse {
     pub sso: SsoConfigResponse,
+    #[serde(default)]
+    pub accounts: InstanceAccountsConfigResponse,
     pub gateway_rollout: GatewayRolloutConfigResponse,
     #[serde(default)]
     pub registration: InstanceRegistrationResponse,
@@ -34,6 +36,41 @@ pub struct InstanceConfigResponse {
     pub experiment_delivery: ExperimentDeliveryConfigResponse,
     #[serde(default)]
     pub billing: InstanceBillingResponse,
+    #[serde(default)]
+    pub notice: Option<InstanceNoticeResponse>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct InstanceNoticeResponse {
+    pub id: String,
+    pub message: String,
+    pub url: Option<String>,
+    pub starts_at: Option<String>,
+    pub ends_at: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct InstanceNoticeUpdateRequest {
+    pub message: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub starts_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ends_at: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct InstanceAccountsConfigResponse {
+    pub inactivity_deletion_threshold_days: u32,
+}
+
+impl Default for InstanceAccountsConfigResponse {
+    fn default() -> Self {
+        Self {
+            inactivity_deletion_threshold_days: 730,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -89,10 +126,27 @@ pub struct AccountIdentityConfigResponse {
     pub tag_style: TagStyle,
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct AccountIdentitySettings {
     pub mode: AccountIdentityMode,
     pub tag_style: TagStyle,
+    pub emails_enabled: bool,
+}
+
+impl Default for AccountIdentitySettings {
+    fn default() -> Self {
+        Self {
+            mode: AccountIdentityMode::default(),
+            tag_style: TagStyle::default(),
+            emails_enabled: true,
+        }
+    }
+}
+
+impl AccountIdentitySettings {
+    pub fn admin_reset_links_available(self) -> bool {
+        self.mode.is_username() || !self.emails_enabled
+    }
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -101,12 +155,28 @@ pub struct InstanceAccountIdentityDiscovery {
     pub features: InstanceAccountIdentityDiscoveryFeatures,
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 pub struct InstanceAccountIdentityDiscoveryFeatures {
+    #[serde(default = "default_emails_enabled")]
+    pub emails_enabled: bool,
     #[serde(default)]
     pub account_identity: AccountIdentityMode,
     #[serde(default)]
     pub tag_style: TagStyle,
+}
+
+impl Default for InstanceAccountIdentityDiscoveryFeatures {
+    fn default() -> Self {
+        Self {
+            emails_enabled: true,
+            account_identity: AccountIdentityMode::default(),
+            tag_style: TagStyle::default(),
+        }
+    }
+}
+
+fn default_emails_enabled() -> bool {
+    true
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -117,7 +187,11 @@ pub struct InstancePolicyResponse {
     #[serde(default)]
     pub direct_messages_disabled: bool,
     #[serde(default)]
+    pub friends_disabled: bool,
+    #[serde(default)]
     pub direct_messages_locked: bool,
+    #[serde(default = "default_personal_notes_enabled")]
+    pub personal_notes_enabled: bool,
     #[serde(default)]
     pub premium_mode: PremiumMode,
     #[serde(default = "default_guild_create_access")]
@@ -134,13 +208,19 @@ fn default_guild_create_access() -> bool {
     true
 }
 
+fn default_personal_notes_enabled() -> bool {
+    true
+}
+
 impl Default for InstancePolicyResponse {
     fn default() -> Self {
         Self {
             single_community_enabled: false,
             single_community_guild_id: None,
             direct_messages_disabled: false,
+            friends_disabled: false,
             direct_messages_locked: false,
+            personal_notes_enabled: default_personal_notes_enabled(),
             premium_mode: PremiumMode::Everyone,
             guild_create_access: default_guild_create_access(),
             services: InstanceServicesOverrides::default(),
@@ -379,6 +459,10 @@ pub struct AppBrandingConfigResponse {
     pub theme_color: Option<String>,
     pub status_page_url: Option<String>,
     pub status_page_incident_history_url: Option<String>,
+    #[serde(default)]
+    pub custom_css: Option<String>,
+    #[serde(default)]
+    pub trusted_domains: Vec<String>,
     #[serde(default = "default_premium_product_name")]
     pub premium_product_name: String,
     pub premium_info_url: Option<String>,
@@ -396,6 +480,8 @@ impl Default for AppBrandingConfigResponse {
             theme_color: None,
             status_page_url: None,
             status_page_incident_history_url: None,
+            custom_css: None,
+            trusted_domains: Vec::new(),
             premium_product_name: default_premium_product_name(),
             premium_info_url: None,
         }
@@ -449,6 +535,11 @@ pub struct SsoConfigResponse {
     #[serde(default)]
     pub enforced: bool,
     pub display_name: Option<String>,
+    pub button_label: Option<String>,
+    #[serde(default = "default_sso_groups_claim")]
+    pub groups_claim: String,
+    #[serde(default)]
+    pub group_role_mappings: Vec<SsoGroupRoleMapping>,
     pub issuer: Option<String>,
     pub authorization_url: Option<String>,
     pub token_url: Option<String>,
@@ -463,6 +554,16 @@ pub struct SsoConfigResponse {
     #[serde(default)]
     pub auto_provision: bool,
     pub redirect_uri: Option<String>,
+}
+
+fn default_sso_groups_claim() -> String {
+    "groups".to_owned()
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub struct SsoGroupRoleMapping {
+    pub group: String,
+    pub role_id: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -853,6 +954,8 @@ pub struct BrandingAssetUploadRequest {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct InstanceConfigUpdateRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub accounts: Option<InstanceAccountsConfigUpdateRequest>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub gateway_rollout: Option<GatewayRolloutConfigUpdateRequest>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub registration: Option<InstanceRegistrationConfigUpdateRequest>,
@@ -878,6 +981,14 @@ pub struct InstanceConfigUpdateRequest {
     pub experiment_delivery: Option<ExperimentDeliveryConfigUpdateRequest>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub billing: Option<InstanceBillingUpdateRequest>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notice: Option<InstanceNoticeUpdateRequest>,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct InstanceAccountsConfigUpdateRequest {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inactivity_deletion_threshold_days: Option<u32>,
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -889,7 +1000,11 @@ pub struct InstancePolicyUpdateRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub direct_messages_disabled: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub friends_disabled: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub guild_create_access: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub personal_notes_enabled: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub premium_mode: Option<PremiumMode>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1052,6 +1167,10 @@ pub struct AppBrandingConfigUpdateRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status_page_incident_history_url: Option<Option<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_css: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trusted_domains: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub premium_product_name: Option<Option<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub premium_info_url: Option<Option<String>>,
@@ -1095,6 +1214,12 @@ pub struct SsoConfigUpdateRequest {
     pub enforced: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub display_name: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub button_label: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub groups_claim: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group_role_mappings: Option<Vec<SsoGroupRoleMapping>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub issuer: Option<Option<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1160,6 +1285,50 @@ mod tests {
     use super::*;
     use crate::api::generated::types as generated_types;
     use serde_json::json;
+
+    #[test]
+    fn reset_link_availability_follows_sign_in_and_email_delivery() {
+        assert!(
+            AccountIdentitySettings {
+                mode: AccountIdentityMode::Username,
+                tag_style: TagStyle::None,
+                emails_enabled: true,
+            }
+            .admin_reset_links_available()
+        );
+        assert!(
+            AccountIdentitySettings {
+                mode: AccountIdentityMode::Email,
+                tag_style: TagStyle::Random,
+                emails_enabled: false,
+            }
+            .admin_reset_links_available()
+        );
+        assert!(
+            !AccountIdentitySettings {
+                mode: AccountIdentityMode::Email,
+                tag_style: TagStyle::Random,
+                emails_enabled: true,
+            }
+            .admin_reset_links_available()
+        );
+    }
+
+    #[test]
+    fn missing_discovery_email_flag_defaults_to_enabled() {
+        let discovery: InstanceAccountIdentityDiscovery =
+            serde_json::from_value(json!({"features": {"account_identity": "email"}}))
+                .expect("discovery response without the newer email flag");
+        assert!(discovery.features.emails_enabled);
+        assert!(
+            !AccountIdentitySettings {
+                mode: discovery.features.account_identity,
+                tag_style: discovery.features.tag_style,
+                emails_enabled: discovery.features.emails_enabled,
+            }
+            .admin_reset_links_available()
+        );
+    }
 
     #[test]
     fn default_instance_config_sections_match_the_published_contract() {

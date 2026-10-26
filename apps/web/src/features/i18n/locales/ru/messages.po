@@ -17225,10 +17225,10 @@ msgstr "Шестнадцатеричное значение для {tokenLabel}"
 msgid "Hey {displayName}, claim your account to prevent losing access."
 msgstr "Привет, {displayName}! Подтвердите аккаунт, чтобы не потерять к нему доступ."
 
-#. Nagbar warning shown when the current user still needs to verify email. displayName is the user display name.
+#. Nagbar warning shown when the current user still needs to verify email. A verification email is sent when the account is created. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
-msgid "Hey {displayName}, please verify your email address."
-msgstr "Привет, {displayName}! Пожалуйста, подтвердите свой адрес электронной почты."
+msgid "Hey {displayName}, check your inbox for the email we sent to verify your address."
+msgstr "Привет, {displayName}! Проверь почту — мы отправили письмо для подтверждения твоего адреса."
 
 #. Nagbar warning shown when emails to the current user address bounce, so the address cannot be verified. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
@@ -22791,7 +22791,7 @@ msgstr "Каналы не найдены"
 #. Empty-state hint in Discovery shown under the heading when no communities are listed at all.
 #: src/features/discovery/discovery/DiscoveryEmptyState.tsx
 msgid "No communities are listed right now. Check back a little later."
-msgstr "Сейчас в каталоге нет сообществ. Загляните немного позже."
+msgstr "Сейчас в разделе «Обзор» нет сообществ. Загляните немного позже."
 
 #. Empty-state text in the discovery page.
 #: src/features/discovery/discovery/DiscoveryEmptyState.tsx
@@ -29952,11 +29952,6 @@ msgstr "Отправлять сообщения TTS"
 #: src/features/moderation/components/report/ReportStepEmail.tsx
 msgid "Send verification code"
 msgstr "Отправить код подтверждения"
-
-#. Button label on prompts that ask the user to verify their email, such as the add friend form. Sends a verification email right away. Keep it concise.
-#: src/features/auth/hooks/useVerifyEmailAction.tsx
-msgid "Send verification email"
-msgstr "Отправить письмо для подтверждения"
 
 #. Accessible label and tooltip for the send button after recording a voice message.
 #. Keyboard shortcut action label that opens the desktop voice message composer.
@@ -41126,3 +41121,20 @@ msgstr "Вебхук"
 #: src/features/voice/utils/ScreenShareCodecPolicy.ts:32
 msgid "Your GPU encodes this in hardware."
 msgstr "Ваш графический процессор кодирует это аппаратно."
+
+msgid "Blocked messages"
+msgstr "Заблокированные сообщения"
+
+msgid "Hide messages from blocked users"
+msgstr "Скрывать сообщения от заблокированных пользователей"
+
+msgid "Messages from people you've blocked don't show up in channels at all"
+msgstr "Сообщения от людей, которых вы заблокировали, совсем не показываются в каналах"
+
+msgid "Edit your profile"
+msgstr "Изменить свой профиль"
+
+#. Button label on prompts that ask the user to verify their email, such as the add friend form. A verification email was already sent when the account was created, so this sends another one. Keep it concise.
+#: src/features/auth/hooks/useVerifyEmailAction.tsx
+msgid "Resend verification email"
+msgstr "Повторно отправить письмо для подтверждения"

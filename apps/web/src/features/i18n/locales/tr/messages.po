@@ -6752,7 +6752,7 @@ msgstr "Cihaz sesini yakala"
 #. Note shown beside the stored Screen share preset in the stream settings menu and the video settings tab of a capture device share, explaining why that preset is not used.
 #: src/features/voice/components/StreamSettingsMenuContentStateMachine.ts
 msgid "Capture devices use the Gaming preset."
-msgstr "Ekran kartları Oyun ön ayarını kullanır."
+msgstr "Yakalama cihazları Oyun ön ayarını kullanır."
 
 #. Toggle label in the stream settings menu for a window share whose audio scope the user widened from the shared window to the whole system mix.
 #: src/features/voice/components/StreamSettingsMenuContent.tsx
@@ -7151,7 +7151,7 @@ msgstr "Müstehcen içerik filtresini {oldFilter} yerine {newFilter} olarak değ
 #. Activity log detail row under an updated thread whose auto archive duration changed. {duration} is a formatted duration such as "1 hour". Past tense record, never an instruction.
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogThreadPresentation.ts
 msgid "Changed the hide after inactivity time to {duration}"
-msgstr "'{duration}' olarak otomatik arşivleme süresi değiştirildi"
+msgstr "Hareketsizlikten sonra gizleme süresini {duration} olarak değiştirdi"
 
 #. Activity log detail line under a community settings update, shown when the invite background, the image behind the invite page of the community, was replaced with a different image. It continues the entry summary, so it has no subject. It is a past tense record of a change the actor in the summary already made, never an instruction to the reader. Do not write it as a command, a button label or in first or second person.
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogGuildMessages.ts
@@ -17225,10 +17225,10 @@ msgstr "{tokenLabel} için onaltılık değer"
 msgid "Hey {displayName}, claim your account to prevent losing access."
 msgstr "Merhaba {displayName}, erişiminizi kaybetmemek için hesabınızı sahiplenin."
 
-#. Nagbar warning shown when the current user still needs to verify email. displayName is the user display name.
+#. Nagbar warning shown when the current user still needs to verify email. A verification email is sent when the account is created. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
-msgid "Hey {displayName}, please verify your email address."
-msgstr "Merhaba {displayName}, lütfen e-posta adresinizi doğrulayın."
+msgid "Hey {displayName}, check your inbox for the email we sent to verify your address."
+msgstr "Merhaba {displayName}, adresinizi doğrulamak için gönderdiğimiz e-postayı kontrol edin."
 
 #. Nagbar warning shown when emails to the current user address bounce, so the address cannot be verified. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
@@ -25830,7 +25830,7 @@ msgstr "Üyelerin belirli bir süre boyunca mesaj göndermesini, tepki vermesini
 #: src/features/guild/components/modals/guild_tabs/guild_overview_tab/fields/GuildInviteSplashSettingsField.tsx
 #: src/features/user/components/modals/tabs/EmbedDebuggerTab.tsx
 msgid "Preview"
-msgstr "Önizleme"
+msgstr "Önizle"
 
 #. Accessible label for a Discovery community card, which opens a preview of the community. {communityName} is the public community name.
 #: src/features/discovery/discovery/DiscoveryGuildCard.tsx
@@ -29952,11 +29952,6 @@ msgstr "TTS mesajları gönder"
 #: src/features/moderation/components/report/ReportStepEmail.tsx
 msgid "Send verification code"
 msgstr "Doğrulama kodu gönder"
-
-#. Button label on prompts that ask the user to verify their email, such as the add friend form. Sends a verification email right away. Keep it concise.
-#: src/features/auth/hooks/useVerifyEmailAction.tsx
-msgid "Send verification email"
-msgstr "Doğrulama e-postası gönder"
 
 #. Accessible label and tooltip for the send button after recording a voice message.
 #. Keyboard shortcut action label that opens the desktop voice message composer.
@@ -40602,7 +40597,7 @@ msgstr "Profilinizin tamamı arkadaşlarınıza ve topluluklarınızdaki herkese
 #. Plutonium subscription card text shown in the short grace period after gifted premium time ends. {graceDate} is a date already formatted and localized by code; never write a date into the translation.
 #: src/features/app/components/dialogs/components/plutonium/SubscriptionCard.tsx
 msgid "Your gift time ended but <0/> stay active until <1>{graceDate}</1>. Subscribe before then to keep them."
-msgstr "Hediye süreniz sona erdi ancak <0/> <b>{graceDate}</b> tarihine kadar aktif kalacak <1>.</1> Onları tutmak için o tarihten önce abone olun."
+msgstr "Hediye süreniz sona erdi ancak <0/> <1>{graceDate}</1> tarihine kadar aktif kalacak. Onları tutmak için o tarihten önce abone olun."
 
 #. Plutonium page hero subtitle while gifted premium time is in its short grace period after ending. premiumProductName is the paid tier name.
 #: src/features/premium/components/plutonium_page/PlutoniumPageMessages.ts
@@ -41126,3 +41121,20 @@ msgstr "Webhook"
 #: src/features/voice/utils/ScreenShareCodecPolicy.ts:32
 msgid "Your GPU encodes this in hardware."
 msgstr "GPU'nuz bunu donanımda kodlar."
+
+msgid "Blocked messages"
+msgstr "Engellenen mesajlar"
+
+msgid "Hide messages from blocked users"
+msgstr "Engellenen kullanıcıların mesajlarını gizle"
+
+msgid "Messages from people you've blocked don't show up in channels at all"
+msgstr "Engellediğin kişilerin mesajları kanallarda hiç görünmez"
+
+msgid "Edit your profile"
+msgstr "Profilini düzenle"
+
+#. Button label on prompts that ask the user to verify their email, such as the add friend form. A verification email was already sent when the account was created, so this sends another one. Keep it concise.
+#: src/features/auth/hooks/useVerifyEmailAction.tsx
+msgid "Resend verification email"
+msgstr "Doğrulama e-postasını yeniden gönder"

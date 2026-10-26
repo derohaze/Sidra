@@ -743,8 +743,7 @@ mod tests {
     #[tokio::test]
     async fn a_local_asset_only_uses_an_encoding_the_client_accepted() {
         let fixture = LocalAssetDir::with_asset("488b87159423ca35.js", b"console.log(2)")
-            .and_sibling("488b87159423ca35.js.br", b"brotli-bytes")
-            .and_sibling("488b87159423ca35.js.gz", b"gzip-bytes");
+            .and_sibling("488b87159423ca35.js.br", b"brotli-bytes");
 
         let gzip_only = serve_local_asset(
             &fixture.files(),
@@ -753,8 +752,8 @@ mod tests {
             test_asset_csp(),
         )
         .await;
-        assert_eq!(content_encoding_of(&gzip_only), Some("gzip"));
-        assert_eq!(body_bytes(gzip_only).await, b"gzip-bytes");
+        assert_eq!(content_encoding_of(&gzip_only), None);
+        assert_eq!(body_bytes(gzip_only).await, b"console.log(2)");
 
         let identity = serve_local_asset(
             &fixture.files(),

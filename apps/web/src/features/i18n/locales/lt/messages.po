@@ -8011,7 +8011,7 @@ msgstr "Užregistruokite paskyrą, kad galėtumėte naudotis saugos funkcijomis,
 #. Plutonium page note under disabled buttons for unclaimed accounts. premiumProductName is the paid tier name.
 #: src/features/premium/components/plutonium_page/PlutoniumPageMessages.ts
 msgid "Claim your account to buy {premiumProductName}."
-msgstr "Savo paskyrą galite susieti, kad įsigytumėte {premiumProductName}."
+msgstr "Užregistruokite paskyrą, kad galėtumėte įsigyti {premiumProductName}."
 
 #. Note in the gift purchase dialog for unclaimed accounts.
 #: src/features/premium/components/modals/GiftPlutoniumModal.tsx
@@ -17226,10 +17226,10 @@ msgstr "Šešioliktainė {tokenLabel} reikšmė"
 msgid "Hey {displayName}, claim your account to prevent losing access."
 msgstr "Sveiki, {displayName}, užregistruokite paskyrą, kad neprarastumėte prieigos."
 
-#. Nagbar warning shown when the current user still needs to verify email. displayName is the user display name.
+#. Nagbar warning shown when the current user still needs to verify email. A verification email is sent when the account is created. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
-msgid "Hey {displayName}, please verify your email address."
-msgstr "Sveiki, {displayName}, patvirtinkite savo el. pašto adresą."
+msgid "Hey {displayName}, check your inbox for the email we sent to verify your address."
+msgstr "Labas, {displayName}, patikrink savo pašto dėžutę, ar gavai laišką, kuriuo patvirtintum savo adresą."
 
 #. Nagbar warning shown when emails to the current user address bounce, so the address cannot be verified. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
@@ -29954,11 +29954,6 @@ msgstr "Siųsti TTS žinutes"
 msgid "Send verification code"
 msgstr "Siųsti patvirtinimo kodą"
 
-#. Button label on prompts that ask the user to verify their email, such as the add friend form. Sends a verification email right away. Keep it concise.
-#: src/features/auth/hooks/useVerifyEmailAction.tsx
-msgid "Send verification email"
-msgstr "Siųsti patvirtinimo el. laišką"
-
 #. Accessible label and tooltip for the send button after recording a voice message.
 #. Keyboard shortcut action label that opens the desktop voice message composer.
 #. Plus menu item that opens the desktop voice message composer to record and send a voice clip.
@@ -31057,7 +31052,7 @@ msgstr "Prisijungti"
 #. Short modal title for re-authenticating an expired account from the account switcher.
 #: src/features/auth/components/accounts/AccountSwitcherModal.tsx
 msgid "Sign in again"
-msgstr "Prisijungti iš naujo"
+msgstr "Prisijunkite dar kartą"
 
 #. Heading shown while re-authenticating one saved account from the account switcher. Account display name is interpolated.
 #: src/features/auth/components/accounts/account_switcher_modal/AccountSwitcherLoginStep.tsx
@@ -41127,3 +41122,20 @@ msgstr "Webhookas"
 #: src/features/voice/utils/ScreenShareCodecPolicy.ts:32
 msgid "Your GPU encodes this in hardware."
 msgstr "Jūsų GPU tai užkoduoja aparatinėje įrangoje."
+
+msgid "Blocked messages"
+msgstr "Užblokuotos žinutės"
+
+msgid "Hide messages from blocked users"
+msgstr "Slėpti užblokuotų naudotojų žinutes"
+
+msgid "Messages from people you've blocked don't show up in channels at all"
+msgstr "Žmonių, kuriuos užblokavote, žinutės kanaluose visiškai nerodomos"
+
+msgid "Edit your profile"
+msgstr "Redaguoti savo profilį"
+
+#. Button label on prompts that ask the user to verify their email, such as the add friend form. A verification email was already sent when the account was created, so this sends another one. Keep it concise.
+#: src/features/auth/hooks/useVerifyEmailAction.tsx
+msgid "Resend verification email"
+msgstr "Siųsti patvirtinimo el. laišką iš naujo"

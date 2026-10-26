@@ -52,16 +52,17 @@ fn reindex_controls(base: &str, csrf_token: &str) -> Markup {
                 (reindex_button(base, csrf_token, "Guilds", "guilds"))
                 (reindex_button(base, csrf_token, "Reports", "reports"))
                 (reindex_button(base, csrf_token, "Audit Logs", "audit_logs"))
+                (reindex_button(base, csrf_token, "All indexes", "all"))
 
                 h3 class="text-sm font-semibold text-neutral-900 mt-6" {
-                    "Discovery Index"
+                    "Explore index"
                 }
                 p class="text-sm text-neutral-500 mb-3" {
-                    "Rebuilds the discovery search index for all approved discoverable \
-                     communities. This syncs guild metadata, descriptions, categories, \
+                    "Rebuilds the Explore search index for all guilds listed in Explore. \
+                     This syncs guild metadata, descriptions, categories, \
                      and online counts."
                 }
-                (reindex_button(base, csrf_token, "Discovery Index", "discovery"))
+                (reindex_button(base, csrf_token, "Explore index", "discovery"))
 
                 h3 class="text-sm font-semibold text-neutral-900 mt-6" {
                     "Guild-specific Search Indexes"
@@ -89,6 +90,7 @@ fn format_status_label(status: &str) -> &str {
 pub struct RefreshStatus<'a> {
     pub job_id: &'a str,
     pub status: Option<&'a str>,
+    pub phase: Option<&'a str>,
     pub total: Option<u64>,
     pub indexed: Option<u64>,
     pub started_at: Option<&'a str>,
@@ -121,6 +123,9 @@ fn status_section(base: &str, rs: &RefreshStatus) -> Markup {
                 }
 
                 @if is_in_progress {
+                    @if let Some(phase) = rs.phase {
+                        p class="text-sm text-neutral-700" { "Phase: " (phase) }
+                    }
                     @if let (Some(idx), Some(tot)) = (rs.indexed, rs.total) {
                         @let pct = (u128::from(idx) * 100).checked_div(u128::from(tot)).unwrap_or(0);
                         div class="space-y-2" {

@@ -46,6 +46,13 @@ const OPEN_INVOICE_DESCRIPTOR = msg({
 	message: 'Open invoice {invoiceLabel}',
 	comment: 'Accessible label for opening a specific billing invoice.',
 });
+const AMOUNT_WITH_CURRENCY_DESCRIPTOR = msg({
+	message: '{amount} ({currency})',
+	comment:
+		'Amount of an invoice, followed by its three-letter currency code when the symbol can refer to multiple currencies.',
+});
+
+const SHARED_CURRENCY_SYMBOLS = new Set(['$', 'kr', 'kr.', 'Kr', '¥', 'R', 'Rs', 'fr', 'Fr', 'zł']);
 
 function formatInvoiceDate(invoice: PremiumBillingInvoiceResponse): string | null {
 	const source = invoice.paid_at ?? invoice.created_at;
@@ -55,13 +62,16 @@ function formatInvoiceDate(invoice: PremiumBillingInvoiceResponse): string | nul
 	return getFormattedShortDate(date, getCurrentLocale());
 }
 
-function formatInvoiceAmount(invoice: PremiumBillingInvoiceResponse): string {
-	const formattedAmount = formatMinorUnitPrice(
+function formatInvoiceAmount(i18n: I18n, invoice: PremiumBillingInvoiceResponse): string {
+	const amount = formatMinorUnitPrice(
 		invoice.amount_paid || invoice.amount_due,
 		invoice.currency,
 		getCurrentLocale(),
 	);
-	return formattedAmount ?? '';
+	if (!amount) return '';
+	const symbol = amount.replace(/[\d\s.,'\u00a0\u202f\u2212-]/g, '');
+	if (!SHARED_CURRENCY_SYMBOLS.has(symbol)) return amount;
+	return i18n._(AMOUNT_WITH_CURRENCY_DESCRIPTOR, {amount, currency: invoice.currency.toUpperCase()});
 }
 
 function getInvoiceDateLabel(i18n: I18n, invoice: PremiumBillingInvoiceResponse): string {
@@ -131,9 +141,9 @@ export const InvoiceList: React.FC<InvoiceListProps> = observer(({invoices}) => 
 			</div>
 			{invoices.map((invoice) => {
 				const invoiceDate = getInvoiceDateLabel(i18n, invoice);
-				const amount = formatInvoiceAmount(invoice);
+				const amount = formatInvoiceAmount(i18n, invoice);
 				const invoiceUrl = invoice.hosted_invoice_url ?? invoice.invoice_pdf;
-				const invoiceLabel = invoice.number ?? invoice.id;
+				const invoiceLabel = invoice.number ?? invoiceDate;
 				return (
 					<div className={styles.row} key={invoice.id} data-flx="app.plutonium.invoice-list.row">
 						<span className={styles.date} data-flx="app.plutonium.invoice-list.date">

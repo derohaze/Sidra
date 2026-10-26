@@ -4,8 +4,8 @@ use crate::cache_policy::{
     UnfurlEntryExpiry, default_empty_entry_lifetime, provider_capability, unfurl_cache_key,
 };
 use crate::types::{UnfurlRequest, UnfurlResponse};
-use sidra_svc::router::RouterService;
 use moka::sync::Cache;
+use sidra_svc::router::RouterService;
 use std::time::Duration;
 
 pub struct UnfurlRouter {
@@ -43,6 +43,9 @@ impl RouterService for UnfurlRouter {
     fn route_key(req: &UnfurlRequest) -> String {
         match req {
             UnfurlRequest::Unfurl { url, .. } => url.clone(),
+            UnfurlRequest::VerifyDomain { domain, .. } => domain.clone(),
+            UnfurlRequest::Fetch { url, .. } => url.clone(),
+            UnfurlRequest::ResolveTxt { name } => name.clone(),
         }
     }
 
@@ -69,6 +72,9 @@ impl RouterService for UnfurlRouter {
                     )
                 ))
             }
+            UnfurlRequest::VerifyDomain { .. }
+            | UnfurlRequest::Fetch { .. }
+            | UnfurlRequest::ResolveTxt { .. } => None,
         }
     }
 
@@ -93,6 +99,9 @@ impl RouterService for UnfurlRouter {
                     self.l1.get(&key)
                 }
             }
+            UnfurlRequest::VerifyDomain { .. }
+            | UnfurlRequest::Fetch { .. }
+            | UnfurlRequest::ResolveTxt { .. } => None,
         }
     }
 
@@ -119,6 +128,9 @@ impl RouterService for UnfurlRouter {
                     );
                 }
             }
+            UnfurlRequest::VerifyDomain { .. }
+            | UnfurlRequest::Fetch { .. }
+            | UnfurlRequest::ResolveTxt { .. } => {}
         }
     }
 }

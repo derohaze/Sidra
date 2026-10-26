@@ -427,6 +427,60 @@ const PiPOverlayInnerBase = observer(function PiPOverlayInnerBase({content, room
 		},
 		[handleResizePointerMove, handleResizePointerUp, stopSnapAnimations, x, y],
 	);
+	const applyWidth = useCallback(
+		(width: number) => {
+			if (isDraggingRef.current || isResizingRef.current) return;
+			const viewport = viewportSizeRef.current;
+			const nextWidth = clampPiPWidth(width, viewport.width, viewport.height);
+			pipWidthRef.current = nextWidth;
+			widthMV.set(nextWidth);
+			setPipWidth(nextWidth);
+			PiP.setWidth(nextWidth);
+			snapToCornerForGeometry(cornerRef.current, nextWidth, viewport, {immediate: true});
+		},
+		[snapToCornerForGeometry, widthMV],
+	);
+	const handleResizeKeyDown = useCallback(
+		(edge: ResizeEdge, event: React.KeyboardEvent<HTMLButtonElement>) => {
+			const step = event.shiftKey ? 64 : 16;
+			const growsRight = edge === 'right' || edge.endsWith('-right');
+			const growsDown = edge === 'bottom' || edge.startsWith('bottom-');
+			const horizontal = edge === 'left' || edge === 'right' || edge.includes('-left') || edge.includes('-right');
+			const vertical = edge === 'top' || edge === 'bottom' || edge.includes('top-') || edge.includes('bottom-');
+			let delta: number;
+			switch (event.key) {
+				case 'ArrowRight':
+					if (!horizontal) return;
+					delta = growsRight ? step : -step;
+					break;
+				case 'ArrowLeft':
+					if (!horizontal) return;
+					delta = growsRight ? -step : step;
+					break;
+				case 'ArrowDown':
+					if (!vertical) return;
+					delta = growsDown ? step : -step;
+					break;
+				case 'ArrowUp':
+					if (!vertical) return;
+					delta = growsDown ? -step : step;
+					break;
+				default:
+					return;
+			}
+			event.preventDefault();
+			event.stopPropagation();
+			applyWidth(pipWidthRef.current + delta);
+		},
+		[applyWidth],
+	);
+	const handleResizeDoubleClick = useCallback(
+		(_edge: ResizeEdge, event: React.MouseEvent<HTMLButtonElement>) => {
+			event.stopPropagation();
+			applyWidth(PIP_DEFAULT_WIDTH);
+		},
+		[applyWidth],
+	);
 	useEffect(() => cleanupResizeListeners, [cleanupResizeListeners]);
 	const cancelPendingDragFrame = useCallback(() => {
 		if (dragFrameRef.current !== null) {
@@ -644,6 +698,8 @@ const PiPOverlayInnerBase = observer(function PiPOverlayInnerBase({content, room
 			<FloatingPaneResizeHandles
 				label={i18n._(RESIZE_PICTURE_IN_PICTURE_DESCRIPTOR)}
 				createResizeHandler={createResizePointerDownHandler}
+				onResizeKeyDown={handleResizeKeyDown}
+				onResizeDoubleClick={handleResizeDoubleClick}
 				data-flx="voice.pip-overlay.pi-p-overlay-inner.pi-p-overlay-inner-base.floating-pane-resize-handles"
 			/>
 		</motion.div>

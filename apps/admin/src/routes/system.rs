@@ -157,6 +157,7 @@ async fn search_index_page(
     let job_id_str = query.job_id.unwrap_or_default();
 
     let mut status: Option<String> = None;
+    let mut phase: Option<String> = None;
     let mut total: Option<u64> = None;
     let mut indexed: Option<u64> = None;
 
@@ -170,11 +171,13 @@ async fn search_index_page(
                 }
                 crate::api::types::IndexRefreshStatusResponse::Progress {
                     status: s,
+                    phase: p,
                     total: t,
                     indexed: i,
                     ..
                 } => {
                     status = Some(s);
+                    phase = p;
                     total = t;
                     indexed = i;
                 }
@@ -189,6 +192,7 @@ async fn search_index_page(
         Some(templates::pages::search_index::RefreshStatus {
             job_id: &job_id_str,
             status: status.as_deref(),
+            phase: phase.as_deref(),
             total,
             indexed,
             started_at: None,

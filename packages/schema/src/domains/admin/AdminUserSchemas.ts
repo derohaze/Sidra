@@ -36,6 +36,10 @@ const DeletionReasonCodeType = createInt32EnumType(
 	'DeletionReasonCode',
 );
 
+export const AccountTierSchema = z
+	.enum(['unclaimed', 'unverified', 'verified'])
+	.describe('Whether the account has a verified sign-in identity');
+
 export const UserAdminResponseSchema = z.object({
 	id: SnowflakeStringType,
 	username: z.string(),
@@ -65,6 +69,8 @@ export const UserAdminResponseSchema = z.object({
 	premium_until: z.string().nullable(),
 	premium_grace_ends_at: z.string().nullable(),
 	premium_lifetime_sequence: Int32Type.nullable(),
+	account_tier: AccountTierSchema.nullable().describe('Null when the caller cannot view email verification state'),
+	date_of_birth_required: z.boolean().describe('Whether the instance still requires a date of birth for this account'),
 	temp_banned_until: z.string().nullable(),
 	pending_deletion_at: z.string().nullable(),
 	pending_bulk_message_deletion_at: z.string().nullable(),
@@ -87,6 +93,8 @@ export const UserAdminResponseSchema = z.object({
 	acls: z.array(z.string()).max(ADMIN_ACL_COUNT),
 	traits: z.array(z.string()).max(100),
 	has_totp: z.boolean(),
+	has_password: z.boolean().describe('Whether the account has a password credential'),
+	claimed: z.boolean().describe('Whether the account has a sign-in credential or SSO identity'),
 	authenticator_types: z.array(Int32Type).max(10),
 	last_active_at: z.string().nullable(),
 	last_active_ip: z.string().nullable(),
@@ -579,6 +587,10 @@ export type AdminUserEmailUpdateRequest = z.infer<typeof AdminUserEmailUpdateReq
 
 export const AdminUserDeletionScheduleRequest = z.object({
 	days_until_deletion: DaysUntilDeletionType,
+	immediate: z
+		.boolean()
+		.optional()
+		.describe('Delete the account immediately. Self-hosted instances only; no deletion notice is sent and this cannot be undone'),
 	replace_pending_deletion_at: z.iso
 		.datetime()
 		.optional()

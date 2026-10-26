@@ -77,7 +77,7 @@
 	},
 	"password_reset": {
 		"subject": "Återställ ditt lösenord på {product_name}",
-		"body": "Hej {username},\n\nDu har begärt att återställa ditt lösenord på {product_name}. Använd länken nedan för att välja ett nytt lösenord:\n\n{resetUrl}\n\nOm du inte begärde detta kan du tryggt ignorera det här mejlet.\n\nDen här länken är giltig i 1 timme.\n\n– {product_name}-teamet"
+		"body": "Hej {username},\n\nDu har begärt att återställa ditt lösenord på {product_name}. Använd länken nedan för att välja ett nytt lösenord:\n\n{resetUrl}\n\n{ipAddress, select, null {} other {IP-adress: {ipAddress}\nPlats: {location}}}\n\nOm du inte begärde detta kan du tryggt ignorera det här mejlet.\n\nDen här länken är giltig i 1 timme.\n\n– {product_name}-teamet"
 	},
 	"report_received": {
 		"subject": "Vi har tagit emot din anmälan på {product_name}",

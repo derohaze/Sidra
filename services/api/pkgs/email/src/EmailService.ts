@@ -41,10 +41,13 @@ export class EmailService implements IEmailService {
 		username: string,
 		resetToken: string,
 		locale: string | null = null,
+		requestLocation?: {ipAddress: string; location: string},
 	): Promise<boolean> {
 		return this.sendTemplatedEmail(email, 'password_reset', locale, {
 			username,
 			resetUrl: `${this.config.appBaseUrl}/reset#token=${resetToken}`,
+			ipAddress: requestLocation?.ipAddress ?? null,
+			location: requestLocation?.location ?? '',
 		});
 	}
 

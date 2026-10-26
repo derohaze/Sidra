@@ -77,7 +77,7 @@
 	},
 	"password_reset": {
 		"subject": "Tilbakestill {product_name}-passordet ditt",
-		"body": "Hei {username},\n\nDu ba om å tilbakestille {product_name}-passordet ditt. Bruk lenken nedenfor for å angi et nytt passord:\n\n{resetUrl}\n\nHvis du ikke ba om dette, kan du trygt se bort fra denne e-posten.\n\nDenne lenken er gyldig i 1 time.\n\n– {product_name}-teamet"
+		"body": "Hei {username},\n\nDu ba om å tilbakestille {product_name}-passordet ditt. Bruk lenken nedenfor for å angi et nytt passord:\n\n{resetUrl}\n\n{ipAddress, select, null {} other {IP-adresse: {ipAddress}\nSted: {location}}}\n\nHvis du ikke ba om dette, kan du trygt se bort fra denne e-posten.\n\nDenne lenken er gyldig i 1 time.\n\n– {product_name}-teamet"
 	},
 	"report_received": {
 		"subject": "Vi har mottatt {product_name}-rapporten din",

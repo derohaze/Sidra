@@ -210,6 +210,7 @@ interface GuildNavigationVisibility {
 
 function useGuildNavigationVisibility(): GuildNavigationVisibility {
 	const communityActionsVisible = !RuntimeConfig.singleCommunityEnabled;
+	const discoveryVisible = RuntimeConfig.discoveryAvailable;
 	const sidraVisible = !RuntimeConfig.directMessagesDisabled;
 	const favoritesVisible = Accessibility.showFavorites;
 	const downloadVisible = !Platform.isElectron && !Platform.isPWA && !HiddenGuildListButtons.downloadButtonHidden;
@@ -219,12 +220,12 @@ function useGuildNavigationVisibility(): GuildNavigationVisibility {
 			Object.freeze({
 				sidraVisible,
 				favoritesVisible,
-				discoveryVisible: communityActionsVisible,
+				discoveryVisible,
 				addGuildVisible: communityActionsVisible,
 				downloadVisible,
 				helpVisible,
 			}),
-		[communityActionsVisible, downloadVisible, favoritesVisible, sidraVisible, helpVisible],
+		[communityActionsVisible, discoveryVisible, downloadVisible, favoritesVisible, sidraVisible, helpVisible],
 	);
 }
 

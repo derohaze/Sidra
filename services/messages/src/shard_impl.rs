@@ -17,11 +17,6 @@ use crate::types::{
 use crate::udt;
 use base64::prelude::{BASE64_STANDARD, Engine};
 use chrono::{DateTime, Utc};
-use sidra_common::time::{unix_millis, unix_seconds};
-use sidra_common::user_partial::{SIDRA_SYSTEM_USER_ID, UserPartialFields, sidra_system_user};
-use sidra_svc::shard::ShardService;
-use sidra_svc::transport::Transport;
-use sidra_svc::{postgres, postgres::BigIntBound, postgres::KeyPart};
 use futures::stream::{self, StreamExt};
 #[cfg(feature = "scylla")]
 use scylla::DeserializeRow;
@@ -32,6 +27,11 @@ use scylla::response::query_result::QueryRowsResult;
 #[cfg(feature = "scylla")]
 use scylla::statement::prepared::PreparedStatement;
 use serde::Deserialize;
+use sidra_common::time::{unix_millis, unix_seconds};
+use sidra_common::user_partial::{SIDRA_SYSTEM_USER_ID, UserPartialFields, sidra_system_user};
+use sidra_svc::shard::ShardService;
+use sidra_svc::transport::Transport;
+use sidra_svc::{postgres, postgres::BigIntBound, postgres::KeyPart};
 use std::collections::{HashMap, HashSet};
 #[cfg(feature = "scylla")]
 use std::sync::Arc;
@@ -396,6 +396,7 @@ struct ResponseBuildOptions {
     threads_mask: bool,
     excluded_types: Vec<i32>,
     attachment_decay: bool,
+    instance_name: String,
 }
 
 impl ResponseBuildOptions {
@@ -1069,7 +1070,8 @@ impl<T: Transport> MessagesShard<T> {
             })
             .chain(sources.values().filter_map(|(author_id, _)| *author_id))
             .collect::<HashSet<_>>();
-        self.load_user_partials(user_ids, users).await;
+        self.load_user_partials(user_ids, &options.instance_name, users)
+            .await;
         messages
             .iter()
             .filter(|message| {
@@ -1150,7 +1152,7 @@ impl<T: Transport> MessagesShard<T> {
         let reactions_future = self.fetch_reactions_for_messages(messages, options);
         let attachment_decay_future = self.fetch_attachment_decay(attachment_ids);
         let channel_mentions_future = self.resolve_channel_mentions(channel_ids, options);
-        let users_future = self.load_user_partials(user_ids, &mut users);
+        let users_future = self.load_user_partials(user_ids, &options.instance_name, &mut users);
         let (reactions, attachment_decay, channel_mentions, ()) = tokio::join!(
             reactions_future,
             attachment_decay_future,
@@ -1307,7 +1309,12 @@ impl<T: Transport> MessagesShard<T> {
             .await
     }
 
-    async fn load_user_partials(&self, user_ids: HashSet<i64>, users: &mut UserLookup) {
+    async fn load_user_partials(
+        &self,
+        user_ids: HashSet<i64>,
+        instance_name: &str,
+        users: &mut UserLookup,
+    ) {
         let mut missing = user_ids
             .into_iter()
             .filter(|user_id| users.requested.insert(*user_id))
@@ -1319,6 +1326,7 @@ impl<T: Transport> MessagesShard<T> {
         let payload = serde_json::json!({
             "op": "GetPartialsByIds",
             "user_ids": missing,
+            "instance_name": instance_name,
         });
         let payload_bytes = serde_json::to_vec(&payload).unwrap_or_default();
         let response = self
@@ -1411,7 +1419,7 @@ impl<T: Transport> MessagesShard<T> {
         context: &ResponseContext,
         include_referenced_message: bool,
     ) -> ApiMessageResponse {
-        let author = self.resolve_author(message, context);
+        let author = self.resolve_author(message, options, context);
         let storage_channel_id = attachment_storage_channel_id(message);
         let attachments = message
             .attachments
@@ -1546,13 +1554,18 @@ impl<T: Transport> MessagesShard<T> {
         }
     }
 
-    fn resolve_author(&self, message: &Message, context: &ResponseContext) -> ApiUserPartial {
+    fn resolve_author(
+        &self,
+        message: &Message,
+        options: &ResponseBuildOptions,
+        context: &ResponseContext,
+    ) -> ApiUserPartial {
         if let Some(author_id) = message.author_id {
             return context
                 .users
                 .get(&author_id)
                 .cloned()
-                .unwrap_or_else(|| deleted_user(author_id));
+                .unwrap_or_else(|| deleted_user(author_id, &options.instance_name));
         }
         if let (Some(webhook_id), Some(webhook_name)) =
             (message.webhook_id, message.webhook_name.clone())
@@ -1570,7 +1583,7 @@ impl<T: Transport> MessagesShard<T> {
                 mention_flags: None,
             };
         }
-        deleted_user(0)
+        deleted_user(0, &options.instance_name)
     }
 
     fn map_attachment(
@@ -2563,6 +2576,7 @@ impl<T: Transport> ShardService for MessagesShard<T> {
                 tts,
                 include_hidden,
                 threads_mask,
+                instance_name,
             } => {
                 let channel_id = parse_i64(&channel_id, "channel_id")?;
                 let message_id = parse_i64(&message_id, "message_id")?;
@@ -2592,6 +2606,7 @@ impl<T: Transport> ShardService for MessagesShard<T> {
                             include_hidden,
                             threads_mask,
                             excluded_types: Vec::new(),
+                            instance_name,
                         },
                     )
                     .await?;
@@ -2615,6 +2630,7 @@ impl<T: Transport> ShardService for MessagesShard<T> {
                 tts,
                 include_hidden,
                 threads_mask,
+                instance_name,
             } => {
                 let viewer_user_id = parse_i64(&viewer_user_id, "viewer_user_id")?;
                 let source_guild_id = source_guild_id
@@ -2641,6 +2657,7 @@ impl<T: Transport> ShardService for MessagesShard<T> {
                             include_hidden,
                             threads_mask,
                             excluded_types: Vec::new(),
+                            instance_name,
                         },
                     )
                     .await?;
@@ -2662,6 +2679,7 @@ impl<T: Transport> ShardService for MessagesShard<T> {
                 attachment_decay,
                 include_hidden,
                 threads_mask,
+                instance_name,
             } => {
                 let viewer_user_id = parse_i64(&viewer_user_id, "viewer_user_id")?;
                 let source_guild_id = source_guild_id
@@ -2688,6 +2706,7 @@ impl<T: Transport> ShardService for MessagesShard<T> {
                             include_hidden,
                             threads_mask,
                             excluded_types: Vec::new(),
+                            instance_name,
                         },
                     )
                     .await?;
@@ -2711,6 +2730,7 @@ impl<T: Transport> ShardService for MessagesShard<T> {
                 include_hidden,
                 threads_mask,
                 mut exclude_types,
+                instance_name,
             } => {
                 let channel_id = parse_i64(&channel_id, "channel_id")?;
                 if threads_mask && !exclude_types.contains(&MESSAGE_TYPE_THREAD_CREATED) {
@@ -2757,6 +2777,7 @@ impl<T: Transport> ShardService for MessagesShard<T> {
                             include_hidden,
                             threads_mask,
                             excluded_types: exclude_types,
+                            instance_name,
                         },
                     )
                     .await?;
@@ -3151,9 +3172,9 @@ fn map_user_partial(partial: UserPartialServiceResponse) -> ApiUserPartial {
     })
 }
 
-fn deleted_user(user_id: i64) -> ApiUserPartial {
+fn deleted_user(user_id: i64, instance_name: &str) -> ApiUserPartial {
     if user_id == SIDRA_SYSTEM_USER_ID {
-        return sidra_system_user();
+        return sidra_system_user(instance_name.to_owned());
     }
     ApiUserPartial {
         id: user_id.to_string(),
@@ -3663,14 +3684,14 @@ impl From<MessageDbRow> for Message {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
     use sidra_svc::transport::{
         InMemoryTransport, TransportMessage, TransportSubscriber, reply_message,
     };
-    use serde_json::json;
 
     #[test]
     fn missing_id_zero_fallback_is_sidra_system_user() {
-        let mapped = deleted_user(0);
+        let mapped = deleted_user(0, "Sidra");
 
         assert_eq!(mapped.id, "0");
         assert_eq!(mapped.username, "Sidra");
@@ -3681,7 +3702,7 @@ mod tests {
 
     #[test]
     fn missing_regular_user_fallback_is_not_bot_or_system() {
-        let mapped = deleted_user(42);
+        let mapped = deleted_user(42, "Sidra");
 
         assert_eq!(mapped.id, "42");
         assert_eq!(mapped.username, DELETED_USER_USERNAME);
@@ -4094,6 +4115,7 @@ mod tests {
             threads_mask: false,
             excluded_types: Vec::new(),
             attachment_decay: true,
+            instance_name: "Sidra".to_owned(),
         }
     }
 

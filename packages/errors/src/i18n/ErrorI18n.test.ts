@@ -72,4 +72,29 @@ describe('ErrorI18n', () => {
 			expect(consoleWarnSpy).not.toHaveBeenCalled();
 		});
 	});
+	describe('account access errors', () => {
+		it('explains that two-factor authentication is already enabled', () => {
+			expect(getErrorMessageUnsafe('TWO_FA_ALREADY_ENABLED', 'en-US')).toBe(
+				'Two-factor authentication is already enabled.',
+			);
+		});
+
+		it('uses the reason for the SSO requirement message', () => {
+			expect(getErrorMessageUnsafe('SSO_REQUIRED', 'en-US', {reason: 'managed_credentials'})).toContain(
+				'Your SSO provider manages your email and password',
+			);
+			expect(getErrorMessageUnsafe('SSO_REQUIRED', 'en-US', {reason: 'no_account'})).toContain(
+				"there's no account for you yet",
+			);
+			expect(getErrorMessageUnsafe('SSO_REQUIRED', 'en-US', {reason: 'sign_in'})).toContain(
+				'Sign in with the SSO button',
+			);
+		});
+
+		it('explains that friend requests are disabled on this instance', () => {
+			expect(getErrorMessageUnsafe('FRIENDS_DISABLED', 'en-US')).toBe(
+				'Friend requests are disabled on this instance.',
+			);
+		});
+	});
 });

@@ -8011,7 +8011,7 @@ msgstr "アカウントを登録して、2段階認証やパスキーなどの�
 #. Plutonium page note under disabled buttons for unclaimed accounts. premiumProductName is the paid tier name.
 #: src/features/premium/components/plutonium_page/PlutoniumPageMessages.ts
 msgid "Claim your account to buy {premiumProductName}."
-msgstr "アカウントを請求して {premiumProductName} を購入してください。"
+msgstr "{premiumProductName}を購入するには、アカウントを登録してください。"
 
 #. Note in the gift purchase dialog for unclaimed accounts.
 #: src/features/premium/components/modals/GiftPlutoniumModal.tsx
@@ -14866,7 +14866,7 @@ msgstr "不適切なコンテンツのフィルター設定"
 #. Short label in the app layout discovery guild header.
 #: src/features/app/components/layout/DiscoveryGuildHeader.tsx
 msgid "Explore"
-msgstr "見つける"
+msgstr "探索"
 
 #. Short label in the sidebar navigation discovery button.
 #: src/features/app/components/layout/sidebar_nav/DiscoveryButton.tsx
@@ -17225,10 +17225,10 @@ msgstr "{tokenLabel}の16進数値"
 msgid "Hey {displayName}, claim your account to prevent losing access."
 msgstr "{displayName}さん、アカウントを登録してアクセス権を失わないようにしましょう。"
 
-#. Nagbar warning shown when the current user still needs to verify email. displayName is the user display name.
+#. Nagbar warning shown when the current user still needs to verify email. A verification email is sent when the account is created. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
-msgid "Hey {displayName}, please verify your email address."
-msgstr "{displayName}さん、メールアドレスの確認をお願いします。"
+msgid "Hey {displayName}, check your inbox for the email we sent to verify your address."
+msgstr "{displayName}さん、アドレス確認のためにお送りしたメールをご確認ください。"
 
 #. Nagbar warning shown when emails to the current user address bounce, so the address cannot be verified. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
@@ -29039,6 +29039,7 @@ msgstr "画面共有に失敗しましたが、すべてのキャプチャパス
 msgid "Screen sharing failed, but {productName} could not confirm that every capture path stopped. Stop sharing or disconnect from the call before continuing."
 msgstr "画面共有に失敗しましたが、{productName} がすべてのキャプチャ パスを停止したことを確認できませんでした。続行する前に、共有を停止するか、通話から切断してください。"
 
+
 #. Body of the screen-share-unsupported modal. Mentions specific browsers and OSes; keep all proper nouns intact.
 #: src/features/voice/components/alerts/ScreenShareUnsupportedModal.tsx
 msgid "Screen sharing is not supported on this device or browser. This feature requires a desktop browser that supports screen sharing, such as Chrome, Firefox, or Edge on Windows, macOS, or Linux."
@@ -29951,11 +29952,6 @@ msgstr "TTSメッセージを送信"
 #: src/features/moderation/components/report/ReportStepEmail.tsx
 msgid "Send verification code"
 msgstr "認証コードを送信"
-
-#. Button label on prompts that ask the user to verify their email, such as the add friend form. Sends a verification email right away. Keep it concise.
-#: src/features/auth/hooks/useVerifyEmailAction.tsx
-msgid "Send verification email"
-msgstr "確認メールを送信"
 
 #. Accessible label and tooltip for the send button after recording a voice message.
 #. Keyboard shortcut action label that opens the desktop voice message composer.
@@ -41125,3 +41121,20 @@ msgstr "ウェブフック"
 #: src/features/voice/utils/ScreenShareCodecPolicy.ts:32
 msgid "Your GPU encodes this in hardware."
 msgstr "お使いのGPUはこれをハードウェアでエンコードします。"
+
+msgid "Blocked messages"
+msgstr "ブロックしたメッセージ"
+
+msgid "Hide messages from blocked users"
+msgstr "ブロックしたユーザーのメッセージを非表示"
+
+msgid "Messages from people you've blocked don't show up in channels at all"
+msgstr "ブロックした人のメッセージはチャンネルに一切表示されません"
+
+msgid "Edit your profile"
+msgstr "プロフィールを編集"
+
+#. Button label on prompts that ask the user to verify their email, such as the add friend form. A verification email was already sent when the account was created, so this sends another one. Keep it concise.
+#: src/features/auth/hooks/useVerifyEmailAction.tsx
+msgid "Resend verification email"
+msgstr "確認メールを再送信"

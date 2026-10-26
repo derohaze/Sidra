@@ -21,6 +21,14 @@ function areRequiredEntriesPresent(required: Array<string> | undefined, availabl
 	return true;
 }
 
+function areRequiredTraitsPresent(required: Array<string> | undefined, available: Set<string>): boolean {
+	if (!required || required.length === 0) {
+		return true;
+	}
+	const normalized = new Set(Array.from(available, (trait) => trait.toLowerCase()));
+	return required.every((trait) => normalized.has(trait.toLowerCase()));
+}
+
 function shouldApplyLimitForContext(
 	scope: LimitScope,
 	evaluationContext: EvaluationContext,
@@ -56,7 +64,7 @@ export function ruleMatches(filters: LimitFilter | undefined, ctx: LimitMatchCon
 	if (!filters) {
 		return true;
 	}
-	if (!areRequiredEntriesPresent(filters.traits, ctx.traits)) {
+	if (!areRequiredTraitsPresent(filters.traits, ctx.traits)) {
 		return false;
 	}
 	if (!areRequiredEntriesPresent(filters.guildFeatures, ctx.guildFeatures)) {

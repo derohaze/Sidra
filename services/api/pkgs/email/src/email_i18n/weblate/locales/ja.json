@@ -77,7 +77,7 @@
 	},
 	"password_reset": {
 		"subject": "{product_name}のパスワードをリセット",
-		"body": "こんにちは、{username}さん\n\n{product_name}のパスワードリセットをリクエストされました。以下のリンクを使用して新しいパスワードを設定してください。\n\n{resetUrl}\n\nご自身でリクエストしていない場合は、このメールを無視して問題ありません。\n\nこのリンクは1時間有効です。\n\n– {product_name}チーム"
+		"body": "こんにちは、{username}さん\n\n{product_name}のパスワードリセットをリクエストされました。以下のリンクを使用して新しいパスワードを設定してください。\n\n{resetUrl}\n\n{ipAddress, select, null {} other {IPアドレス: {ipAddress}\n場所: {location}}}\n\nご自身でリクエストしていない場合は、このメールを無視して問題ありません。\n\nこのリンクは1時間有効です。\n\n– {product_name}チーム"
 	},
 	"report_received": {
 		"subject": "{product_name}への報告を受け付けました",

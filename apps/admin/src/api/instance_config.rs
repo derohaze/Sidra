@@ -23,10 +23,10 @@ impl AdminApiClient {
     pub async fn get_instance_account_identity(&self) -> ApiResult<AccountIdentitySettings> {
         let discovery: InstanceAccountIdentityDiscovery =
             self.get("/.well-known/sidra", None).await?;
-        let mode = discovery.features.account_identity;
         Ok(AccountIdentitySettings {
-            mode,
+            mode: discovery.features.account_identity,
             tag_style: discovery.features.tag_style,
+            emails_enabled: discovery.features.emails_enabled,
         })
     }
 

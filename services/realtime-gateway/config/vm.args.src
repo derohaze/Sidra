@@ -16,6 +16,12 @@
 +zdbbl 32768
 +MBacul 0
 +MBramv true
++MHas ageffcbf
++MBas ageffcbf
++MEas ageffcbf
++MHlmbcs 512
++MBlmbcs 512
++MElmbcs 512
 +hms 233
 +hmbs 46422
 -kernel logger_level warning

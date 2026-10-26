@@ -23,8 +23,8 @@ Both routes require the [ACL](/admin-api/#acl-evaluation) `guild:lookup`.
 | discovery<sup>1</sup> | Instance-wide | Discovery metadata written onto the guild documents of approved listings |
 | channel_messages<sup>2</sup> | One guild | Messages of every channel and thread in one guild, requiring `guild_id` |
 | guild_members<sup>3</sup> | One guild | Members of one guild, requiring `guild_id` |
-| favorite_memes<sup>4</sup> | One user | Favourited [memes](/http-api/memes/) of one user, requiring `user_id` |
-| threads<sup>5</sup> | One guild | Threads of one guild, backing [Search threads](/http-api/threads/#search-threads), requiring `guild_id` |
+| threads<sup>4</sup> | One guild | Threads of one guild, backing [Search threads](/http-api/threads/#search-threads), requiring `guild_id` |
+| all<sup>5</sup> | Instance-wide | Every supported index, including messages in every channel, thread and DM |
 
 <sup>1</sup> Refreshes the description, category, primary language and tags of approved discovery listings without removing guilds from search
 
@@ -32,9 +32,9 @@ Both routes require the [ACL](/admin-api/#acl-evaluation) `guild:lookup`.
 
 <sup>3</sup> Clears the guild's member index first and updates `members_indexed_at` on completion
 
-<sup>4</sup> Rebuilding this index is not supported. The request is accepted, but the job fails without reporting progress
+<sup>4</sup> [Search threads](/http-api/threads/#search-threads) returns 202 for the guild until the rebuild completes
 
-<sup>5</sup> [Search threads](/http-api/threads/#search-threads) returns 202 for the guild until the rebuild completes
+<sup>5</sup> Rebuilds each index in sequence. Only one `all` rebuild runs at a time; a new request while one is active returns its job ID. Messages are rebuilt directly from stored channel history.
 
 Every instance-wide name other than `discovery` deletes its documents before the first batch is written, so search over that index is incomplete for the whole run.
 
@@ -78,6 +78,7 @@ Progress for one queued rebuild. The object shape is selected by `status`.
 | --- | --- | --- |
 | status | string | One of `in_progress`, `completed`, or `failed` |
 | index_type | string | The [search index name](#search-index-names) being rebuilt |
+| phase? | string | For `all`, the index or `messages` phase in progress, or `queued` before it starts |
 | total?<sup>1</sup> | number | The number of documents expected, present while the rebuild reports progress and once it completes |
 | indexed?<sup>2</sup> | number | The number of documents written so far |
 | started_at?<sup>3</sup> | ISO8601 timestamp | The time the rebuild last reported progress |
@@ -85,9 +86,9 @@ Progress for one queued rebuild. The object shape is selected by `status`.
 | failed_at? | ISO8601 timestamp | The time the rebuild failed, present only when `status` is `failed` |
 | error? | string | The failure text, present only when `status` is `failed` |
 
-<sup>1</sup> `total` is the same value as `indexed` while the rebuild runs and becomes the real total on completion. The `discovery` rebuild reports the approved listing count from its first batch onwards
+<sup>1</sup> For individual indexes, `total` is the same value as `indexed` while the rebuild runs and becomes the real total on completion. In the `all` guild, thread and message phases it counts guilds or channels; `discovery` reports the approved listing count from its first batch onwards
 
-<sup>2</sup> Each document the rebuild writes counts as one. A `channel_messages` rebuild counts the channels it queued
+<sup>2</sup> Each document the rebuild writes counts as one. A `channel_messages` rebuild counts the channels it queued. The `all` guild, thread and message phases report completed guilds or channels
 
 <sup>3</sup> Rewritten on every progress report, so its value moves forward while the rebuild runs
 
@@ -124,24 +125,22 @@ Every field is optional. Sidra reads an absent or empty body as an empty object,
 | Field | Type | Description |
 | --- | --- | --- |
 | guild_id?<sup>1</sup> | snowflake | The ID of the guild whose documents in the index are rebuilt |
-| user_id?<sup>2</sup> | snowflake | The ID of the user whose documents in the index are rebuilt |
 
 <sup>1</sup> Required by `channel_messages`, `guild_members`, and `threads`. Every other index name ignores it
 
-<sup>2</sup> Required by `favorite_memes`. Every other index name ignores it
-
-Sidra records both values on the audit entry whenever they are supplied, including on an index name that ignores them.
+The body may be empty for an instance-wide rebuild. SIDRA records `guild_id` on the audit entry when it is supplied.
 
 ### Response
 
 | Status | Body | Condition |
 | --- | --- | --- |
-| 200 | [search index refresh](#search-index-refresh-object) object | The rebuild was queued |
+| 200 | [search index refresh](#search-index-refresh-object) object | The rebuild was queued, or an `all` rebuild is already running |
 | 400 | [error response](/admin-api/#error-response) | `INVALID_FORM_BODY` because the scope ID the index name requires is missing, or the body is not parseable JSON |
+| 403 | [error response](/admin-api/#error-response) | `FEATURE_TEMPORARILY_DISABLED` when `all` is requested without a message search backend |
 | 403 | [error response](/admin-api/#error-response) | `MISSING_PERMISSIONS` without `admin:authenticate`, or `MISSING_ACL` without `guild:lookup` |
 | 500 | [error response](/admin-api/#error-response) | The job could not be queued |
 
-A missing scope ID names `guild_id` or `user_id` in `errors`. Sidra queues no job and records no audit entry for that failure.
+A missing guild ID is named as `guild_id` in `errors`. SIDRA queues no job and records no audit entry for that failure.
 
 :::caution[The rebuild runs after the response]
 Search results over the named index can be incomplete until the rebuild finishes.
@@ -153,7 +152,7 @@ A guild-scoped rebuild for an unknown guild produces an empty index.
 
 A failed rebuild is not retried automatically.
 
-Sidra records one Admin audit entry with the action `queue_refresh_index`, the target type `search_index`, and the target ID `0`. Its metadata has `index_type`, `job_id`, and whichever of `guild_id` and `user_id` the request supplied. Sidra emits no Gateway Dispatch.
+SIDRA records one Admin audit entry with the action `queue_refresh_index`, the target type `search_index`, and the target ID `0`. Its metadata has `index_type`, `job_id`, and `guild_id` when supplied. A duplicate `all` request returns the running job ID and records `already_running` in the audit metadata. SIDRA emits no Gateway Dispatch.
 
 ### Rate limit
 

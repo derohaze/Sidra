@@ -479,6 +479,28 @@ export class StoreEntitlementService {
 		}
 	}
 
+	async stopGooglePlayRenewals(userId: UserID): Promise<void> {
+		try {
+			const rows = await this.listGooglePlaySubscriptionsToStop(userId);
+			for (const row of rows) {
+				try {
+					await this.deps.googlePlayClient.cancelSubscription(
+						row.app_id,
+						row.store_reference,
+						'USER_REQUESTED_STOP_RENEWALS',
+					);
+				} catch (error) {
+					Logger.warn(
+						{error, userId: userId.toString(), storeKey: redactStoreKey(row.store_key)},
+						'Failed to stop Google Play renewal after a long gift redemption',
+					);
+				}
+			}
+		} catch (error) {
+			Logger.warn({error, userId: userId.toString()}, 'Failed to stop Google Play renewals after a long gift redemption');
+		}
+	}
+
 	async revokeForBannedUser(userId: UserID): Promise<void> {
 		try {
 			const rows = await this.listGooglePlaySubscriptionsToStop(userId);

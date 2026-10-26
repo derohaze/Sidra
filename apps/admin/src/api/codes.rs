@@ -9,7 +9,7 @@ impl AdminApiClient {
     pub async fn generate_gift_codes(
         &self,
         count: u32,
-        duration_type: generated_types::GiftCodeDurationTypeSchema,
+        duration_type: generated_types::GenerateGiftCodesRequestDurationType,
         duration_quantity: u32,
     ) -> ApiResult<CodesResponse> {
         let body = generated_types::GenerateGiftCodesRequest {

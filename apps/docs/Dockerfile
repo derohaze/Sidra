@@ -9,6 +9,9 @@ RUN npm install -g pnpm@11.27.0
 
 FROM base AS deploy
 
+ENV SIDRA_DOCS_ENDPOINT=https://docs.onsidra.com
+ENV SIDRA_DOCS_SEARCH_INDEXING=true
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
 		build-essential \
 		gcc \
@@ -61,6 +64,8 @@ ENV NODE_ENV=production
 ENV NODE_OPTIONS="--enable-source-maps"
 ENV NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
 ENV BUILD_VERSION=${BUILD_VERSION}
+ENV SIDRA_DOCS_ENDPOINT=https://docs.onsidra.com
+ENV SIDRA_DOCS_SEARCH_INDEXING=true
 
 USER 65532:65532
 

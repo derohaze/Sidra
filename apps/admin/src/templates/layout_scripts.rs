@@ -310,6 +310,7 @@ pub const HTMX_FLASH_SCRIPT: &str = r#"
 
 	var activeToast = null;
 	var hideTimer = 0;
+	var fieldErrorSequence = 0;
 
 	function palette(level) {
 		if (level === 'success') {
@@ -387,6 +388,15 @@ pub const HTMX_FLASH_SCRIPT: &str = r#"
 				}, 160);
 			}, options.duration || 5000);
 		}
+	}
+
+	function hideToast() {
+		if (hideTimer) {
+			window.clearTimeout(hideTimer);
+			hideTimer = 0;
+		}
+		if (activeToast) activeToast.remove();
+		activeToast = null;
 	}
 
 	function requestVerb(detail) {
@@ -508,11 +518,92 @@ pub const HTMX_FLASH_SCRIPT: &str = r#"
 			var parsed = JSON.parse(raw);
 			return {
 				level: parsed && parsed.level ? String(parsed.level) : 'info',
-				message: parsed && parsed.message ? String(parsed.message) : ''
+				message: parsed && parsed.message ? String(parsed.message) : '',
+				field: parsed && parsed.field ? String(parsed.field) : '',
+				fieldMessage: parsed && parsed.field_message ? String(parsed.field_message) : ''
 			};
 		} catch (error) {
 			return null;
 		}
+	}
+
+	function requestForm(detail) {
+		var elt = mutationElement(detail);
+		return elt && elt.closest ? elt.closest('form') : null;
+	}
+
+	function clearFieldErrors(detail) {
+		var form = requestForm(detail);
+		if (!form) return;
+		Array.prototype.forEach.call(form.querySelectorAll('[data-sidra-admin-field-error="true"]'), function (error) {
+			var field = error.previousElementSibling;
+			if (field && field.getAttribute('data-sidra-admin-field-invalid') === 'true') {
+				var previous = error.getAttribute('data-previous-describedby');
+				if (previous) field.setAttribute('aria-describedby', previous);
+				else field.removeAttribute('aria-describedby');
+				field.removeAttribute('aria-invalid');
+				field.removeAttribute('data-sidra-admin-field-invalid');
+			}
+			error.remove();
+		});
+	}
+
+	function clearFlashBanner() {
+		var container = document.getElementById('flash-container');
+		if (container) container.innerHTML = '';
+	}
+
+	function normalizedField(value) {
+		return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+	}
+
+	function fieldForApiError(form, path) {
+		var normalizedPath = normalizedField(path);
+		var parts = String(path || '').split(/[.\[\]]+/).filter(Boolean);
+		var leaf = normalizedField(parts.length ? parts[parts.length - 1] : path);
+		var exact = [];
+		var leafMatches = [];
+		if (!form || !form.elements) return null;
+		Array.prototype.forEach.call(form.elements, function (control) {
+			if (!control || !control.getAttribute || control.type === 'hidden') return;
+			var values = [control.getAttribute('data-api-field'), control.id, control.name]
+				.filter(Boolean).map(normalizedField);
+			if (values.indexOf(normalizedPath) >= 0) exact.push(control);
+			else if (leaf && values.indexOf(leaf) >= 0) leafMatches.push(control);
+		});
+		if (exact.length === 1) return exact[0];
+		return exact.length === 0 && leafMatches.length === 1 ? leafMatches[0] : null;
+	}
+
+	function showFieldError(toast, detail) {
+		if (!toast || !toast.field || !toast.fieldMessage) return false;
+		var form = requestForm(detail);
+		var field = fieldForApiError(form, toast.field);
+		if (!field || !field.parentNode) return false;
+		var error = document.createElement('div');
+		error.setAttribute('data-sidra-admin-field-error', 'true');
+		error.setAttribute('role', 'alert');
+		error.id = 'sidra-admin-field-error-' + (++fieldErrorSequence);
+		error.className = 'mt-1 text-xs text-red-600';
+		error.textContent = toast.fieldMessage;
+		error.setAttribute('data-previous-describedby', field.getAttribute('aria-describedby') || '');
+		var describedBy = (field.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+		describedBy.push(error.id);
+		field.setAttribute('aria-describedby', describedBy.join(' '));
+		field.setAttribute('aria-invalid', 'true');
+		field.setAttribute('data-sidra-admin-field-invalid', 'true');
+		field.insertAdjacentElement('afterend', error);
+		window.setTimeout(function () { field.focus(); }, 0);
+		return true;
+	}
+
+	function showResult(toast, detail) {
+		if (showFieldError(toast, detail)) {
+			if (!toast.message || toast.message === toast.fieldMessage) hideToast();
+			else showToast(toast.level, toast.message);
+			return;
+		}
+		showToast(toast.level, toast.message || toast.fieldMessage);
 	}
 
 	function refreshAfterSuccess(detail, level) {
@@ -536,6 +627,8 @@ pub const HTMX_FLASH_SCRIPT: &str = r#"
 
 	document.addEventListener('htmx:beforeRequest', function (event) {
 		if (!isMutation(event.detail)) return;
+		clearFlashBanner();
+		clearFieldErrors(event.detail);
 		showToast('info', 'Working...', {persist: true});
 	}, true);
 
@@ -552,7 +645,7 @@ pub const HTMX_FLASH_SCRIPT: &str = r#"
 		event.detail.shouldSwap = false;
 		event.detail.isError = false;
 		markToastHandled(event.detail);
-		showToast(parsed.level, parsed.message);
+		showResult(parsed, event.detail);
 		refreshAfterSuccess(event.detail, parsed.level);
 	}, true);
 
@@ -562,7 +655,7 @@ pub const HTMX_FLASH_SCRIPT: &str = r#"
 		var xhr = event.detail.xhr;
 		var serverToast = parseAdminToastHeader(xhr);
 		if (serverToast) {
-			showToast(serverToast.level, serverToast.message);
+			showResult(serverToast, event.detail);
 			markToastHandled(event.detail);
 			refreshAfterSuccess(event.detail, serverToast.level);
 			return;

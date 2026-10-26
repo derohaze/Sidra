@@ -15,12 +15,19 @@ import {
 import {threadsRequest} from '@app/api/channel/tests/ThreadTestUtils';
 import {clearChannelThreadsTaintCacheForTesting} from '@app/api/experiment/ChannelThreadsGate';
 import {EmbedService} from '@app/api/infrastructure/EmbedService';
+import {
+	getGuildRepository,
+	getLimitConfigService,
+	getUserRepository,
+} from '@app/api/middleware/ServiceSingletons';
 import {ensureSessionStarted, sendMessage} from '@app/api/message/tests/MessageTestUtils';
 import {ReportRepository} from '@app/api/report/ReportRepository';
 import {type ApiTestHarness, createApiTestHarness} from '@app/api/test/ApiTestHarness';
 import {APIErrorCodes} from '@sidra/constants/src/ApiErrorCodes';
 import {ChannelTypes} from '@sidra/constants/src/ChannelConstants';
+import {GuildExplicitContentFilterTypes} from '@sidra/constants/src/GuildConstants';
 import type {ChannelResponse} from '@sidra/schema/src/domains/channel/ChannelSchemas';
+import type {GuildResponse} from '@sidra/schema/src/domains/guild/GuildResponseSchemas';
 import type {StartForumThreadResponse} from '@sidra/schema/src/domains/channel/ForumRequestSchemas';
 import type {ThreadChannelResponse} from '@sidra/schema/src/domains/channel/ThreadRequestSchemas';
 import type {MessageResponse} from '@sidra/schema/src/domains/message/MessageResponseSchemas';
@@ -30,6 +37,7 @@ interface Setup {
 	owner: TestAccount;
 	member: TestAccount;
 	guildId: string;
+	guild: GuildResponse;
 	sfwChannelId: string;
 	nsfwChannelId: string;
 }
@@ -66,7 +74,7 @@ describe('thread nsfw scope', () => {
 		await acceptInvite(harness, member.token, invite.code);
 		await ensureSessionStarted(harness, owner.token);
 		await ensureSessionStarted(harness, member.token);
-		return {owner, member, guildId: guild.id, sfwChannelId: sfw.id, nsfwChannelId: nsfw.id};
+		return {owner, member, guildId: guild.id, guild, sfwChannelId: sfw.id, nsfwChannelId: nsfw.id};
 	}
 
 	function startThread(token: string, channelId: string) {
@@ -103,6 +111,21 @@ describe('thread nsfw scope', () => {
 		await post(s.owner.token, sfwThread.id, {content: 'see https://example.com/b'});
 		expect(scope.mock.calls.at(-1)?.[0].channel?.id.toString()).toBe(s.sfwChannelId);
 		expect(scope.mock.calls.at(-1)?.[0].channel?.isNsfw).toBe(false);
+	});
+
+	it('flags uploads that are allowed in non-mature guilds for viewer filtering', async () => {
+		const s = await setup();
+		const contentService = new MessageContentService(
+			getUserRepository(),
+			getGuildRepository(),
+			getLimitConfigService(),
+		);
+		const guild = {
+			...s.guild,
+			explicit_content_filter: GuildExplicitContentFilterTypes.DISABLED,
+		};
+
+		expect(contentService.attachmentNsfwMode({guild})).toBe('flag');
 	});
 
 	it('accepts nsfw forwards into a thread only under an nsfw parent', async () => {

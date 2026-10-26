@@ -7,8 +7,9 @@ use crate::{
         CAPTCHA_COST_RANGE, CAPTCHA_MAX_COUNTER_RANGE, CaptchaConfigResponse,
         DOMAIN_MIGRATION_DEFAULT_SALT, DomainMigrationConfigResponse,
         EXPERIMENT_MAX_ROLLOUT_COUNTRY_CODES, EXPERIMENT_MAX_TARGETED_USERS,
-        ExperimentDeliveryConfigResponse, GatewayRolloutConfigResponse, InstanceConfigResponse,
-        InstanceIntegrationsResponse, InstanceMediaResponse, InstancePolicyResponse,
+        ExperimentDeliveryConfigResponse, GatewayRolloutConfigResponse,
+        InstanceAccountsConfigResponse, InstanceConfigResponse, InstanceIntegrationsResponse,
+        InstanceMediaResponse, InstanceNoticeResponse, InstancePolicyResponse,
         InstanceRegistrationResponse, LimitConfigResponse, PremiumMode, PushRelayConfigResponse,
         RegistrationUrlResponse, SsoConfigResponse, TagStyle, VOICE_P2P_DEFAULT_SALT,
         VOICE_P2P_MAX_PARTICIPANTS_RANGE, VoiceP2pConfigResponse,
@@ -19,9 +20,9 @@ use crate::{
         components::{
             badge::{BadgeVariant, badge},
             form::{
-                FORM_INPUT_CLASS, checkbox, csrf_input, danger_button, form_actions,
-                form_field_group, secondary_button_link, select_input, submit_button, text_input,
-                textarea_input,
+                FORM_INPUT_CLASS, FORM_TEXTAREA_CLASS, checkbox, csrf_input, danger_button,
+                form_actions, form_field_group, secondary_button_link, select_input, submit_button,
+                text_input, textarea_input,
             },
             page_container::page_header,
             section_card::{section_card_simple, section_card_with_description},
@@ -131,6 +132,7 @@ pub fn instance_config_page(
                     html! {
                         @if instance_config.self_hosted {
                             (account_identity_section(&instance_config.account_identity))
+                            (account_lifecycle_section(base, csrf_token, &instance_config.accounts))
                         }
                         (registration_config_section(
                             config,
@@ -147,6 +149,13 @@ pub fn instance_config_page(
                     "A proof-of-work check on sign-up, login, password reset and a few other abuse-prone actions.",
                     html! {
                         (captcha_section(base, csrf_token, &instance_config.captcha))
+                    },
+                ))
+                (config_group(
+                    "Announcements",
+                    "A short notice shown to everyone on this instance, such as planned maintenance.",
+                    html! {
+                        (notice_section(base, csrf_token, instance_config.notice.as_ref()))
                     },
                 ))
                 @if instance_config.self_hosted {
@@ -282,12 +291,36 @@ fn policy_config_section(
             div class="space-y-8" {
                 (single_community_form(base, csrf_token, policy))
                 (direct_messages_form(base, csrf_token, policy))
+                (personal_notes_form(base, csrf_token, policy))
                 (premium_mode_form(base, csrf_token, policy, premium_name, billing_enabled))
                 (community_creation_form(base, csrf_token, policy))
                 (services_form(base, csrf_token, policy))
             }
         },
     )
+}
+
+fn personal_notes_form(base: &str, csrf_token: &str, policy: &InstancePolicyResponse) -> Markup {
+    html! {
+        div class="space-y-4 border-t border-neutral-200 pt-6" {
+            h3 class="text-sm font-semibold text-neutral-900" { "Personal notes" }
+            form method="post" action={(base) "/instance-config?action=update_policy"} {
+                (csrf_input(csrf_token))
+                div class="space-y-4" {
+                    (select_input("policy_personal_notes_enabled", "Personal notes", &[
+                        ("true", "Enabled"),
+                        ("false", "Disabled"),
+                    ], if policy.personal_notes_enabled { "true" } else { "false" }))
+                    p class="text-xs text-neutral-500" {
+                        "Personal notes are private messages to yourself. Disabling this hides the channel and blocks API access."
+                    }
+                    (form_actions(html! {
+                        (submit_button("Save personal notes policy"))
+                    }))
+                }
+            }
+        }
+    }
 }
 
 fn single_community_form(base: &str, csrf_token: &str, policy: &InstancePolicyResponse) -> Markup {
@@ -349,25 +382,43 @@ fn direct_messages_form(base: &str, csrf_token: &str, policy: &InstancePolicyRes
             @if policy.direct_messages_locked {
                 p class="text-sm text-neutral-500" {
                     @if policy.direct_messages_disabled {
-                        "Direct messages and friends are disabled and locked for this instance."
+                        "Direct messages are disabled and locked for this instance."
                     } @else {
-                        "Direct messages and friends are enabled and locked for this instance."
+                        "Direct messages are enabled and locked for this instance."
+                    }
+                }
+                form method="post" action={(base) "/instance-config?action=update_policy"} {
+                    (csrf_input(csrf_token))
+                    div class="space-y-4" {
+                        (select_input("policy_friends_disabled", "Friend requests", &[
+                            ("false", "Enabled"),
+                            ("true", "Disabled"),
+                        ], if policy.friends_disabled { "true" } else { "false" }))
+                        p class="text-xs text-neutral-500" {
+                            "Disabling friend requests keeps existing friendships listed. Direct messages remain governed by their separate setting."
+                        }
+                        (form_actions(html! {
+                            (submit_button("Save friend request policy"))
+                        }))
                     }
                 }
             } @else {
                 form method="post" action={(base) "/instance-config?action=update_policy"} {
                     (csrf_input(csrf_token))
                     div class="space-y-4" {
-                        (select_input("policy_direct_messages_disabled", "Direct messages & friends", &[
+                        (select_input("policy_direct_messages_disabled", "Direct messages", &[
                             ("false", "Enabled"),
                             ("true", "Disabled"),
                         ], if policy.direct_messages_disabled { "true" } else { "false" }))
+                        (select_input("policy_friends_disabled", "Friend requests", &[
+                            ("false", "Enabled"),
+                            ("true", "Disabled"),
+                        ], if policy.friends_disabled { "true" } else { "false" }))
                         p class="text-xs text-neutral-500" {
-                            "Re-enabling direct messages after they have been disabled locks this \
-                             setting permanently."
+                            "Turning off direct messages prevents new private conversations. Turning off friend requests blocks new requests while preserving existing friendships. Re-enabling direct messages after they have been disabled locks that setting permanently."
                         }
                         (form_actions(html! {
-                            (submit_button("Save direct message policy"))
+                            (submit_button("Save messaging policy"))
                         }))
                     }
                 }
@@ -611,6 +662,127 @@ fn account_identity_section(account_identity: &AccountIdentityConfigResponse) ->
     )
 }
 
+fn account_lifecycle_section(
+    base: &str,
+    csrf_token: &str,
+    accounts: &InstanceAccountsConfigResponse,
+) -> Markup {
+    section_card_with_description(
+        "Inactive accounts",
+        "Choose when an account that has not been used should receive a deletion warning.",
+        html! {
+            form method="post" action={(base) "/instance-config?action=update_accounts"} {
+                (csrf_input(csrf_token))
+                div class="space-y-4" {
+                    (number_field(
+                        "accounts_inactivity_deletion_threshold_days",
+                        "Days without activity before warning",
+                        &accounts.inactivity_deletion_threshold_days.to_string(),
+                        Some(1),
+                        Some(3650),
+                        "1",
+                        Some("If the account remains inactive after the warning, deletion is scheduled after the 30-day grace period."),
+                    ))
+                    (form_actions(html! {
+                        (submit_button("Save Inactive Account Settings"))
+                    }))
+                }
+            }
+        },
+    )
+}
+
+fn notice_datetime_local(value: Option<&str>) -> String {
+    value
+        .and_then(|iso| {
+            time::OffsetDateTime::parse(iso, &time::format_description::well_known::Rfc3339).ok()
+        })
+        .map(|dt| {
+            format!(
+                "{:04}-{:02}-{:02}T{:02}:{:02}",
+                dt.year(),
+                dt.month() as u8,
+                dt.day(),
+                dt.hour(),
+                dt.minute()
+            )
+        })
+        .unwrap_or_default()
+}
+
+fn notice_section(base: &str, csrf_token: &str, notice: Option<&InstanceNoticeResponse>) -> Markup {
+    let message = notice.map(|notice| notice.message.as_str()).unwrap_or("");
+    let url = notice
+        .and_then(|notice| notice.url.as_deref())
+        .unwrap_or("");
+    let starts_at = notice_datetime_local(notice.and_then(|notice| notice.starts_at.as_deref()));
+    let ends_at = notice_datetime_local(notice.and_then(|notice| notice.ends_at.as_deref()));
+    section_card_with_description(
+        "Instance Notice",
+        "Shown to everyone using clients that support notices, including the web app. Leave the \
+         message empty to remove the notice. Times are in UTC; the notice stops being shown after \
+         the end time.",
+        html! {
+            div class="space-y-4" {
+                @if notice.is_some() {
+                    (badge("Published", BadgeVariant::Success))
+                } @else {
+                    (badge("No notice", BadgeVariant::Default))
+                }
+                form method="post" action={(base) "/instance-config?action=update_notice"} {
+                    (csrf_input(csrf_token))
+                    div class="space-y-4" {
+                        (textarea_input(
+                            "notice_message",
+                            "Message",
+                            "Scheduled maintenance tonight from 22:00 to 23:00 UTC.",
+                            message,
+                            4,
+                            false,
+                        ))
+                        div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
+                            (text_input(
+                                "notice_url",
+                                "Link",
+                                url,
+                                "https://status.example.com",
+                            ))
+                            div class="flex flex-col gap-2" {
+                                label for="notice_starts_at" class="text-sm font-medium text-neutral-700" {
+                                    "Starts at (UTC)"
+                                }
+                                input type="datetime-local" id="notice_starts_at"
+                                    name="notice_starts_at" value=(starts_at)
+                                    class=(FORM_INPUT_CLASS);
+                                p class="text-xs text-neutral-500" {
+                                    "Leave blank to show the notice immediately."
+                                }
+                            }
+                            div class="flex flex-col gap-2" {
+                                label for="notice_ends_at" class="text-sm font-medium text-neutral-700" {
+                                    "Ends at (UTC)"
+                                }
+                                input type="datetime-local" id="notice_ends_at"
+                                    name="notice_ends_at" value=(ends_at)
+                                    class=(FORM_INPUT_CLASS);
+                                p class="text-xs text-neutral-500" {
+                                    "Leave blank to keep showing the notice until it is removed."
+                                }
+                            }
+                        }
+                        @if notice.is_some() {
+                            (checkbox("notice_clear", "true", "Remove the notice", false, true))
+                        }
+                        (form_actions(html! {
+                            (submit_button("Save Notice"))
+                        }))
+                    }
+                }
+            }
+        },
+    )
+}
+
 fn integrations_config_section(
     base: &str,
     csrf_token: &str,
@@ -774,7 +946,7 @@ fn integrations_config_section(
                                 "https://example.com/privacy",
                             ))
                             (text_input("integration_bluesky_key_id", "New signing key ID", "", "atproto-key-1"))
-                            (password_input("integration_bluesky_private_key", "New private key", Some("Provide this only when adding or replacing runtime Bluesky keys.")))
+                            (password_input("integration_bluesky_private_key", "New private key", Some("Paste the complete PEM file, including the BEGIN PRIVATE KEY and END PRIVATE KEY lines. The server checks it before saving.")))
                         }
                     }
 
@@ -973,6 +1145,32 @@ fn app_public_config_section(
                                 "https://status.onsidra.com/history",
                             ))
                         }
+                        (form_field_group(
+                            "Custom CSS",
+                            "app_custom_css",
+                            false,
+                            None,
+                            Some("Up to 32,768 characters. Published in public instance configuration for clients that support it."),
+                            html! {
+                                textarea id="app_custom_css" name="app_custom_css" rows="16"
+                                    maxlength="32768" class=(FORM_TEXTAREA_CLASS) {
+                                    (app_public.branding.custom_css.as_deref().unwrap_or(""))
+                                }
+                            },
+                        ))
+                        (form_field_group(
+                            "Trusted link domains",
+                            "app_trusted_domains",
+                            false,
+                            None,
+                            Some("One hostname per line, up to 50. Prefix with *. to include its subdomains. SIDRA's own addresses are always trusted."),
+                            html! {
+                                textarea id="app_trusted_domains" name="app_trusted_domains" rows="4"
+                                    class=(FORM_TEXTAREA_CLASS) {
+                                    (app_public.branding.trusted_domains.join("\n"))
+                                }
+                            },
+                        ))
                         div class="space-y-2" {
                             (checkbox(
                                 "app_setup_configured",
@@ -2131,6 +2329,12 @@ fn registration_url_uses_text(url: &RegistrationUrlResponse) -> String {
 
 fn sso_config_section(base: &str, csrf_token: &str, sso: &SsoConfigResponse) -> Markup {
     let allowed_domains = sso.allowed_domains.join("\n");
+    let group_role_mappings = sso
+        .group_role_mappings
+        .iter()
+        .map(|mapping| format!("{}={}", mapping.group, mapping.role_id))
+        .collect::<Vec<_>>()
+        .join("\n");
     let secret_caption = if sso.client_secret_set {
         "A secret is set. Check to clear, or enter a new value to rotate."
     } else {
@@ -2152,6 +2356,7 @@ fn sso_config_section(base: &str, csrf_token: &str, sso: &SsoConfigResponse) -> 
                     }
                     div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
                         (text_input("sso_display_name", "Display Name", sso.display_name.as_deref().unwrap_or(""), "Example Identity Provider"))
+                        (text_input("sso_button_label", "Button Text", sso.button_label.as_deref().unwrap_or(""), "Continue with SSO"))
                         (text_input("sso_issuer", "Issuer", sso.issuer.as_deref().unwrap_or(""), "https://idp.example.com"))
                     }
                     div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
@@ -2199,6 +2404,20 @@ fn sso_config_section(base: &str, csrf_token: &str, sso: &SsoConfigResponse) -> 
                         p class="text-xs text-neutral-500" {
                             "Limit SSO logins to these domains (one per line). Leave empty to allow any verified email."
                         }
+                    }
+                    div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
+                        (text_input("sso_groups_claim", "Groups Claim", &sso.groups_claim, "groups"))
+                        (textarea_input(
+                            "sso_group_role_mappings",
+                            "Group to Community Role Mappings",
+                            "admins=123456789012345678\nmoderators=234567890123456789",
+                            &group_role_mappings,
+                            4,
+                            false,
+                        ))
+                    }
+                    p class="text-xs text-neutral-500" {
+                        "Assign community roles from the configured SSO claim. Enter one group=role ID mapping per line. If the provider omits the claim, current roles stay unchanged."
                     }
                     (form_actions(html! {
                         (submit_button("Save SSO Settings"))

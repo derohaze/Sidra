@@ -38,7 +38,7 @@ export const RegisterRequest = z.object({
 		.describe('Date of birth in YYYY-MM-DD format'),
 	consent: z.boolean().default(false).describe('Whether user consents to terms of service'),
 	invite_code: createStringType(0, 256).nullish().describe('Guild invite code to join after registration'),
-	registration_url_code: createStringType(1, 256)
+	registration_url_code: createStringType(1, 128)
 		.nullish()
 		.describe('Admin-issued registration URL code to use for this registration'),
 	theme: RegisterThemeType.optional().describe('Initial UI theme preference for the new account'),

@@ -225,6 +225,30 @@ describe('Enforcement decision validation', () => {
 		expect(decision.notice.how_we_decided[0]).toBe('We reviewed this after a report.');
 	});
 
+	test('a user report covers the direct message between the reporter and reported user', async () => {
+		const target = await createTestAccount(harness);
+		const recipient = await createTestAccount(harness);
+		const bystander = await createTestAccount(harness);
+		await createFriendship(harness, target, recipient);
+		const dm = await createDmChannel(harness, target.token, recipient.userId);
+		const message = await sendChannelMessage(harness, target.token, dm.id, 'send me your password');
+		const evidence = [{channel_id: dm.id, message_id: message.id}];
+		const userReport = async (reporter: TestAccount) =>
+			(
+				await createBuilder<{report_id: string}>(harness, reporter.token)
+					.post('/reports/user')
+					.body({user_id: target.userId, category: 'harassment'})
+					.expect(HTTP_STATUS.OK)
+					.execute()
+			).report_id;
+		const bystanderReport = await userReport(bystander);
+		expect(
+			await refusedSuspension(target, decisionBody({source: 'report', report_ids: [bystanderReport], evidence})),
+		).toMatchObject({code: ValidationErrorCodes.ENFORCEMENT_EVIDENCE_DM_UNREPORTED});
+		const recipientReport = await userReport(recipient);
+		await suspend(harness, staff, target.userId, decisionBody({source: 'report', report_ids: [recipientReport], evidence}));
+	});
+
 	test('a decision needs evidence or a note to the user', async () => {
 		const target = await createTestAccount(harness);
 		expect(await refusedSuspension(target, decisionBody({statement: undefined}))).toMatchObject({

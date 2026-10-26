@@ -1,25 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type {UserID} from '@app/api/BrandedTypes';
-import type {UserCacheService} from '@app/api/infrastructure/UserCacheService';
-import type {RequestCache} from '@app/api/middleware/RequestCacheMiddleware';
-import type {Relationship} from '@app/api/models/Relationship';
-import type {UserChannelService} from '@app/api/user/services/UserChannelService';
-import type {UserRelationshipService} from '@app/api/user/services/UserRelationshipService';
+import type { UserID } from "@app/api/BrandedTypes";
+import type { UserCacheService } from "@app/api/infrastructure/UserCacheService";
+import type { RequestCache } from "@app/api/middleware/RequestCacheMiddleware";
+import type { Relationship } from "@app/api/models/Relationship";
+import type { UserChannelService } from "@app/api/user/services/UserChannelService";
+import type { UserRelationshipService } from "@app/api/user/services/UserRelationshipService";
+import { getInstanceConfigRepository } from "@app/api/middleware/ServiceSingletons";
 
-import {mapRelationshipToResponse} from '@app/api/user/UserMappers';
-import {RelationshipTypes} from '@sidra/constants/src/UserConstants';
+import { mapRelationshipToResponse } from "@app/api/user/UserMappers";
+import { RelationshipTypes } from "@sidra/constants/src/UserConstants";
 import type {
 	BulkIgnoreFriendRequestsRequest,
 	FriendRequestByTagRequest,
 	FriendRequestCreateRequest,
 	RelationshipNicknameUpdateRequest,
 	RelationshipTypePutRequest,
-} from '@sidra/schema/src/domains/user/UserRequestSchemas';
+} from "@sidra/schema/src/domains/user/UserRequestSchemas";
 import type {
 	BulkIgnoreFriendRequestsResponse,
 	RelationshipResponse,
-} from '@sidra/schema/src/domains/user/UserResponseSchemas';
+} from "@sidra/schema/src/domains/user/UserResponseSchemas";
 
 interface RelationshipListParams {
 	userId: UserID;
@@ -75,7 +76,7 @@ export class UserRelationshipRequestService {
 		);
 		return Promise.all(
 			relationships.map((relationship) =>
-				mapRelationshipToResponse({relationship, userPartialResolver, inverseRelationshipResolver}),
+				mapRelationshipToResponse({ relationship, userPartialResolver, inverseRelationshipResolver }),
 			),
 		);
 	}
@@ -88,7 +89,7 @@ export class UserRelationshipRequestService {
 			userCacheService: this.userCacheService,
 			requestCache: params.requestCache,
 		});
-		return mapRelationshipToResponse({relationship, userPartialResolver});
+		return mapRelationshipToResponse({ relationship, userPartialResolver });
 	}
 
 	async sendFriendRequest(params: RelationshipSendParams): Promise<RelationshipResponse> {
@@ -100,7 +101,7 @@ export class UserRelationshipRequestService {
 			userCacheService: this.userCacheService,
 			requestCache: params.requestCache,
 		});
-		return mapRelationshipToResponse({relationship, userPartialResolver});
+		return mapRelationshipToResponse({ relationship, userPartialResolver });
 	}
 
 	async updateRelationshipType(params: RelationshipUpdateTypeParams): Promise<RelationshipResponse> {
@@ -112,7 +113,7 @@ export class UserRelationshipRequestService {
 				userCacheService: this.userCacheService,
 				requestCache: params.requestCache,
 			});
-			return mapRelationshipToResponse({relationship, userPartialResolver});
+			return mapRelationshipToResponse({ relationship, userPartialResolver });
 		}
 		const relationship = await this.userRelationshipService.acceptFriendRequest({
 			userId: params.userId,
@@ -120,17 +121,19 @@ export class UserRelationshipRequestService {
 			userCacheService: this.userCacheService,
 			requestCache: params.requestCache,
 		});
-		await this.userChannelService.ensureDmOpenForBothUsers({
-			userId: params.userId,
-			recipientId: params.targetId,
-			userCacheService: this.userCacheService,
-			requestCache: params.requestCache,
-		});
-		return mapRelationshipToResponse({relationship, userPartialResolver});
+		if (!(await getInstanceConfigRepository().getInstancePolicyConfig()).direct_messages_disabled) {
+			await this.userChannelService.ensureDmOpenForBothUsers({
+				userId: params.userId,
+				recipientId: params.targetId,
+				userCacheService: this.userCacheService,
+				requestCache: params.requestCache,
+			});
+		}
+		return mapRelationshipToResponse({ relationship, userPartialResolver });
 	}
 
 	async removeRelationship(params: RelationshipDeleteParams): Promise<void> {
-		await this.userRelationshipService.removeRelationship({userId: params.userId, targetId: params.targetId});
+		await this.userRelationshipService.removeRelationship({ userId: params.userId, targetId: params.targetId });
 	}
 
 	async updateNickname(params: RelationshipNicknameParams): Promise<RelationshipResponse> {
@@ -142,7 +145,7 @@ export class UserRelationshipRequestService {
 			userCacheService: this.userCacheService,
 			requestCache: params.requestCache,
 		});
-		return mapRelationshipToResponse({relationship, userPartialResolver});
+		return mapRelationshipToResponse({ relationship, userPartialResolver });
 	}
 
 	async bulkIgnoreIncomingRequests(params: {
@@ -153,7 +156,7 @@ export class UserRelationshipRequestService {
 			userId: params.userId,
 			data: params.data,
 		});
-		return {ignored_count: result.ignoredCount};
+		return { ignored_count: result.ignoredCount };
 	}
 
 	private createUserPartialResolver(requestCache: RequestCache) {

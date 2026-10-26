@@ -970,6 +970,26 @@ describe('Username sign-in', () => {
 			expect(await listTestEmails(harness)).toEqual([]);
 		});
 
+		it('issues a working link for a username account that kept an email address', async () => {
+			const admin = await setUserACLs(harness, await createTestAccount(harness), [AdminACLs.WILDCARD]);
+			const target = await createTestAccount(harness);
+			await useUsernameMode();
+			const token = (
+				await createBuilder<{url: string}>(harness, admin.token)
+					.post(`/admin/users/${target.userId}/password-reset-link`)
+					.execute()
+			).url.split('/reset#token=')[1]!;
+
+			expect(
+				(await createBuilderWithoutAuth<{valid: boolean}>(harness).get(`/auth/reset/${token}`).execute()).valid,
+			).toBe(true);
+			const reset = await createBuilderWithoutAuth<LoginSuccessResponse>(harness)
+				.post('/auth/reset')
+				.body({token, password: NEW_PASSWORD})
+				.execute();
+			expect(reset.user_id).toBe(target.userId);
+		});
+
 		it('revokes earlier links when a new one is created', async () => {
 			await useUsernameMode();
 			const admin = await registerUsernameAccount('revokeadmin');

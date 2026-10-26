@@ -56,9 +56,10 @@ impl RouterService for MessagesRouter {
                 tts,
                 include_hidden,
                 threads_mask,
+                instance_name,
                 ..
             } => Some(format!(
-                "api-get:{channel_id}:{message_id}:{viewer_user_id}:{source_guild_id:?}:{message_history_cutoff_ms:?}:{can_read_message_history}:{media_endpoint}:{include_reactions:?}:{attachment_decay:?}:{nonce:?}:{tts:?}:{include_hidden}:{threads_mask}"
+                "api-get:{channel_id}:{message_id}:{viewer_user_id}:{source_guild_id:?}:{message_history_cutoff_ms:?}:{can_read_message_history}:{media_endpoint}:{include_reactions:?}:{attachment_decay:?}:{nonce:?}:{tts:?}:{include_hidden}:{threads_mask}:{instance_name}"
             )),
             MessageRequest::BuildResponse { .. } => None,
             MessageRequest::BuildResponses { .. } => None,
@@ -78,9 +79,10 @@ impl RouterService for MessagesRouter {
                 include_hidden,
                 threads_mask,
                 exclude_types,
+                instance_name,
                 ..
             } => Some(format!(
-                "api-list:{channel_id}:{viewer_user_id}:{limit}:{before_id:?}:{after_id:?}:{around_id:?}:{source_guild_id:?}:{message_history_cutoff_ms:?}:{can_read_message_history}:{media_endpoint}:{include_reactions:?}:{attachment_decay:?}:{include_hidden}:{threads_mask}:{exclude_types:?}"
+                "api-list:{channel_id}:{viewer_user_id}:{limit}:{before_id:?}:{after_id:?}:{around_id:?}:{source_guild_id:?}:{message_history_cutoff_ms:?}:{can_read_message_history}:{media_endpoint}:{include_reactions:?}:{attachment_decay:?}:{include_hidden}:{threads_mask}:{exclude_types:?}:{instance_name}"
             )),
             MessageRequest::ExtractMentions { .. } => None,
         }
@@ -109,6 +111,7 @@ mod tests {
             attachment_decay: None,
             include_hidden: false,
             threads_mask,
+            instance_name: "Sidra".to_owned(),
             exclude_types,
         }
     }
@@ -130,6 +133,7 @@ mod tests {
             tts: None,
             include_hidden: false,
             threads_mask,
+            instance_name: "Sidra".to_owned(),
         }
     }
 

@@ -208,15 +208,35 @@ x-sidra-env: &sidra-env
   SIDRA_MEDIA_PROXY_UPLOAD_RELAY_TOKEN_TTL_SECS: ${SIDRA_MEDIA_PROXY_UPLOAD_RELAY_TOKEN_TTL_SECS:-}
   SIDRA_MEDIA_PROXY_UPLOAD_RELAY_KEEP_DIRECT_COUNTRIES: ${SIDRA_MEDIA_PROXY_UPLOAD_RELAY_KEEP_DIRECT_COUNTRIES:-}
 
+x-sidra-logging: &sidra-logging
+  driver: json-file
+  options:
+    max-size: ${SIDRA_LOG_MAX_SIZE:-10m}
+    max-file: "${SIDRA_LOG_MAX_FILE:-3}"
+
+x-sidra-rust-env: &sidra-rust-env
+  <<: *sidra-env
+  TOKIO_WORKER_THREADS: ${SIDRA_TOKIO_WORKER_THREADS:-2}
+  MALLOC_ARENA_MAX: ${SIDRA_MALLOC_ARENA_MAX:-2}
+
 x-sidra-service: &sidra-service
   restart: ${SIDRA_RESTART_POLICY:-unless-stopped}
   networks: [sidra]
+  logging: *sidra-logging
+
+x-sidra-healthcheck: &sidra-healthcheck
+  interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
+  timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
+  retries: ${SIDRA_HEALTHCHECK_RETRIES:-10}
+  start_period: ${SIDRA_HEALTHCHECK_START_PERIOD:-60s}
+  start_interval: ${SIDRA_HEALTHCHECK_START_INTERVAL:-1s}
 
 x-sidra-app-healthcheck: &sidra-app-healthcheck
   interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
   timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
   retries: ${SIDRA_APP_HEALTHCHECK_RETRIES:-30}
   start_period: ${SIDRA_APP_HEALTHCHECK_START_PERIOD:-90s}
+  start_interval: ${SIDRA_HEALTHCHECK_START_INTERVAL:-1s}
 
 x-sidra-svc-healthcheck: &sidra-svc-healthcheck
   <<: *sidra-app-healthcheck
@@ -230,29 +250,29 @@ services:
     deploy:
       resources:
         limits:
-          memory: ${SIDRA_CADDY_MEMORY_LIMIT:-256mb}
+          memory: ${SIDRA_CADDY_MEMORY_LIMIT:-384mb}
     ports:
       - "${SIDRA_HTTP_PORT:-80}:80"
       - "${SIDRA_HTTPS_PORT:-443}:443"
       - "${SIDRA_HTTPS_PORT:-443}:443/udp"
     environment:
       SIDRA_EDGE_SITE_ADDRESS: ${SIDRA_EDGE_SITE_ADDRESS:-${SIDRA_CADDY_SITE_ADDRESS:-${SIDRA_PUBLIC_SCHEME:-https}://${SIDRA_DOMAIN:?set SIDRA_DOMAIN in .env}, ${SIDRA_PUBLIC_SCHEME:-https}://${SIDRA_ADMIN_DOMAIN:-admin.${SIDRA_DOMAIN}}}}
-      SIDRA_EDGE_TRUSTED_PROXIES: ${SIDRA_EDGE_TRUSTED_PROXIES:-private_ranges}
+      SIDRA_EDGE_TRUSTED_PROXIES: ${SIDRA_EDGE_TRUSTED_PROXIES:-127.0.0.1/32}
       SIDRA_EDGE_ENCODE: ${SIDRA_EDGE_ENCODE:-zstd gzip}
+      SIDRA_EDGE_PROTOCOLS: ${SIDRA_EDGE_PROTOCOLS:-h1 h2 h3}
       SIDRA_EDGE_GLOBAL_OPTIONS: ${SIDRA_EDGE_GLOBAL_OPTIONS:-}
       SIDRA_ADMIN_DOMAIN: ${SIDRA_ADMIN_DOMAIN:-admin.${SIDRA_DOMAIN}}
       SIDRA_ADMIN_UPSTREAM: ${SIDRA_ADMIN_UPSTREAM:-admin:3020}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy.d:/etc/caddy/caddy.d:ro
       - edge-data:/data
       - edge-config:/config
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
-      interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
-      timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
-      retries: ${SIDRA_HEALTHCHECK_RETRIES:-10}
+      <<: *sidra-healthcheck
     depends_on:
-      api: {condition: service_started}
+      api: {condition: service_healthy}
       gateway: {condition: service_healthy}
       media-proxy: {condition: service_started}
       static-proxy: {condition: service_started}
@@ -279,7 +299,7 @@ services:
       -c effective_io_concurrency=${SIDRA_POSTGRES_EFFECTIVE_IO_CONCURRENCY:-200}
       -c default_statistics_target=${SIDRA_POSTGRES_DEFAULT_STATISTICS_TARGET:-200}
       -c jit=${SIDRA_POSTGRES_JIT:-off}
-      -c min_wal_size=${SIDRA_POSTGRES_MIN_WAL_SIZE:-512MB}
+      -c min_wal_size=${SIDRA_POSTGRES_MIN_WAL_SIZE:-80MB}
       -c max_wal_size=${SIDRA_POSTGRES_MAX_WAL_SIZE:-2GB}
       -c checkpoint_completion_target=${SIDRA_POSTGRES_CHECKPOINT_COMPLETION_TARGET:-0.9}
       -c wal_buffers=${SIDRA_POSTGRES_WAL_BUFFERS:-16MB}
@@ -289,6 +309,9 @@ services:
       -c autovacuum_vacuum_scale_factor=${SIDRA_POSTGRES_AUTOVACUUM_VACUUM_SCALE_FACTOR:-0.05}
       -c autovacuum_analyze_scale_factor=${SIDRA_POSTGRES_AUTOVACUUM_ANALYZE_SCALE_FACTOR:-0.02}
       -c autovacuum_vacuum_cost_limit=${SIDRA_POSTGRES_AUTOVACUUM_VACUUM_COST_LIMIT:-2000}
+      -c autovacuum_max_workers=${SIDRA_POSTGRES_AUTOVACUUM_MAX_WORKERS:-3}
+      -c max_parallel_workers_per_gather=${SIDRA_POSTGRES_MAX_PARALLEL_WORKERS_PER_GATHER:-2}
+      -c max_parallel_workers=${SIDRA_POSTGRES_MAX_PARALLEL_WORKERS:-8}
       -c track_io_timing=${SIDRA_POSTGRES_TRACK_IO_TIMING:-on}
       -c shared_preload_libraries=${SIDRA_POSTGRES_SHARED_PRELOAD_LIBRARIES:-pg_stat_statements}
     shm_size: ${SIDRA_POSTGRES_SHM_SIZE:-1gb}
@@ -300,10 +323,7 @@ services:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
-      interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
-      timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
-      retries: ${SIDRA_HEALTHCHECK_RETRIES:-10}
-
+      <<: *sidra-healthcheck
   valkey:
     <<: *sidra-service
     image: ${SIDRA_VALKEY_IMAGE:-valkey/valkey:9.1-alpine}
@@ -312,16 +332,14 @@ services:
         limits:
           memory: ${SIDRA_VALKEY_MEMORY_LIMIT:-256mb}
     command: ["valkey-server", "--appendonly", "yes", "--appendfsync", "${SIDRA_VALKEY_APPENDFSYNC:-everysec}", "--dir", "/data",
+              "--save", "${SIDRA_VALKEY_SAVE:-}",
               "--maxmemory", "${SIDRA_VALKEY_MAXMEMORY:-192mb}",
               "--maxmemory-policy", "${SIDRA_VALKEY_MAXMEMORY_POLICY:-noeviction}"]
     volumes:
       - valkey-data:/data
     healthcheck:
       test: ["CMD", "valkey-cli", "ping"]
-      interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
-      timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
-      retries: ${SIDRA_HEALTHCHECK_RETRIES:-10}
-
+      <<: *sidra-healthcheck
   nats:
     <<: *sidra-service
     image: ${SIDRA_NATS_IMAGE:-nats:2.14-alpine}
@@ -329,15 +347,22 @@ services:
       resources:
         limits:
           memory: ${SIDRA_NATS_MEMORY_LIMIT:-256mb}
-    command: ["-js", "-sd", "/data", "-m", "8222"]
+    environment:
+      GOMEMLIMIT: ${SIDRA_NATS_GOMEMLIMIT:-200MiB}
+      SIDRA_NATS_MAX_MEMORY_STORE: ${SIDRA_NATS_MAX_MEMORY_STORE:-64MB}
+      SIDRA_NATS_MAX_FILE_STORE: ${SIDRA_NATS_MAX_FILE_STORE:-10GB}
+    command:
+      - sh
+      - -c
+      - >
+        printf 'http_port: 8222\njetstream {\n  store_dir: /data\n  max_memory_store: %s\n  max_file_store: %s\n}\n'
+        "$$$SIDRA_NATS_MAX_MEMORY_STORE" "$$$SIDRA_NATS_MAX_FILE_STORE" > /tmp/nats.conf
+        && exec nats-server -c /tmp/nats.conf
     volumes:
       - nats-data:/data
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8222/healthz"]
-      interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
-      timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
-      retries: ${SIDRA_HEALTHCHECK_RETRIES:-10}
-
+      <<: *sidra-healthcheck
   meilisearch:
     <<: *sidra-service
     image: ${SIDRA_MEILISEARCH_IMAGE:-getmeili/meilisearch:v1.53}
@@ -351,15 +376,13 @@ services:
       MEILI_UPGRADE_DB: "true"
       MEILI_MAX_INDEXING_MEMORY: ${SIDRA_MEILISEARCH_MAX_INDEXING_MEMORY:-256mb}
       MEILI_MAX_INDEXING_THREADS: ${SIDRA_MEILISEARCH_MAX_INDEXING_THREADS:-2}
+      MEILI_LOG_LEVEL: ${SIDRA_MEILISEARCH_LOG_LEVEL:-WARN}
       MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?set MEILI_MASTER_KEY in .env}
     volumes:
       - meilisearch-data:/meili_data
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7700/health"]
-      interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
-      timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
-      retries: ${SIDRA_HEALTHCHECK_RETRIES:-10}
-
+      <<: *sidra-healthcheck
   seaweedfs:
     <<: *sidra-service
     image: ${SIDRA_SEAWEEDFS_IMAGE:-chrislusf/seaweedfs:4.47}
@@ -370,13 +393,12 @@ services:
     environment:
       GOMEMLIMIT: ${SIDRA_SEAWEEDFS_GOMEMLIMIT:-1536MiB}
       WEED_MASTER_VOLUME_GROWTH_COPY_1: ${SIDRA_SEAWEEDFS_VOLUME_GROWTH:-1}
-    command: ["server", "-s3", "-dir=/data", "-master.telemetry=${SIDRA_SEAWEEDFS_TELEMETRY:-false}"]
+    command: ["server", "-s3", "-dir=/data", "-master.telemetry=${SIDRA_SEAWEEDFS_TELEMETRY:-false}", "-master.garbageThreshold=${SIDRA_SEAWEEDFS_GARBAGE_THRESHOLD:-0.1}"]
     volumes:
       - seaweedfs-data:/data
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
-      interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
-      timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
+      <<: *sidra-healthcheck
       retries: ${SIDRA_SEAWEEDFS_HEALTHCHECK_RETRIES:-20}
       start_period: ${SIDRA_SEAWEEDFS_HEALTHCHECK_START_PERIOD:-60s}
 
@@ -387,6 +409,7 @@ services:
         limits:
           memory: ${SIDRA_SEAWEEDFS_INIT_MEMORY_LIMIT:-128mb}
     networks: [sidra]
+    logging: *sidra-logging
     depends_on:
       seaweedfs: {condition: service_healthy}
     restart: "no"
@@ -438,6 +461,7 @@ services:
         limits:
           memory: ${SIDRA_LIVEKIT_MEMORY_LIMIT:-512mb}
     environment:
+      GOMEMLIMIT: ${SIDRA_LIVEKIT_GOMEMLIMIT:-435MiB}
       LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?set LIVEKIT_API_KEY in .env}: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in .env}"
       LIVEKIT_CONFIG: |
         port: 7880
@@ -459,10 +483,7 @@ services:
       - "${SIDRA_LIVEKIT_UDP_PORT:-7882}:${SIDRA_LIVEKIT_UDP_PORT:-7882}/udp"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7880/"]
-      interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
-      timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
-      retries: ${SIDRA_HEALTHCHECK_RETRIES:-10}
-
+      <<: *sidra-healthcheck
   api:
     <<: *sidra-service
     image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-api:${SIDRA_IMAGE_TAG:-v1}
@@ -481,7 +502,7 @@ services:
       SIDRA_POSTGRES_MAX_CONNECTIONS: "${SIDRA_API_POSTGRES_MAX_CONNECTIONS:-25}"
       SIDRA_API_PRESIGNED_ATTACHMENT_UPLOADS_ENABLED: "${SIDRA_API_PRESIGNED_ATTACHMENT_UPLOADS_ENABLED:-true}"
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:8080/_health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /_health HTTP/1.0\\r\\nHost: 127.0.0.1\\r\\n\\r\\n\" >&3 && head -n 1 <&3 | grep -q \" 200 \"'"]
       <<: *sidra-app-healthcheck
     depends_on:
       postgres: {condition: service_healthy}
@@ -516,7 +537,7 @@ services:
       SIDRA_API_WORKER_ENABLE_CRON_SCHEDULER: "true"
       SIDRA_POSTGRES_MAX_CONNECTIONS: "${SIDRA_WORKER_POSTGRES_MAX_CONNECTIONS:-25}"
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"const age=Date.now()-require('node:fs').statSync('/tmp/sidra-worker-heartbeat').mtimeMs;if(age>30000){console.error('worker heartbeat is '+Math.round(age)+'ms old');process.exit(1)}\""]
+      test: ["CMD-SHELL", "find /tmp/sidra-worker-heartbeat -newermt '-30 seconds' | grep -q ."]
       <<: *sidra-app-healthcheck
       retries: ${SIDRA_WORKER_HEALTHCHECK_RETRIES:-3}
     depends_on:
@@ -532,6 +553,10 @@ services:
     <<: *sidra-service
     init: true
     stop_grace_period: 30s
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
     pre_stop:
       - command:
           - /bin/sh
@@ -567,10 +592,7 @@ services:
       SIDRA_ERLANG_DIRTY_CPU_SCHEDULERS: ${SIDRA_ERLANG_DIRTY_CPU_SCHEDULERS:-}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/_health/ready"]
-      interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
-      timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
-      retries: ${SIDRA_APP_HEALTHCHECK_RETRIES:-30}
-      start_period: ${SIDRA_APP_HEALTHCHECK_START_PERIOD:-90s}
+      <<: *sidra-app-healthcheck
     depends_on:
       nats: {condition: service_healthy}
       valkey: {condition: service_healthy}
@@ -585,6 +607,7 @@ services:
     environment:
       <<: *sidra-env
       SIDRA_MEDIA_PROXY_PORT: "8080"
+      TOKIO_WORKER_THREADS: ${SIDRA_MEDIA_PROXY_TOKIO_WORKER_THREADS:-4}
       SIDRA_MEDIA_PROXY_MODE: upload
       SIDRA_MEDIA_PROXY_STORAGE_BACKEND: s3
       SIDRA_MEDIA_PROXY_CORS_MODE: ${SIDRA_MEDIA_PROXY_CORS_MODE:-}
@@ -608,12 +631,18 @@ services:
       SIDRA_MEDIA_PROXY_UPLOAD_RELAY_BUFFERED_RETRY_TOTAL_BYTES: ${SIDRA_MEDIA_PROXY_UPLOAD_RELAY_BUFFERED_RETRY_TOTAL_BYTES:-}
       SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SPOOL_DIR: ${SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SPOOL_DIR:-}
       SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SPOOL_CHUNK_BYTES: ${SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SPOOL_CHUNK_BYTES:-}
-      SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SPOOL_MAX_TOTAL_BYTES: ${SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SPOOL_MAX_TOTAL_BYTES:-}
+      SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SPOOL_MAX_TOTAL_BYTES: ${SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SPOOL_MAX_TOTAL_BYTES:-2147483648}
       SIDRA_S3_SESSION_TOKEN: ${SIDRA_S3_SESSION_TOKEN:-}
       SIDRA_S3_READ_ENDPOINT: ${SIDRA_S3_READ_ENDPOINT:-}
       SIDRA_S3_READ_BUCKET: ${SIDRA_S3_READ_BUCKET:-}
       SIDRA_S3_READ_BUCKET_STYLE: ${SIDRA_S3_READ_BUCKET_STYLE:-}
       SIDRA_S3_READ_SIGNED: "${SIDRA_S3_READ_SIGNED:-true}"
+    volumes:
+      - media-proxy-tmp:/tmp
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/sidra-media-proxy", "healthcheck"]
+      <<: *sidra-healthcheck
+      interval: ${SIDRA_MEDIA_PROXY_HEALTHCHECK_INTERVAL:-30s}
     depends_on:
       seaweedfs-init: {condition: service_completed_successfully}
       nats: {condition: service_healthy}
@@ -626,7 +655,7 @@ services:
         limits:
           memory: ${SIDRA_PUSH_MEMORY_LIMIT:-256mb}
     environment:
-      <<: *sidra-env
+      <<: *sidra-rust-env
       SIDRA_PUSH_SERVICE_QUEUE_CAPACITY: ${SIDRA_PUSH_SERVICE_QUEUE_CAPACITY:-}
       SIDRA_PUSH_SERVICE_SEND_CONCURRENCY: ${SIDRA_PUSH_SERVICE_SEND_CONCURRENCY:-}
       SIDRA_PUSH_SERVICE_APNS_BASE_URL: ${SIDRA_PUSH_SERVICE_APNS_BASE_URL:-}
@@ -661,10 +690,7 @@ services:
           memory: ${SIDRA_STATIC_PROXY_MEMORY_LIMIT:-256mb}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/avatars/0.png"]
-      interval: ${SIDRA_HEALTHCHECK_INTERVAL:-10s}
-      timeout: ${SIDRA_HEALTHCHECK_TIMEOUT:-5s}
-      retries: ${SIDRA_HEALTHCHECK_RETRIES:-10}
-
+      <<: *sidra-healthcheck
   app-proxy:
     <<: *sidra-service
     image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-app-proxy-self-hosted:${SIDRA_IMAGE_TAG:-v1}
@@ -674,6 +700,7 @@ services:
           memory: ${SIDRA_APP_PROXY_MEMORY_LIMIT:-256mb}
     environment:
       RUST_LOG: ${RUST_LOG:-}
+      TOKIO_WORKER_THREADS: ${SIDRA_TOKIO_WORKER_THREADS:-2}
       SIDRA_APP_PROXY_PORT: "8080"
       SIDRA_S3_PUBLIC_ENDPOINT: ${SIDRA_S3_PUBLIC_ENDPOINT:-}
       SIDRA_S3_BUCKET_UPLOADS: ${SIDRA_S3_BUCKET_UPLOADS:-}
@@ -702,19 +729,24 @@ services:
       SIDRA_CSP_EXTRA_WORKER_SRC: ${SIDRA_CSP_EXTRA_WORKER_SRC:-}
       SIDRA_CSP_EXTRA_MANIFEST_SRC: ${SIDRA_CSP_EXTRA_MANIFEST_SRC:-}
       SIDRA_CSP_REPORT_URI: ${SIDRA_CSP_REPORT_URI:-}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/_ready"]
+      <<: *sidra-healthcheck
+      interval: ${SIDRA_APP_PROXY_HEALTHCHECK_INTERVAL:-30s}
     depends_on:
       api: {condition: service_healthy}
       edge: {condition: service_healthy}
 
   snowflakes:
     <<: *sidra-service
+    stop_grace_period: 30s
     image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-snowflakes:${SIDRA_IMAGE_TAG:-v1}
     deploy:
       resources:
         limits:
           memory: ${SIDRA_SNOWFLAKES_MEMORY_LIMIT:-128mb}
     environment:
-      <<: *sidra-env
+      <<: *sidra-rust-env
       SIDRA_SVC_NAME: snowflakes
       SIDRA_SVC_MODE: router
     healthcheck: *sidra-svc-healthcheck
@@ -723,13 +755,14 @@ services:
 
   snowflakes-shard:
     <<: *sidra-service
+    stop_grace_period: 30s
     image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-snowflakes:${SIDRA_IMAGE_TAG:-v1}
     deploy:
       resources:
         limits:
           memory: ${SIDRA_SNOWFLAKES_SHARD_MEMORY_LIMIT:-256mb}
     environment:
-      <<: *sidra-env
+      <<: *sidra-rust-env
       SIDRA_SVC_NAME: snowflakes
       SIDRA_SVC_MODE: shard
       SIDRA_SVC_SHARD_ID: "0"
@@ -739,13 +772,14 @@ services:
 
   users:
     <<: *sidra-service
+    stop_grace_period: 30s
     image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-users:${SIDRA_IMAGE_TAG:-v1}
     deploy:
       resources:
         limits:
           memory: ${SIDRA_USERS_MEMORY_LIMIT:-128mb}
     environment:
-      <<: *sidra-env
+      <<: *sidra-rust-env
       SIDRA_SVC_NAME: users
       SIDRA_SVC_MODE: router
     healthcheck: *sidra-svc-healthcheck
@@ -754,13 +788,14 @@ services:
 
   users-shard:
     <<: *sidra-service
+    stop_grace_period: 30s
     image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-users:${SIDRA_IMAGE_TAG:-v1}
     deploy:
       resources:
         limits:
           memory: ${SIDRA_USERS_SHARD_MEMORY_LIMIT:-256mb}
     environment:
-      <<: *sidra-env
+      <<: *sidra-rust-env
       SIDRA_SVC_NAME: users
       SIDRA_SVC_MODE: shard
       SIDRA_SVC_SHARD_ID: "0"
@@ -772,13 +807,14 @@ services:
 
   gifs:
     <<: *sidra-service
+    stop_grace_period: 30s
     image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-gifs:${SIDRA_IMAGE_TAG:-v1}
     deploy:
       resources:
         limits:
           memory: ${SIDRA_GIFS_MEMORY_LIMIT:-128mb}
     environment:
-      <<: *sidra-env
+      <<: *sidra-rust-env
       SIDRA_SVC_NAME: gifs
       SIDRA_SVC_MODE: router
     healthcheck: *sidra-svc-healthcheck
@@ -787,30 +823,32 @@ services:
 
   gifs-shard:
     <<: *sidra-service
+    stop_grace_period: 30s
     image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-gifs:${SIDRA_IMAGE_TAG:-v1}
     deploy:
       resources:
         limits:
           memory: ${SIDRA_GIFS_SHARD_MEMORY_LIMIT:-256mb}
     environment:
-      <<: *sidra-env
+      <<: *sidra-rust-env
       SIDRA_SVC_NAME: gifs
       SIDRA_SVC_MODE: shard
       SIDRA_SVC_SHARD_ID: "0"
-      SIDRA_GIFS_SHARD_CACHE_MAX_BYTES: ${SIDRA_GIFS_SHARD_CACHE_MAX_BYTES:-}
+      SIDRA_GIFS_SHARD_CACHE_MAX_BYTES: ${SIDRA_GIFS_SHARD_CACHE_MAX_BYTES:-134217728}
     healthcheck: *sidra-svc-healthcheck
     depends_on:
       nats: {condition: service_healthy}
 
   messages:
     <<: *sidra-service
+    stop_grace_period: 30s
     image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-messages:${SIDRA_IMAGE_TAG:-v1}
     deploy:
       resources:
         limits:
           memory: ${SIDRA_MESSAGES_MEMORY_LIMIT:-128mb}
     environment:
-      <<: *sidra-env
+      <<: *sidra-rust-env
       SIDRA_SVC_NAME: messages
       SIDRA_SVC_MODE: router
     healthcheck: *sidra-svc-healthcheck
@@ -819,13 +857,14 @@ services:
 
   messages-shard:
     <<: *sidra-service
+    stop_grace_period: 30s
     image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-messages:${SIDRA_IMAGE_TAG:-v1}
     deploy:
       resources:
         limits:
           memory: ${SIDRA_MESSAGES_SHARD_MEMORY_LIMIT:-256mb}
     environment:
-      <<: *sidra-env
+      <<: *sidra-rust-env
       SIDRA_SVC_NAME: messages
       SIDRA_SVC_MODE: shard
       SIDRA_SVC_SHARD_ID: "0"
@@ -837,13 +876,14 @@ services:
 
   unfurl:
     <<: *sidra-service
+    stop_grace_period: 30s
     image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-unfurl:${SIDRA_IMAGE_TAG:-v1}
     deploy:
       resources:
         limits:
           memory: ${SIDRA_UNFURL_MEMORY_LIMIT:-128mb}
     environment:
-      <<: *sidra-env
+      <<: *sidra-rust-env
       SIDRA_SVC_NAME: unfurl
       SIDRA_SVC_MODE: router
     healthcheck: *sidra-svc-healthcheck
@@ -852,13 +892,14 @@ services:
 
   unfurl-shard:
     <<: *sidra-service
+    stop_grace_period: 30s
     image: ${SIDRA_REGISTRY:-ghcr.io/${SIDRA_REGISTRY_OWNER:-onsidra}}/sidra-unfurl:${SIDRA_IMAGE_TAG:-v1}
     deploy:
       resources:
         limits:
           memory: ${SIDRA_UNFURL_SHARD_MEMORY_LIMIT:-256mb}
     environment:
-      <<: *sidra-env
+      <<: *sidra-rust-env
       SIDRA_SVC_NAME: unfurl
       SIDRA_SVC_MODE: shard
       SIDRA_SVC_SHARD_ID: "0"
@@ -875,9 +916,10 @@ services:
         limits:
           memory: ${SIDRA_ADMIN_MEMORY_LIMIT:-256mb}
     environment:
-      <<: *sidra-env
+      <<: *sidra-rust-env
       SIDRA_ADMIN_PORT: "3020"
       SIDRA_API_ENDPOINT: http://api:8080
+      SIDRA_API_PUBLIC_ENDPOINT: ${SIDRA_API_PUBLIC_ENDPOINT:-${SIDRA_PUBLIC_ORIGIN:-${SIDRA_PUBLIC_SCHEME:-https}://${SIDRA_DOMAIN}}/api}
       SIDRA_STATIC_CDN_ENDPOINT: ${SIDRA_STATIC_CDN_ENDPOINT:-${SIDRA_PUBLIC_ORIGIN:-${SIDRA_PUBLIC_SCHEME:-https}://${SIDRA_DOMAIN}}}
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/3020 && printf \"GET /_health HTTP/1.0\\r\\n\\r\\n\" >&3 && head -n 1 <&3 | grep -q \" 200 \"'"]
@@ -898,3 +940,4 @@ volumes:
   nats-data:
   meilisearch-data:
   seaweedfs-data:
+  media-proxy-tmp:

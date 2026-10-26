@@ -23,6 +23,7 @@ import {MissingPermissionsError} from '@sidra/errors/src/domains/core/MissingPer
 import {UnknownGuildError} from '@sidra/errors/src/domains/guild/UnknownGuildError';
 import type {LimitConfigSnapshot} from '@sidra/limits/src/LimitTypes';
 import type {MessageResponse} from '@sidra/schema/src/domains/message/MessageResponseSchemas';
+import {compare as compareSnowflakes} from '@sidra/snowflake/src/SnowflakeUtils';
 import {describe, expect, it, vi} from 'vitest';
 
 const VIEWER_ID = createUserID(7n);
@@ -95,11 +96,17 @@ function createUserContentService({
 			before?: MessageID,
 		) => {
 			recentMentionListCalls.push({limit, before});
-			return entries.filter((entry) => before === undefined || entry.messageId < before).slice(0, limit);
+			return entries
+				.filter((entry) => before === undefined || compareSnowflakes(entry.messageId, before) < 0)
+				.sort((a, b) => compareSnowflakes(b.messageId, a.messageId))
+				.slice(0, limit);
 		},
 		listSavedMessages: async (_userId: UserID, limit?: number, before?: MessageID) => {
 			savedMessageListCalls.push({limit, before});
-			return entries.filter((entry) => before === undefined || entry.messageId < before).slice(0, limit);
+			return entries
+				.filter((entry) => before === undefined || compareSnowflakes(entry.messageId, before) < 0)
+				.sort((a, b) => compareSnowflakes(b.messageId, a.messageId))
+				.slice(0, limit);
 		},
 		deleteSavedMessage: async (_userId: UserID, messageId: MessageID) => {
 			deletedSavedMessageIds.push(messageId.toString());
@@ -148,6 +155,26 @@ const CHANNEL_B = createChannelID(200n);
 const CHANNEL_C = createChannelID(300n);
 
 describe('getRecentMentions', () => {
+	it('returns mentions in descending snowflake order', async () => {
+		const entries = [
+			{channelId: CHANNEL_A, messageId: createMessageID(2n)},
+			{channelId: CHANNEL_A, messageId: createMessageID(10n)},
+			{channelId: CHANNEL_A, messageId: createMessageID(11n)},
+		];
+		const {service} = createUserContentService({entries, readable: entries});
+
+		const messages = await service.getRecentMentions({
+			viewer: SYSTEM_THREAD_VIEWER,
+			userId: VIEWER_ID,
+			limit: 50,
+			everyone: true,
+			roles: true,
+			guilds: true,
+		});
+
+		expect(messages.map((message) => message.id.toString())).toEqual(['11', '10', '2']);
+	});
+
 	it('authenticates each distinct channel once no matter how many mentions it holds', async () => {
 		const entries = [
 			{channelId: CHANNEL_A, messageId: createMessageID(11n)},
@@ -168,7 +195,7 @@ describe('getRecentMentions', () => {
 
 		expect(messages.map((message) => message.id.toString())).toEqual(['14', '13', '12', '11']);
 		expect(batchCalls).toEqual([
-			{channelId: '100', messageIds: ['11', '13', '14']},
+			{channelId: '100', messageIds: ['14', '13', '11']},
 			{channelId: '200', messageIds: ['12']},
 		]);
 	});
@@ -316,6 +343,19 @@ describe('getRecentMentions', () => {
 });
 
 describe('getSavedMessages', () => {
+	it('returns saved messages in descending snowflake order', async () => {
+		const entries = [
+			{channelId: CHANNEL_A, messageId: createMessageID(2n)},
+			{channelId: CHANNEL_A, messageId: createMessageID(10n)},
+			{channelId: CHANNEL_A, messageId: createMessageID(11n)},
+		];
+		const {service} = createUserContentService({entries, readable: entries});
+
+		const saved = await service.getSavedMessages({viewer: SYSTEM_THREAD_VIEWER, userId: VIEWER_ID, limit: 50});
+
+		expect(saved.map((entry) => entry.messageId.toString())).toEqual(['11', '10', '2']);
+	});
+
 	it('passes the page cursor to the repository', async () => {
 		const entries = [{channelId: CHANNEL_A, messageId: createMessageID(11n)}];
 		const {service, savedMessageListCalls} = createUserContentService({entries, readable: entries});
@@ -353,8 +393,8 @@ describe('getSavedMessages', () => {
 		]);
 		expect(deletedSavedMessageIds).toEqual([]);
 		expect(batchCalls).toEqual([
+			{channelId: '200', messageIds: ['13', '12']},
 			{channelId: '100', messageIds: ['11']},
-			{channelId: '200', messageIds: ['12', '13']},
 		]);
 	});
 

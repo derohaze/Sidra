@@ -22,12 +22,13 @@ import type {UserCacheService} from '@app/api/infrastructure/UserCacheService';
 import {Logger} from '@app/api/Logger';
 import {createRequestCache} from '@app/api/middleware/RequestCacheMiddleware';
 import {getBillingRepository} from '@app/api/middleware/ServiceRegistry';
-import {getEnforcementDecisionRepository} from '@app/api/middleware/ServiceSingletons';
+import {getEnforcementDecisionRepository, getInstanceConfigRepository} from '@app/api/middleware/ServiceSingletons';
 import type {ApplicationRepository} from '@app/api/oauth/repositories/ApplicationRepository';
 import type {OAuth2TokenRepository} from '@app/api/oauth/repositories/OAuth2TokenRepository';
 import type {StoreEntitlementService} from '@app/api/store_billing/StoreEntitlementService';
 import type {UserRepository} from '@app/api/user/repositories/UserRepository';
 import {isPendingDeletionBlocked} from '@app/api/user/services/PendingDeletionCoordinator';
+import {deletedUserIdentity, personalFieldsToClear} from '@app/api/user/UserHelpers';
 import type {WorkerTaskName} from '@app/api/worker/WorkerLaneConfig';
 import {ChannelTypes, MessageTypes} from '@sidra/constants/src/ChannelConstants';
 import {
@@ -175,6 +176,7 @@ export async function processUserDeletion(
 		return;
 	}
 	await removeNetworkBlocksOf(userId, deps);
+	await getInstanceConfigRepository().removePendingRegistration(userId.toString());
 	await storeEntitlementService.stopBillingForDeletedUser(userId);
 	await connectionRepository.sealAndDeleteForUser(userId);
 	const deletedUserId = createUserID(await snowflakeService.generate());
@@ -497,6 +499,8 @@ export async function processUserDeletion(
 	const userForAnonymization = await userRepository.findUniqueAssert(userId);
 	Logger.debug({userId}, 'Anonymizing user record');
 	const anonymisedUser = await userRepository.anonymizeForDeletion(userForAnonymization, {
+		...deletedUserIdentity(),
+		...personalFieldsToClear(userForAnonymization.toRow()),
 		username: DELETED_USER_USERNAME,
 		discriminator: DELETED_USER_DISCRIMINATOR,
 		global_name: DELETED_USER_GLOBAL_NAME,

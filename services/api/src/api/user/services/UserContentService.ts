@@ -74,6 +74,7 @@ import type {
 } from '@sidra/schema/src/domains/user/UserRequestSchemas';
 import type {SavedMessageStatus} from '@sidra/schema/src/domains/user/UserResponseSchemas';
 import {snowflakeToDate} from '@sidra/snowflake/src/Snowflake';
+import {compare as compareSnowflakes} from '@sidra/snowflake/src/SnowflakeUtils';
 import {isPubliclyRoutableUrlShape} from '@pkgs/http_client/src/PublicInternetRequestUrlPolicy';
 import type {IKVProvider} from '@pkgs/kv_client/src/IKVProvider';
 import type {IWorkerService} from '@pkgs/worker/src/contracts/IWorkerService';
@@ -102,6 +103,16 @@ const WEB_PUSH_PLATFORM = 'web_push' as const;
 const DEFAULT_MOBILE_APP_ID = 'stable';
 const DEFAULT_APNS_PROVIDER_ENVIRONMENT = 'production';
 const MAX_HIDDEN_REFILL_PAGES = 3;
+
+function oldestMessageId(entries: ReadonlyArray<{messageId: MessageID}>): MessageID | undefined {
+	let oldest: MessageID | undefined;
+	for (const {messageId} of entries) {
+		if (oldest === undefined || compareSnowflakes(messageId, oldest) < 0) {
+			oldest = messageId;
+		}
+	}
+	return oldest;
+}
 
 function savedMessageCreatePayloads(channel: Channel, data: MessageResponse | undefined): Array<unknown> {
 	const guildId = channel.guildId?.toString();
@@ -232,13 +243,10 @@ export class UserContentService {
 				if (message) messages.push(message);
 			}
 			if (hidden === 0 || mentions.length < pageLimit || refills === MAX_HIDDEN_REFILL_PAGES) break;
-			cursor = mentions.reduce(
-				(oldest, mention) => (mention.messageId < oldest ? mention.messageId : oldest),
-				mentions[0]!.messageId,
-			);
+			cursor = oldestMessageId(mentions);
 			pageLimit = hidden;
 		}
-		return messages.sort((a, b) => (b.id > a.id ? 1 : -1));
+		return messages.sort((a, b) => compareSnowflakes(b.id, a.id));
 	}
 
 	private async readMessagesByChannel(
@@ -323,13 +331,10 @@ export class UserContentService {
 			const savedMessages = await this.userRepository.listSavedMessages(userId, pageLimit, cursor);
 			const hidden = await this.collectSavedMessages(userId, viewer, savedMessages, results);
 			if (hidden === 0 || savedMessages.length < pageLimit || refills === MAX_HIDDEN_REFILL_PAGES) break;
-			cursor = savedMessages.reduce(
-				(oldest, savedMessage) => (savedMessage.messageId < oldest ? savedMessage.messageId : oldest),
-				savedMessages[0]!.messageId,
-			);
+			cursor = oldestMessageId(savedMessages);
 			pageLimit = hidden;
 		}
-		return results.sort((a, b) => (b.messageId > a.messageId ? 1 : a.messageId > b.messageId ? -1 : 0));
+		return results.sort((a, b) => compareSnowflakes(b.messageId, a.messageId));
 	}
 
 	private async collectSavedMessages(

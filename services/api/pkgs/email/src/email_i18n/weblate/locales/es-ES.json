@@ -77,7 +77,7 @@
 	},
 	"password_reset": {
 		"subject": "Restablece tu contraseña en {product_name}",
-		"body": "Hola {username}:\n\nSolicitaste un restablecimiento de contraseña de {product_name}. Usa el siguiente enlace para establecer una nueva contraseña:\n\n{resetUrl}\n\nSi no solicitaste esto, puedes ignorar este correo electrónico.\n\nEste enlace es válido durante 1 hora.\n\n– Equipo de {product_name}"
+		"body": "Hola {username}:\n\nSolicitaste un restablecimiento de contraseña de {product_name}. Usa el siguiente enlace para establecer una nueva contraseña:\n\n{resetUrl}\n\n{ipAddress, select, null {} other {Dirección IP: {ipAddress}\nUbicación: {location}}}\n\nSi no solicitaste esto, puedes ignorar este correo electrónico.\n\nEste enlace es válido durante 1 hora.\n\n– Equipo de {product_name}"
 	},
 	"report_received": {
 		"subject": "Hemos recibido tu denuncia en {product_name}",

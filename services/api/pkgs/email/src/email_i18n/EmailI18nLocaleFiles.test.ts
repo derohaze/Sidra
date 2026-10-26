@@ -84,7 +84,12 @@ const FIXTURE: {[K in EmailTemplateKey]: EmailTemplateVariables[K]} = {
 	},
 	mfa_backup_codes_view: {username: 'testuser', code: '123456', expiresAt: DATE},
 	password_change_verification: {username: 'testuser', code: '123456', expiresAt: DATE},
-	password_reset: {username: 'testuser', resetUrl: 'https://example.com/reset'},
+	password_reset: {
+		username: 'testuser',
+		resetUrl: 'https://example.com/reset',
+		ipAddress: '192.0.2.1',
+		location: 'Stockholm',
+	},
 	report_received: {reportId: '1', targetKind: 'message'},
 	report_resolved: {
 		username: 'testuser',

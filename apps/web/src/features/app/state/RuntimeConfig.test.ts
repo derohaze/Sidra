@@ -7,6 +7,7 @@ import InstanceSnapshotStore, {
 	runtimeSnapshotFromDiscovery,
 } from '@app/features/app/state/InstanceSnapshotStore';
 import RuntimeConfig, {describeAPIEndpoint} from '@app/features/app/state/RuntimeConfig';
+import TrustedDomain from '@app/features/trusted_domain/state/TrustedDomain';
 import {BOOTSTRAP_APP_PUBLIC} from '@app/features/platform/state/__fixtures__/RuntimeBootstrapFixture';
 import {http} from '@app/features/platform/transport/RestTransport';
 import {type InstanceDiscoveryDocument, parseInstanceDiscoveryDocument} from '@sidra/instance_bootstrap/src/Discovery';
@@ -26,7 +27,12 @@ vi.mock('@app/features/app/state/DesktopRuntimeTransaction', async (importOrigin
 
 const EMPTY_LIMITS: LimitConfigSnapshot = {version: 1, traitDefinitions: [], rules: []};
 
-function discoveryDocument(host: string): InstanceDiscoveryResponse {
+function discoveryDocument(
+	host: string,
+	discoveryEnabled?: boolean,
+	singleCommunityEnabled = false,
+	trustedDomains: Array<string> = [],
+): InstanceDiscoveryResponse {
 	return {
 		api_code_version: 1,
 		endpoints: {
@@ -53,13 +59,14 @@ function discoveryDocument(host: string): InstanceDiscoveryResponse {
 			premium_enabled: false,
 			stripe_serviceable: false,
 			phone_verification_enabled: false,
+			...(discoveryEnabled === undefined ? {} : {discovery_enabled: discoveryEnabled}),
 		},
 		gif: {provider: 'klipy', display_name: 'Klipy', attribution_required: false},
 		sso: {enabled: false, enforced: false, display_name: null, redirect_uri: `https://${host}/sso`},
 		registration: {mode: 'open', admin_registration_urls_enabled: true},
 		community: {
-			single_community: false,
-			single_community_guild_id: null,
+			single_community: singleCommunityEnabled,
+			single_community_guild_id: singleCommunityEnabled ? '1400000000000000001' : null,
 			direct_messages_disabled: false,
 			guild_create_access: true,
 		},
@@ -68,13 +75,21 @@ function discoveryDocument(host: string): InstanceDiscoveryResponse {
 		push: {public_vapid_key: null},
 		app_public: {
 			...BOOTSTRAP_APP_PUBLIC,
-			branding: {...BOOTSTRAP_APP_PUBLIC.branding, product_name: `Sidra ${host}`},
+			branding: {
+				...BOOTSTRAP_APP_PUBLIC.branding,
+				product_name: `Sidra ${host}`,
+				trusted_domains: trustedDomains,
+			},
 		},
 	};
 }
 
-function parsedDocument(host: string): InstanceDiscoveryDocument {
-	return parseInstanceDiscoveryDocument(discoveryDocument(host));
+function parsedDocument(
+	host: string,
+	discoveryEnabled?: boolean,
+	singleCommunityEnabled = false,
+): InstanceDiscoveryDocument {
+	return parseInstanceDiscoveryDocument(discoveryDocument(host, discoveryEnabled, singleCommunityEnabled));
 }
 
 const bootSnapshot: RuntimeConfigSnapshot = runtimeSnapshotFromDiscovery(parsedDocument('boot.test'));
@@ -123,6 +138,35 @@ describe('applySnapshot', () => {
 		const snapshot = RuntimeConfig.getSnapshot();
 		RuntimeConfig.applySnapshot(snapshot);
 		expect(RuntimeConfig.getSnapshot()).toEqual(snapshot);
+	});
+
+	test('treats a missing discovery flag as enabled', () => {
+		RuntimeConfig.applySnapshot(runtimeSnapshotFromDiscovery(parsedDocument('discovery-default.test')));
+		expect(RuntimeConfig.discoveryEnabled).toBe(true);
+		expect(RuntimeConfig.discoveryAvailable).toBe(true);
+	});
+
+	test('respects the discovery flag and the single-community policy', () => {
+		RuntimeConfig.applySnapshot(runtimeSnapshotFromDiscovery(parsedDocument('discovery-off.test', false)));
+		expect(RuntimeConfig.discoveryEnabled).toBe(false);
+		expect(RuntimeConfig.discoveryAvailable).toBe(false);
+
+		RuntimeConfig.applySnapshot(
+			runtimeSnapshotFromDiscovery(parsedDocument('single-community.test', true, true)),
+		);
+		expect(RuntimeConfig.discoveryEnabled).toBe(true);
+		expect(RuntimeConfig.discoveryAvailable).toBe(false);
+	});
+
+	test('uses instance trusted link domains with boundary-safe wildcard matching', () => {
+		RuntimeConfig.applySnapshot(
+			runtimeSnapshotFromDiscovery(
+				parsedDocument('trusted-domain.test', undefined, false, ['trusted.example', '*.wild.example']),
+			),
+		);
+		expect(TrustedDomain.isTrustedDomain('trusted.example')).toBe(true);
+		expect(TrustedDomain.isTrustedDomain('chat.wild.example')).toBe(true);
+		expect(TrustedDomain.isTrustedDomain('notwild.example')).toBe(false);
 	});
 
 	test('rejects a record that predates required runtime blocks', () => {

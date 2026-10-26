@@ -42,6 +42,7 @@ const FETCH_THREAD_ONLY_CHANNELS_BY_GUILD_ID = ThreadOnlyChannelsByGuild.select(
 	where: ThreadOnlyChannelsByGuild.where.eq('guild_id'),
 });
 const THREAD_STATS_CAS_ATTEMPTS = 16;
+const LAST_MESSAGE_CAS_ATTEMPTS = 16;
 const FETCH_THREAD_STATS = ThreadStats.select({where: ThreadStats.where.eq('thread_id'), limit: 1});
 const FETCH_OPEN_PRIVATE_CHANNEL_TARGET = PrivateChannels.selectCql({
 	columns: ['user_id'],
@@ -95,22 +96,39 @@ export class ChannelDataRepository {
 
 	async updateLastMessageId(channelId: ChannelID, messageId: MessageID, opts?: {isInsert?: boolean}): Promise<void> {
 		this.requestCache?.channels.delete(channelId);
-		const existing = await fetchOne<ChannelRow>(
-			FETCH_CHANNEL_BY_ID.bind({
-				channel_id: channelId,
-				soft_deleted: false,
-			}),
-		);
-		if (!existing) return;
-		if (opts?.isInsert && THREAD_CHANNEL_TYPES.has(existing.type) && messageId !== channelIdToMessageId(channelId)) {
-			await this.adjustThreadStats(channelId, 1, 1);
+		let adjustedThreadStats = false;
+		for (let attempt = 0; attempt < LAST_MESSAGE_CAS_ATTEMPTS; attempt++) {
+			const existing = await fetchOne<ChannelRow>(
+				FETCH_CHANNEL_BY_ID.bind({
+					channel_id: channelId,
+					soft_deleted: false,
+				}),
+			);
+			if (!existing) return;
+			if (
+				!adjustedThreadStats &&
+				opts?.isInsert &&
+				THREAD_CHANNEL_TYPES.has(existing.type) &&
+				messageId !== channelIdToMessageId(channelId)
+			) {
+				await this.adjustThreadStats(channelId, 1, 1);
+				adjustedThreadStats = true;
+			}
+			const previous = existing.last_message_id ?? null;
+			if (previous !== null && messageId <= previous) return;
+			const applied = await executeConditional(
+				Channels.conditionalPatchByPk(
+					{channel_id: channelId, soft_deleted: false},
+					{last_message_id: Db.set(messageId)},
+					{last_message_id: previous, type: existing.type},
+				),
+			);
+			if (applied) {
+				void this.fanOutPrivateChannelLastMessageId(existing, messageId);
+				return;
+			}
 		}
-		const prev = existing.last_message_id ?? null;
-		if (prev !== null && messageId <= prev) return;
-		await upsertOne(
-			Channels.patchByPk({channel_id: channelId, soft_deleted: false}, {last_message_id: Db.set(messageId)}),
-		);
-		void this.fanOutPrivateChannelLastMessageId(existing, messageId);
+		Logger.warn({channelId: channelId.toString()}, 'Gave up advancing channel last message id under contention');
 	}
 
 	async adjustThreadStats(threadId: ChannelID, messageDelta: number, sentDelta: number): Promise<void> {
@@ -196,10 +214,7 @@ export class ChannelDataRepository {
 				channelId: channelId.toString(),
 				kind,
 				failureCount: failures.length,
-				error:
-					failures[0].status === 'rejected' && failures[0].reason instanceof Error
-						? failures[0].reason.message
-						: String(failures[0].status === 'rejected' ? failures[0].reason : ''),
+				error: failures[0].reason instanceof Error ? failures[0].reason.message : String(failures[0].reason),
 			},
 			'Failed to write through private channel snapshot fan-out',
 		);

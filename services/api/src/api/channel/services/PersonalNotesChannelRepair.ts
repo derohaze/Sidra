@@ -3,6 +3,7 @@
 import type {ChannelID, UserID} from '@app/api/BrandedTypes';
 import {userIdToChannelId} from '@app/api/BrandedTypes';
 import type {ChannelRow} from '@app/api/database/types/ChannelTypes';
+import {getInstanceConfigRepository} from '@app/api/middleware/ServiceSingletons';
 import type {Channel} from '@app/api/models/Channel';
 import {ChannelTypes} from '@sidra/constants/src/ChannelConstants';
 
@@ -13,6 +14,10 @@ interface PersonalNotesChannelRepository {
 
 export function isPersonalNotesChannelId({userId, channelId}: {userId: UserID; channelId: ChannelID}): boolean {
 	return userIdToChannelId(userId) === channelId;
+}
+
+export async function personalNotesEnabled(): Promise<boolean> {
+	return (await getInstanceConfigRepository().getInstancePolicyConfig()).personal_notes_enabled;
 }
 
 function buildPersonalNotesChannelRow(userId: UserID): ChannelRow {

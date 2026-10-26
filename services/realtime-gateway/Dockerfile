@@ -56,16 +56,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 	libstdc++6 \
 	&& rm -rf /var/lib/apt/lists/*
 
-COPY --from=build /usr/src/app/services/realtime-gateway/_build/prod/rel/sidra_gateway .
-COPY services/realtime-gateway/scripts/docker_entrypoint.sh /opt/sidra_gateway/bin/docker_entrypoint.sh
-COPY services/realtime-gateway/scripts/sidra_gateway_release_wrapper.sh /opt/sidra_gateway/bin/sidra_gateway.wrapper
+COPY --from=build --chown=65532:65532 /usr/src/app/services/realtime-gateway/_build/prod/rel/sidra_gateway .
+COPY --chown=65532:65532 services/realtime-gateway/scripts/docker_entrypoint.sh /opt/sidra_gateway/bin/docker_entrypoint.sh
+COPY --chown=65532:65532 services/realtime-gateway/scripts/sidra_gateway_release_wrapper.sh /opt/sidra_gateway/bin/sidra_gateway.wrapper
 
 RUN mv /opt/sidra_gateway/bin/sidra_gateway /opt/sidra_gateway/bin/sidra_gateway.real && \
 	mv /opt/sidra_gateway/bin/sidra_gateway.wrapper /opt/sidra_gateway/bin/sidra_gateway && \
 	chmod +x /opt/sidra_gateway/bin/docker_entrypoint.sh /opt/sidra_gateway/bin/sidra_gateway && \
 	groupadd -r -g 65532 sidra && \
 	useradd -r -u 65532 -g 65532 -s /sbin/nologin -d /opt/sidra_gateway sidra && \
-	chown -R 65532:65532 /opt/sidra_gateway
+	chown 65532:65532 /opt/sidra_gateway
 
 USER 65532:65532
 

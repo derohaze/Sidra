@@ -17225,10 +17225,10 @@ msgstr "Nilai heksa untuk {tokenLabel}"
 msgid "Hey {displayName}, claim your account to prevent losing access."
 msgstr "Hai {displayName}, klaim akunmu agar tidak kehilangan akses."
 
-#. Nagbar warning shown when the current user still needs to verify email. displayName is the user display name.
+#. Nagbar warning shown when the current user still needs to verify email. A verification email is sent when the account is created. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
-msgid "Hey {displayName}, please verify your email address."
-msgstr "Hai {displayName}, mohon verifikasi alamat emailmu."
+msgid "Hey {displayName}, check your inbox for the email we sent to verify your address."
+msgstr "Hai {displayName}, periksa kotak masuk Anda untuk email yang kami kirimkan guna memverifikasi alamat Anda."
 
 #. Nagbar warning shown when emails to the current user address bounce, so the address cannot be verified. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
@@ -29953,11 +29953,6 @@ msgstr "Kirim pesan TTS"
 msgid "Send verification code"
 msgstr "Kirim kode verifikasi"
 
-#. Button label on prompts that ask the user to verify their email, such as the add friend form. Sends a verification email right away. Keep it concise.
-#: src/features/auth/hooks/useVerifyEmailAction.tsx
-msgid "Send verification email"
-msgstr "Kirim email verifikasi"
-
 #. Accessible label and tooltip for the send button after recording a voice message.
 #. Keyboard shortcut action label that opens the desktop voice message composer.
 #. Plus menu item that opens the desktop voice message composer to record and send a voice clip.
@@ -41126,3 +41121,20 @@ msgstr "Webhook"
 #: src/features/voice/utils/ScreenShareCodecPolicy.ts:32
 msgid "Your GPU encodes this in hardware."
 msgstr "GPU kamu mengodekan ini di perangkat keras."
+
+msgid "Blocked messages"
+msgstr "Pesan yang diblokir"
+
+msgid "Hide messages from blocked users"
+msgstr "Sembunyikan pesan dari pengguna yang diblokir"
+
+msgid "Messages from people you've blocked don't show up in channels at all"
+msgstr "Pesan dari orang yang kamu blokir sama sekali tidak muncul di saluran"
+
+msgid "Edit your profile"
+msgstr "Edit profil kamu"
+
+#. Button label on prompts that ask the user to verify their email, such as the add friend form. A verification email was already sent when the account was created, so this sends another one. Keep it concise.
+#: src/features/auth/hooks/useVerifyEmailAction.tsx
+msgid "Resend verification email"
+msgstr "Kirim ulang email verifikasi"

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {ValidationErrorCodes} from '@sidra/constants/src/ValidationErrorCodes';
-import {AttachmentURLType, setIsDevelopment, URLType} from '@sidra/schema/src/primitives/UrlValidators';
+import {AttachmentURLType, isSingleLabelHostname, setIsDevelopment, URLType} from '@sidra/schema/src/primitives/UrlValidators';
 import {beforeEach, describe, expect, it} from 'vitest';
 
 describe('URLType', () => {
@@ -31,6 +31,19 @@ describe('URLType', () => {
 	it('rejects empty strings', () => {
 		const result = URLType.safeParse('');
 		expect(result.success).toBe(false);
+	});
+});
+
+describe('isSingleLabelHostname', () => {
+	it('accepts valid non-numeric single labels', () => {
+		expect(isSingleLabelHostname('myservice')).toBe(true);
+		expect(isSingleLabelHostname('my-service')).toBe(true);
+	});
+
+	it('rejects empty, dotted, numeric-only, and malformed labels', () => {
+		for (const hostname of ['', 'service.local', '123', '-service', 'service-']) {
+			expect(isSingleLabelHostname(hostname)).toBe(false);
+		}
 	});
 });
 

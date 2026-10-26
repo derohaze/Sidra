@@ -77,7 +77,7 @@
 	},
 	"password_reset": {
 		"subject": "重設您的 {product_name} 密碼",
-		"body": "哈囉 {username}，\n\n您已要求重設 {product_name} 密碼。請使用下方連結設定新密碼：\n\n{resetUrl}\n\n如果您沒有提出此要求，可以直接忽略這封電子郵件。\n\n此連結在 1 小時內有效。\n\n– {product_name} 團隊"
+		"body": "哈囉 {username}，\n\n您已要求重設 {product_name} 密碼。請使用下方連結設定新密碼：\n\n{resetUrl}\n\n{ipAddress, select, null {} other {IP 位址：{ipAddress}\n位置：{location}}}\n\n如果您沒有提出此要求，可以直接忽略這封電子郵件。\n\n此連結在 1 小時內有效。\n\n– {product_name} 團隊"
 	},
 	"report_received": {
 		"subject": "我們已收到您的 {product_name} 檢舉",

@@ -25,7 +25,7 @@
 -type worker_state() :: #{
     role := worker,
     index := non_neg_integer(),
-    inflight := atomics:atomics_ref() | undefined,
+    credits := atomics:atomics_ref(),
     delivered := non_neg_integer()
 }.
 -type coordinator_state() :: #{
@@ -156,7 +156,7 @@ diagnostic_info() ->
             #{workers => length(Workers), queues => Queues}
     end.
 
--spec init(coordinator | {worker, non_neg_integer()}) -> {ok, state()}.
+-spec init(coordinator | {worker, non_neg_integer(), atomics:atomics_ref()}) -> {ok, state()}.
 init(coordinator) ->
     process_flag(trap_exit, true),
     erlang:process_flag(fullsweep_after, 50),
@@ -164,13 +164,13 @@ init(coordinator) ->
     Workers = list_to_tuple(gateway_dispatch_relay_batch:start_workers(ShardCount)),
     persistent_term:put(?STATE_KEY, #{workers => Workers, shard_count => ShardCount}),
     {ok, #{role => coordinator, workers => Workers, shard_count => ShardCount}};
-init({worker, Index}) ->
+init({worker, Index, Credits}) ->
     erlang:process_flag(fullsweep_after, 50),
     persistent_term:put(?WORKER_KEY(Index), self()),
     {ok, #{
         role => worker,
         index => Index,
-        inflight => gateway_dispatch_relay_batch:inflight_ref(Index),
+        credits => Credits,
         delivered => 0
     }}.
 
@@ -183,18 +183,23 @@ handle_call(_Request, _From, State) ->
 -spec handle_cast(term(), state()) -> {noreply, state()}.
 handle_cast(
     {deliver, SessionPid, Event, Payload},
-    #{role := worker, inflight := Inflight, delivered := Delivered} = State
+    #{role := worker, credits := Credits, delivered := Delivered} = State
 ) ->
-    ok = gateway_dispatch_relay_batch:release_queue_slot(Inflight),
+    ok = gateway_dispatch_relay_batch:release_credit(Credits),
     dispatch_direct(SessionPid, Event, Payload),
+    ok = gateway_dispatch_relay_batch:settle_debt(Credits),
     {noreply, State#{delivered := Delivered + 1}};
 handle_cast(
     {deliver_many, SessionPids, Event, Payload},
-    #{role := worker, inflight := Inflight, delivered := Delivered} = State
+    #{role := worker, credits := Credits, delivered := Delivered} = State
 ) when is_list(SessionPids) ->
-    ok = gateway_dispatch_relay_batch:release_queue_slot(Inflight),
+    ok = gateway_dispatch_relay_batch:release_credit(Credits),
     deliver_many_direct(SessionPids, Event, Payload),
+    ok = gateway_dispatch_relay_batch:settle_debt(Credits),
     {noreply, State#{delivered := Delivered + length(SessionPids)}};
+handle_cast(_Msg, #{role := worker, credits := Credits} = State) ->
+    ok = gateway_dispatch_relay_batch:settle_debt(Credits),
+    {noreply, State};
 handle_cast(_Msg, State) ->
     {noreply, State}.
 
@@ -212,6 +217,9 @@ handle_info({'EXIT', Pid, Reason}, #{role := coordinator, workers := Workers} = 
         Index ->
             handle_worker_exit(Index, Reason, Workers, State)
     end;
+handle_info(_Info, #{role := worker, credits := Credits} = State) ->
+    ok = gateway_dispatch_relay_batch:settle_debt(Credits),
+    {noreply, State};
 handle_info(_Info, State) ->
     {noreply, State}.
 

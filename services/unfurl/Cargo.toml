@@ -12,6 +12,7 @@ anyhow = "1.0.104"
 chrono = { version = "0.4.45", default-features = false, features = ["std"] }
 encoding_rs = "0.8.41"
 entities = "1.0.1"
+hickory-resolver = { version = "0.26.3", default-features = false, features = ["tokio"] }
 sidra-svc = { path = "../../crates/service-runtime", default-features = false }
 infer = "0.22.0"
 moka = { version = "0.12.16", features = ["future", "sync"] }

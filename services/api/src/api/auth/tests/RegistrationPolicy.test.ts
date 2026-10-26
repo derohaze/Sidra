@@ -75,6 +75,14 @@ describe('Auth registration policy', () => {
 			.execute();
 	});
 
+	it('rejects an admin-issued registration URL code longer than 128 characters', async () => {
+		await createBuilderWithoutAuth(harness)
+			.post('/auth/register')
+			.body({...registrationBody('longlink'), registration_url_code: 'x'.repeat(129)})
+			.expect(400, APIErrorCodes.INVALID_FORM_BODY)
+			.execute();
+	});
+
 	it('returns pending approval and blocks login when registration requires approval', async () => {
 		await getInstanceConfigRepository().setRegistrationConfig({mode: 'approval'});
 		const body = registrationBody('approval');
@@ -113,14 +121,17 @@ describe('Auth registration policy', () => {
 		expect(await getInstanceConfigRepository().getPendingRegistrations()).toEqual([]);
 	});
 
-	it('refuses an approval registration with a password but no email', async () => {
+	it('requires an email for a configured instance before checking approval credentials', async () => {
 		await getInstanceConfigRepository().setRegistrationConfig({mode: 'approval'});
 		const {email: _email, ...body} = registrationBody('noemail');
-		await createBuilderWithoutAuth(harness)
+		const {json} = await createBuilderWithoutAuth(harness)
 			.post('/auth/register')
 			.body(body)
-			.expect(400, APIErrorCodes.REGISTRATION_CREDENTIALS_REQUIRED)
-			.execute();
+			.expect(400, APIErrorCodes.INVALID_FORM_BODY)
+			.executeWithResponse();
+		expect((json as {errors: Array<{path: string; code: string}>}).errors).toContainEqual(
+			expect.objectContaining({path: 'email', code: 'EMAIL_IS_REQUIRED'}),
+		);
 		expect(await getInstanceConfigRepository().getPendingRegistrations()).toEqual([]);
 	});
 

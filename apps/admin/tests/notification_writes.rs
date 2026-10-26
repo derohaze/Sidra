@@ -9,12 +9,12 @@ use axum::{
     http::{HeaderMap, Method, Request, StatusCode, Uri, header},
     response::{IntoResponse, Response},
 };
+use serde_json::{Value, json};
 use sidra_admin::{
     build_router,
     config::{AdminConfig, ProxyConfig},
     session,
 };
-use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 use tokio::net::TcpListener;
 use tower::ServiceExt;
@@ -371,6 +371,8 @@ fn admin_user() -> Value {
         "premium_until": null,
         "premium_grace_ends_at": null,
         "premium_lifetime_sequence": null,
+        "has_password": true,
+        "claimed": true,
         "has_totp": false,
         "authenticator_types": [],
         "temp_banned_until": null,
@@ -395,6 +397,7 @@ fn test_config(api_endpoint: String) -> AdminConfig {
         secret_key_base: SECRET_KEY.to_owned(),
         base_path: String::new(),
         api_endpoint,
+        api_public_endpoint: String::new(),
         media_endpoint: "https://media.example.test".to_owned(),
         static_cdn_endpoint: "https://static.example.test".to_owned(),
         reports_bucket_origin: "https://reports.example.test".to_owned(),

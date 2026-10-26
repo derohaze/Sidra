@@ -98,7 +98,7 @@ Submit the domain exactly as it should be verified. A malformed domain can pass 
 
 Publish a TXT record at `_sidra.<domain>` whose value is exactly `sidra-verification=<token>`. If the record has multiple strings, their concatenation must match that value. Allow time for DNS changes to propagate before verifying.
 
-Alternatively, serve the token at `https://<domain>/.well-known/sidra-verification`. The response must have a 2xx status and a body that matches the token after trimming whitespace. The body must not exceed 16384 bytes. Up to 5 HTTP or HTTPS redirects are accepted.
+Alternatively, serve the token at `https://<domain>/.well-known/sidra-verification`. The response must have a 2xx status and a body that matches the token after trimming whitespace. The body must not exceed 16384 bytes. Sidra follows up to three HTTPS redirects to the same path on the domain or its `www.` alias.
 
 The HTTPS URL and every redirect must use a valid fully qualified domain name or public IP address. All resolved addresses must be publicly reachable and permitted by the instance's outbound URL policy. Private and reserved networks cannot be verified this way.
 

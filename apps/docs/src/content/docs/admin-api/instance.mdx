@@ -4,7 +4,7 @@ title: Admin instance
 description: Instance configuration, branding, registration control, limits, and diagnostics.
 ---
 
-import RouteHeader from '@/components/RouteHeader.astro';
+import RouteHeader from "@/components/RouteHeader.astro";
 
 Instance configuration is everything an operator can change at runtime. It covers single sign-on, Gateway rollout, registration policy, branding and legal links, instance policy, third party integrations, premium billing, media retention, and the ordered limit configuration. The [Instance](/http-api/instance/) resource serves the subset published to unauthenticated clients.
 
@@ -24,23 +24,47 @@ Missing settings use the defaults documented below. Invalid stored configuration
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| sso | [SSO configuration](#sso-configuration-object) object | Single sign-on settings |
-| gateway_rollout | [Gateway rollout configuration](#gateway-rollout-configuration-object) object | Gateway admission and dispatch tuning |
-| push_relay | [push relay configuration](#push-relay-configuration-object) object | Operator consent to the Sidra-run push relay |
-| domain_migration | [domain migration configuration](#domain-migration-configuration-object) object | Web domain migration rollout |
-| voice_p2p | [peer-to-peer voice configuration](#peer-to-peer-voice-configuration-object) object | Peer-to-peer voice rollout |
-| captcha | [captcha configuration](#captcha-configuration-object) object | ALTCHA proof-of-work captcha settings |
-| experiment_delivery | [experiment delivery configuration](#experiment-delivery-configuration-object) object | Cadence every client polls the experiments route on |
-| registration | [registration configuration](#registration-configuration-object) object | Registration policy and issued URLs |
-| self_hosted | boolean | Whether the deployment runs in self-hosted mode |
-| account_identity | [account identity configuration](#account-identity-configuration-object) object | How members sign in, and whether that can still change |
-| app_public | [public application configuration](#public-application-configuration-object) object | Branding, legal, setup, and registration field policy |
-| policy | [instance policy](#instance-policy-object) object | Community, direct message, premium, and gating policy |
-| integrations | [instance integrations](#instance-integrations-object) object | Third party provider settings and their resolved availability |
-| media | [instance media](#instance-media-object) object | Attachment retention settings |
-| billing | [instance billing](#instance-billing-object) object | Premium billing settings and the state resolved from them |
+| Field               | Type                                                                                  | Description                                                   |
+| ------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| sso                 | [SSO configuration](#sso-configuration-object) object                                 | Single sign-on settings                                       |
+| gateway_rollout     | [Gateway rollout configuration](#gateway-rollout-configuration-object) object         | Gateway admission and dispatch tuning                         |
+| push_relay          | [push relay configuration](#push-relay-configuration-object) object                   | Operator consent to the Sidra-run push relay                  |
+| domain_migration    | [domain migration configuration](#domain-migration-configuration-object) object       | Web domain migration rollout                                  |
+| voice_p2p           | [peer-to-peer voice configuration](#peer-to-peer-voice-configuration-object) object   | Peer-to-peer voice rollout                                    |
+| captcha             | [captcha configuration](#captcha-configuration-object) object                         | ALTCHA proof-of-work captcha settings                         |
+| experiment_delivery | [experiment delivery configuration](#experiment-delivery-configuration-object) object | Cadence every client polls the experiments route on           |
+| registration        | [registration configuration](#registration-configuration-object) object               | Registration policy and issued URLs                           |
+| self_hosted         | boolean                                                                               | Whether the deployment runs in self-hosted mode               |
+| account_identity    | [account identity configuration](#account-identity-configuration-object) object       | How members sign in, and whether that can still change        |
+| accounts            | [account lifecycle configuration](#account-lifecycle-configuration-object) object     | Inactivity deletion warning threshold                         |
+| app_public          | [public application configuration](#public-application-configuration-object) object   | Branding, legal, setup, and registration field policy         |
+| policy              | [instance policy](#instance-policy-object) object                                     | Community, direct message, premium, and gating policy         |
+| integrations        | [instance integrations](#instance-integrations-object) object                         | Third party provider settings and their resolved availability |
+| media               | [instance media](#instance-media-object) object                                       | Attachment retention settings                                 |
+| billing             | [instance billing](#instance-billing-object) object                                   | Premium billing settings and the state resolved from them     |
+| notice              | [instance notice](#instance-notice-object) object or null                             | Scheduled public announcement                                 |
+
+## Account lifecycle configuration object
+
+Self-hosted account inactivity controls.
+
+| Field                              | Type    | Description                                                                            |
+| ---------------------------------- | ------- | -------------------------------------------------------------------------------------- |
+| inactivity_deletion_threshold_days | integer | Days without account activity before the account enters the deletion workflow (1-3650) |
+
+## Instance notice object
+
+An optional public announcement managed by the instance administrator.
+
+| Field     | Type    | Description                                                                     |
+| --------- | ------- | ------------------------------------------------------------------------------- |
+| id        | string  | Stable identifier while the notice content and schedule are unchanged           |
+| message   | string  | Notice text, up to 1000 characters                                              |
+| url       | ?string | Optional HTTP or HTTPS link shown with the notice                               |
+| starts_at | ?string | ISO 8601 UTC time when clients start showing the notice; null means immediately |
+| ends_at   | ?string | ISO 8601 UTC time when clients stop showing the notice; null means no end time  |
+
+The public discovery document returns null before `starts_at` and at or after `ends_at`. Sending `notice: null`, `message: null`, or an empty message clears the stored notice.
 
 ## Account identity configuration object
 
@@ -48,11 +72,11 @@ How members of the deployment sign in. It is read-only here. The setup wizard ch
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| mode | string | The [account identity mode](/http-api/instance/#account-identity-modes) in effect, `email` or `username` |
-| locked<sup>1</sup> | boolean | Whether the mode can no longer change |
-| tag_style | string | How usernames are tagged, one of the [tag styles](/http-api/instance/#tag-styles) |
+| Field              | Type    | Description                                                                                              |
+| ------------------ | ------- | -------------------------------------------------------------------------------------------------------- |
+| mode               | string  | The [account identity mode](/http-api/instance/#account-identity-modes) in effect, `email` or `username` |
+| locked<sup>1</sup> | boolean | Whether the mode can no longer change                                                                    |
+| tag_style          | string  | How usernames are tagged, one of the [tag styles](/http-api/instance/#tag-styles)                        |
 
 <sup>1</sup> True on a hosted deployment, and on a self-hosted one once setup is complete or the first account exists
 
@@ -62,28 +86,34 @@ Single sign-on settings for the deployment's OpenID Connect provider.
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| enabled | boolean | Whether single sign-on is offered |
-| enforced<sup>1</sup> | boolean | Whether single sign-on is the only accepted login method |
-| display_name | ?string | Provider name shown on the login screen |
-| issuer | ?string | OpenID Connect issuer |
-| authorization_url | ?string | Authorisation endpoint |
-| token_url | ?string | Token endpoint |
-| userinfo_url | ?string | Userinfo endpoint |
-| jwks_url | ?string | JWKS endpoint |
-| client_id | ?string | Registered client identifier |
-| client_secret_set | boolean | Whether a client secret is stored |
-| scope | ?string | Space-separated scope string |
-| allowed_domains<sup>2</sup> | array[string] | Email domains permitted to sign in (max 100 entries) |
-| auto_provision | boolean | Whether a first-time sign-in creates an account |
-| redirect_uri<sup>3</sup> | ?string | Redirect URI to register with the provider |
+| Field                       | Type          | Description                                                                                          |
+| --------------------------- | ------------- | ---------------------------------------------------------------------------------------------------- |
+| enabled                     | boolean       | Whether single sign-on is offered                                                                    |
+| enforced<sup>1</sup>        | boolean       | Whether single sign-on is the only accepted login method                                             |
+| display_name                | ?string       | Provider name shown on the login screen                                                              |
+| button_label                | ?string       | Optional custom label for the sign-in button (up to 64 characters)                                   |
+| groups_claim                | string        | Claim name that contains the provider's group names (default `groups`, max 128 characters)           |
+| group_role_mappings         | array[object] | Up to 100 `{group, role_id}` entries that map exact provider group names to SIDRA community role IDs |
+| issuer                      | ?string       | OpenID Connect issuer                                                                                |
+| authorization_url           | ?string       | Authorisation endpoint                                                                               |
+| token_url                   | ?string       | Token endpoint                                                                                       |
+| userinfo_url                | ?string       | Userinfo endpoint                                                                                    |
+| jwks_url                    | ?string       | JWKS endpoint                                                                                        |
+| client_id                   | ?string       | Registered client identifier                                                                         |
+| client_secret_set           | boolean       | Whether a client secret is stored                                                                    |
+| scope                       | ?string       | Space-separated scope string                                                                         |
+| allowed_domains<sup>2</sup> | array[string] | Email domains permitted to sign in (max 100 entries)                                                 |
+| auto_provision              | boolean       | Whether a first-time sign-in creates an account                                                      |
+| redirect_uri<sup>3</sup>    | ?string       | Redirect URI to register with the provider                                                           |
 
 <sup>1</sup> A deployment that has never stored the value reports the same value as `enabled`
 
 <sup>2</sup> Each entry is stored lowercased and IDNA encoded, duplicates are collapsed, and an empty entry is dropped
 
-<sup>3</sup> The configured web application endpoint followed by `/auth/sso/callback`. It is the only redirect URI the provider needs, mobile sign-in included. No operation can set it
+<sup>3</sup> The configured web application endpoint followed by `/auth/sso/callback`. It is the only redirect URI the
+provider needs, mobile sign-in included. No operation can set it
+
+On successful SSO login, SIDRA reads the configured groups claim from the verified ID token or, when absent there, the userinfo response. It adds mapped roles to a member of the configured single community and removes SSO-managed roles when the matching group is no longer present. If the provider omits the groups claim entirely, SIDRA leaves the member's roles unchanged. Group matching is case-sensitive. Role changes are audited as system actions; a missing community membership or role does not grant access.
 
 ## Gateway rollout configuration object
 
@@ -91,17 +121,17 @@ Admission and dispatch tuning for the Gateway cluster.
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| session_rollout_percentage | number | Percentage of sessions admitted to the new Gateway (0-100, default 100) |
-| session_rollout_mode | string | `modulo` or `random` (default `modulo`) |
-| guild_rollout_percentage | number | Percentage of guilds admitted to the new Gateway (0-100, default 100) |
-| rpc_request_timeout_ms | integer | Deadline for one Gateway RPC (1000-60000, default 10000) |
-| max_concurrent_session_starts | integer | Session starts admitted at once (1-10000, default 512) |
-| max_concurrent_guild_starts | integer | Guild starts admitted at once (1-10000, default 256) |
-| gateway_dispatch_relay_shards | integer | Dispatch relay shard count (1-10000, default 32) |
-| gateway_dispatch_relay_max_queue | integer | Dispatch relay queue ceiling (0-1000000, default 50000) |
-| voice_e2ee_scope | string | `guild_feature_only` or `platform_wide` (default `guild_feature_only`) |
+| Field                            | Type    | Description                                                             |
+| -------------------------------- | ------- | ----------------------------------------------------------------------- |
+| session_rollout_percentage       | number  | Percentage of sessions admitted to the new Gateway (0-100, default 100) |
+| session_rollout_mode             | string  | `modulo` or `random` (default `modulo`)                                 |
+| guild_rollout_percentage         | number  | Percentage of guilds admitted to the new Gateway (0-100, default 100)   |
+| rpc_request_timeout_ms           | integer | Deadline for one Gateway RPC (1000-60000, default 10000)                |
+| max_concurrent_session_starts    | integer | Session starts admitted at once (1-10000, default 512)                  |
+| max_concurrent_guild_starts      | integer | Guild starts admitted at once (1-10000, default 256)                    |
+| gateway_dispatch_relay_shards    | integer | Dispatch relay shard count (1-10000, default 32)                        |
+| gateway_dispatch_relay_max_queue | integer | Dispatch relay queue ceiling (0-1000000, default 50000)                 |
+| voice_e2ee_scope                 | string  | `guild_feature_only` or `platform_wide` (default `guild_feature_only`)  |
 
 Every field is present on read. An absent document or missing field uses the defaults above.
 
@@ -113,11 +143,11 @@ The operator's consent to the push relay supplemental privacy notice.
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| relay_consent_accepted | boolean | Whether the operator accepted the push relay supplemental privacy notice (default false) |
-| relay_consent_accepted_at | ?string | ISO 8601 timestamp of that acceptance, or null when the notice stands unaccepted (default null) |
-| relay_consent_accepted_by | ?snowflake | Account that accepted the notice, or null when the notice stands unaccepted (default null) |
+| Field                     | Type       | Description                                                                                     |
+| ------------------------- | ---------- | ----------------------------------------------------------------------------------------------- |
+| relay_consent_accepted    | boolean    | Whether the operator accepted the push relay supplemental privacy notice (default false)        |
+| relay_consent_accepted_at | ?string    | ISO 8601 timestamp of that acceptance, or null when the notice stands unaccepted (default null) |
+| relay_consent_accepted_by | ?snowflake | Account that accepted the notice, or null when the notice stands unaccepted (default null)      |
 
 Every field is present on read. An absent document or missing field uses the defaults above.
 
@@ -129,19 +159,19 @@ The instance rollout that moves the official web client from its legacy origin t
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| enabled | boolean | Whether the rollout runs at all (default false) |
-| config_version | integer | Revision counter, raised by Sidra and never accepted from a request |
-| rollout_basis_points | integer | Share of accounts the rollout selects, in basis points (0-10000, default 0) |
-| rollout_country_codes | array[string] | Countries the sampled share is limited to, as unique uppercase ISO 3166-1 alpha-2 codes, up to 250 (default empty) |
-| rollout_salt | string | Salt of the sampling hash (1-64 printable ASCII characters, default `domain-migration-v1`) |
-| included_user_ids | array[snowflake] | Accounts the rollout always selects, up to 1000 entries (default empty) |
-| included_guild_ids | array[snowflake] | Guilds whose members the rollout always selects, up to 1000 entries (default empty) |
-| include_premium_users | boolean | Whether the rollout always selects accounts with active premium (default false) |
-| excluded_user_ids | array[snowflake] | Accounts the rollout never selects, up to 1000 entries (default empty) |
-| anonymous_rollout_basis_points | integer | Share of logged-out devices the rollout moves, in basis points (0-10000, default 0) |
-| standalone_forwarding | boolean | Whether installed desktop web apps forward to the new origin once their data has moved (default false) |
+| Field                          | Type             | Description                                                                                                        |
+| ------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| enabled                        | boolean          | Whether the rollout runs at all (default false)                                                                    |
+| config_version                 | integer          | Revision counter, raised by Sidra and never accepted from a request                                                |
+| rollout_basis_points           | integer          | Share of accounts the rollout selects, in basis points (0-10000, default 0)                                        |
+| rollout_country_codes          | array[string]    | Countries the sampled share is limited to, as unique uppercase ISO 3166-1 alpha-2 codes, up to 250 (default empty) |
+| rollout_salt                   | string           | Salt of the sampling hash (1-64 printable ASCII characters, default `domain-migration-v1`)                         |
+| included_user_ids              | array[snowflake] | Accounts the rollout always selects, up to 1000 entries (default empty)                                            |
+| included_guild_ids             | array[snowflake] | Guilds whose members the rollout always selects, up to 1000 entries (default empty)                                |
+| include_premium_users          | boolean          | Whether the rollout always selects accounts with active premium (default false)                                    |
+| excluded_user_ids              | array[snowflake] | Accounts the rollout never selects, up to 1000 entries (default empty)                                             |
+| anonymous_rollout_basis_points | integer          | Share of logged-out devices the rollout moves, in basis points (0-10000, default 0)                                |
+| standalone_forwarding          | boolean          | Whether installed desktop web apps forward to the new origin once their data has moved (default false)             |
 
 Every field is present on read. An absent document or missing field uses the defaults above.
 
@@ -163,18 +193,18 @@ The instance rollout that lets small voice calls connect their participants dire
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| enabled | boolean | Whether the rollout runs at all (default false) |
-| config_version | integer | Revision counter, raised by Sidra and never accepted from a request |
-| rollout_basis_points | integer | Share of accounts the rollout selects, in basis points (0-10000, default 0) |
-| rollout_country_codes | array[string] | Countries the sampled share is limited to, as unique uppercase ISO 3166-1 alpha-2 codes, up to 250 (default empty) |
-| rollout_salt | string | Salt of the sampling hash (1-64 printable ASCII characters, default `voice-p2p-v1`) |
-| included_user_ids | array[snowflake] | Accounts the rollout always selects, up to 1000 entries (default empty) |
-| included_guild_ids | array[snowflake] | Guilds whose members the rollout always selects, up to 1000 entries (default empty) |
-| include_premium_users | boolean | Whether the rollout always selects accounts with active premium (default false) |
-| excluded_user_ids | array[snowflake] | Accounts the rollout never selects, up to 1000 entries (default empty) |
-| max_participants | integer | Most participants a peer-to-peer call holds (2-4, default 2) |
+| Field                 | Type             | Description                                                                                                        |
+| --------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| enabled               | boolean          | Whether the rollout runs at all (default false)                                                                    |
+| config_version        | integer          | Revision counter, raised by Sidra and never accepted from a request                                                |
+| rollout_basis_points  | integer          | Share of accounts the rollout selects, in basis points (0-10000, default 0)                                        |
+| rollout_country_codes | array[string]    | Countries the sampled share is limited to, as unique uppercase ISO 3166-1 alpha-2 codes, up to 250 (default empty) |
+| rollout_salt          | string           | Salt of the sampling hash (1-64 printable ASCII characters, default `voice-p2p-v1`)                                |
+| included_user_ids     | array[snowflake] | Accounts the rollout always selects, up to 1000 entries (default empty)                                            |
+| included_guild_ids    | array[snowflake] | Guilds whose members the rollout always selects, up to 1000 entries (default empty)                                |
+| include_premium_users | boolean          | Whether the rollout always selects accounts with active premium (default false)                                    |
+| excluded_user_ids     | array[snowflake] | Accounts the rollout never selects, up to 1000 entries (default empty)                                             |
+| max_participants      | integer          | Most participants a peer-to-peer call holds (2-4, default 2)                                                       |
 
 Every field is present on read. An absent document or missing field uses the defaults above.
 
@@ -196,10 +226,10 @@ The ALTCHA proof-of-work check that the API issues and verifies itself on gated 
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| enabled | boolean | Whether gated operations require a solved challenge (default true) |
-| cost | integer | PBKDF2 iterations per solving attempt (1000-20000, default 5000) |
+| Field       | Type    | Description                                                                       |
+| ----------- | ------- | --------------------------------------------------------------------------------- |
+| enabled     | boolean | Whether gated operations require a solved challenge (default true)                |
+| cost        | integer | PBKDF2 iterations per solving attempt (1000-20000, default 5000)                  |
 | max_counter | integer | Upper bound of the hidden counter a client searches for (100-20000, default 1000) |
 
 Every field is present on read. An absent document or missing field uses the defaults above, so the check is on until an administrator sets `enabled` to false. Setting `enabled` to false turns the check off for the whole instance.
@@ -212,10 +242,10 @@ How often a client polls [Get experiment assignments](/http-api/experiments/#get
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| poll_interval_seconds | integer | Seconds between client revalidations (60-86400, default 300) |
-| poll_jitter_percent | integer | Maximum random change to each revalidation interval, as a percentage in either direction (0-50, default 15) |
+| Field                 | Type    | Description                                                                                                 |
+| --------------------- | ------- | ----------------------------------------------------------------------------------------------------------- |
+| poll_interval_seconds | integer | Seconds between client revalidations (60-86400, default 300)                                                |
+| poll_jitter_percent   | integer | Maximum random change to each revalidation interval, as a percentage in either direction (0-50, default 15) |
 
 Every field is present on read. An absent document or missing field uses the defaults above.
 
@@ -227,13 +257,14 @@ Registration policy in force, plus every issued registration URL. Accounts await
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| mode | string | [Registration mode](#registration-modes) |
-| admin_registration_urls_enabled<sup>1</sup> | boolean | Whether Admin-issued registration URLs are accepted |
-| urls<sup>2</sup> | array[[registration URL](#registration-url-object) object] | Every issued registration URL, including revoked and exhausted records |
+| Field                                       | Type                                                       | Description                                                            |
+| ------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------- |
+| mode                                        | string                                                     | [Registration mode](#registration-modes)                               |
+| admin_registration_urls_enabled<sup>1</sup> | boolean                                                    | Whether Admin-issued registration URLs are accepted                    |
+| urls<sup>2</sup>                            | array[[registration URL](#registration-url-object) object] | Every issued registration URL, including revoked and exhausted records |
 
-<sup>1</sup> While the value is false, registration refuses every supplied registration URL code, so an issued URL stops working without being revoked
+<sup>1</sup> While the value is false, registration refuses every supplied registration URL code, so an issued URL stops
+working without being revoked
 
 <sup>2</sup> Ordered by creation time, newest first
 
@@ -241,11 +272,11 @@ The URLs are embedded in the configuration response. There is no separate listin
 
 ## Registration modes
 
-| Value | Description |
-| --- | --- |
-| open | Anyone can register |
+| Value    | Description                                                                           |
+| -------- | ------------------------------------------------------------------------------------- |
+| open     | Anyone can register                                                                   |
 | approval | Anyone can register, and an Admin decision is required before the account can be used |
-| closed | Public registration is closed |
+| closed   | Public registration is closed                                                         |
 
 A valid registration URL is accepted in every mode, including `closed`, and its own `approval_required` replaces the mode for the account it creates.
 
@@ -257,23 +288,25 @@ Sidra accepts a URL while it has no revocation time, has not passed its expiry, 
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| id<sup>1</sup> | string | Identifier of the registration URL (1-128 characters) |
-| label | ?string | Admin note attached to the URL, or null when unset |
-| created_by_user_id | snowflake | Admin account that issued the URL |
-| created_at | ISO8601 timestamp | Time the URL was issued |
-| expires_at | ?ISO8601 timestamp | Time the URL stops working, or null when it never expires |
-| max_uses | ?integer | Maximum permitted uses, or null for unlimited use |
-| use_count | integer | How many registrations have completed through the URL |
-| revoked_at | ?ISO8601 timestamp | Time the URL was revoked, or null while it has not been revoked |
-| approval_required<sup>2</sup> | boolean | Whether an account created through the URL still needs an Admin decision |
-| last_used_at | ?ISO8601 timestamp | Time the URL was last used, or null when it never has been |
-| last_used_by_user_id | ?snowflake | Most recent account created through the URL, or null when there is none |
+| Field                         | Type               | Description                                                              |
+| ----------------------------- | ------------------ | ------------------------------------------------------------------------ |
+| id<sup>1</sup>                | string             | Identifier of the registration URL (1-128 characters)                    |
+| label                         | ?string            | Admin note attached to the URL, or null when unset                       |
+| created_by_user_id            | snowflake          | Admin account that issued the URL                                        |
+| created_at                    | ISO8601 timestamp  | Time the URL was issued                                                  |
+| expires_at                    | ?ISO8601 timestamp | Time the URL stops working, or null when it never expires                |
+| max_uses                      | ?integer           | Maximum permitted uses, or null for unlimited use                        |
+| use_count                     | integer            | How many registrations have completed through the URL                    |
+| revoked_at                    | ?ISO8601 timestamp | Time the URL was revoked, or null while it has not been revoked          |
+| approval_required<sup>2</sup> | boolean            | Whether an account created through the URL still needs an Admin decision |
+| last_used_at                  | ?ISO8601 timestamp | Time the URL was last used, or null when it never has been               |
+| last_used_by_user_id          | ?snowflake         | Most recent account created through the URL, or null when there is none  |
 
-<sup>1</sup> A randomly generated UUID that is also the bearer code authorising registration, so every reader of the configuration can redeem an unrevoked URL
+<sup>1</sup> A randomly generated UUID that is also the bearer code authorising registration, so every reader of the
+configuration can redeem an unrevoked URL
 
-<sup>2</sup> The value replaces the instance registration mode for an account created through this URL, in both directions. A URL with the value false lets an account skip approval on an instance in `approval` mode
+<sup>2</sup> The value replaces the instance registration mode for an account created through this URL, in both
+directions. A URL with the value false lets an account skip approval on an instance in `approval` mode
 
 ### Example
 
@@ -299,21 +332,22 @@ One account that registered and is still waiting for an Admin decision.
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| user_id | snowflake | Account awaiting a decision |
-| username | string | Username chosen at registration |
-| discriminator | integer | Discriminator tag from 0 to 9999 |
-| global_name | ?string | Display name of the account, or null when unset |
-| email | ?string | Email address of the account, or null when none is stored |
-| requested_at | ISO8601 timestamp | Time the account registered |
-| registration_url_id | ?string | [Registration URL](#registration-url-object) the account signed up through (1-128 characters), or null when it registered directly |
-| client_ip<sup>1</sup> | ?string | IP address the account registered from, or null when none was recorded |
-| invite_code<sup>2</sup> | ?string | Invite the account joins on approval (0-256 characters), or null when it has none |
+| Field                   | Type              | Description                                                                                                                        |
+| ----------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| user_id                 | snowflake         | Account awaiting a decision                                                                                                        |
+| username                | string            | Username chosen at registration                                                                                                    |
+| discriminator           | integer           | Discriminator tag from 0 to 9999                                                                                                   |
+| global_name             | ?string           | Display name of the account, or null when unset                                                                                    |
+| email                   | ?string           | Email address of the account, or null when none is stored                                                                          |
+| requested_at            | ISO8601 timestamp | Time the account registered                                                                                                        |
+| registration_url_id     | ?string           | [Registration URL](#registration-url-object) the account signed up through (1-128 characters), or null when it registered directly |
+| client_ip<sup>1</sup>   | ?string           | IP address the account registered from, or null when none was recorded                                                             |
+| invite_code<sup>2</sup> | ?string           | Invite the account joins on approval (0-256 characters), or null when it has none                                                  |
 
 <sup>1</sup> Stored at registration time and never refreshed, so it can be stale by the time an Admin reads it
 
-<sup>2</sup> The invite code sent with the registration, or the instance's configured auto-join invite when it sent none. An account that registered through SSO sends no invite code, so it stores the auto-join invite or null
+<sup>2</sup> The invite code sent with the registration, or the instance's configured auto-join invite when it sent
+none. An account that registered through SSO sends no invite code, so it stores the auto-join invite or null
 
 ## Pending registration list object
 
@@ -321,8 +355,8 @@ Every account still waiting for an Admin decision.
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
+| Field                             | Type                                                               | Description                  |
+| --------------------------------- | ------------------------------------------------------------------ | ---------------------------- |
 | pending_registrations<sup>1</sup> | array[[pending registration](#pending-registration-object) object] | Accounts awaiting a decision |
 
 <sup>1</sup> Ordered by request time, oldest first. There is no pagination
@@ -333,12 +367,12 @@ Branding, legal, setup and registration field policy, in the Admin form of what 
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| branding | [public branding](/http-api/instance/#public-branding-object) object | Product name, image URLs, and theme colour |
-| setup<sup>1</sup> | object | Has the single boolean `configured` |
-| legal | [public legal configuration](/http-api/instance/#public-legal-configuration-object) object | Terms, privacy, and community guidelines URLs |
-| registration<sup>2</sup> | [public registration fields](/http-api/instance/#public-registration-fields-object) object | Registration field collection policy |
+| Field                    | Type                                                                                       | Description                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| branding                 | [public branding](/http-api/instance/#public-branding-object) object                       | Product name, image URLs, and theme colour    |
+| setup<sup>1</sup>        | object                                                                                     | Has the single boolean `configured`           |
+| legal                    | [public legal configuration](/http-api/instance/#public-legal-configuration-object) object | Terms, privacy, and community guidelines URLs |
+| registration<sup>2</sup> | [public registration fields](/http-api/instance/#public-registration-fields-object) object | Registration field collection policy          |
 
 <sup>1</sup> The [Instance](/http-api/instance/) resource publishes `admin_url` in this object as well
 
@@ -350,30 +384,34 @@ Community, direct message, premium and gating policy for the whole deployment.
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| single_community_enabled | boolean | Whether the deployment presents one community |
-| single_community_guild_id | ?string | Guild used as that community, or null before one has been created |
-| direct_messages_disabled | boolean | Whether direct messages are disabled |
-| direct_messages_locked<sup>1</sup> | boolean | Whether the direct message setting is locked against further change |
-| guild_create_access | boolean | Whether every account can create communities, or only admins and holders of the `feature_guild_create` limit |
-| premium_mode | string | [Premium mode](#premium-modes) |
-| services | object | Operator overrides for `gif_enabled`, `youtube_enabled`, and `bluesky_enabled`. Each is nullable, and null means no override |
-| services_resolved<sup>2</sup> | object | The same keys as concrete booleans, resolved from the override and the provider's own availability |
-| services_available<sup>3</sup> | object | Provider availability for `gif`, `youtube`, and `bluesky`, with no operator override applied |
+| Field                              | Type    | Description                                                                                                                  |
+| ---------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| single_community_enabled           | boolean | Whether the deployment presents one community                                                                                |
+| single_community_guild_id          | ?string | Guild used as that community, or null before one has been created                                                            |
+| direct_messages_disabled           | boolean | Whether direct messages are disabled                                                                                         |
+| friends_disabled                   | boolean | Whether new friend requests are disabled; existing friendships remain                                                        |
+| direct_messages_locked<sup>1</sup> | boolean | Whether the direct message setting is locked against further change                                                          |
+| guild_create_access                | boolean | Whether every account can create communities, or only admins and holders of the `feature_guild_create` limit                 |
+| premium_mode                       | string  | [Premium mode](#premium-modes)                                                                                               |
+| services                           | object  | Operator overrides for `gif_enabled`, `youtube_enabled`, and `bluesky_enabled`. Each is nullable, and null means no override |
+| services_resolved<sup>2</sup>      | object  | The same keys as concrete booleans, resolved from the override and the provider's own availability                           |
+| services_available<sup>3</sup>     | object  | Provider availability for `gif`, `youtube`, and `bluesky`, with no operator override applied                                 |
 
-<sup>1</sup> The lock is set each time direct messages are re-enabled. [Update instance configuration](#update-instance-configuration) clears it when the policy object has `direct_messages_locked` set to false
+<sup>1</sup> The lock is set each time direct messages are re-enabled. [Update instance
+configuration](#update-instance-configuration) clears it when the policy object has `direct_messages_locked` set to
+false
 
 <sup>2</sup> Each key is the operator override when one is set, and otherwise the matching `services_available` value
 
-<sup>3</sup> `gif` and `youtube` report whether an API key resolves from the stored configuration or the deployment configuration. `bluesky` is the value of `integrations.bluesky.effective_enabled`
+<sup>3</sup> `gif` and `youtube` report whether an API key resolves from the stored configuration or the deployment
+configuration. `bluesky` is the value of `integrations.bluesky.effective_enabled`
 
 ## Premium modes
 
-| Value | Description |
-| --- | --- |
-| mirror | Resolve premium access from the account's own entitlement and premium flags |
-| everyone | Grant premium access to every account on a self-hosted deployment |
+| Value    | Description                                                                 |
+| -------- | --------------------------------------------------------------------------- |
+| mirror   | Resolve premium access from the account's own entitlement and premium flags |
+| everyone | Grant premium access to every account on a self-hosted deployment           |
 
 A self-hosted deployment issues gift codes and sells premium only in `mirror`.
 
@@ -383,12 +421,12 @@ Every provider reports its stored settings, a `_set` boolean in place of each se
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| gif | object | `klipy_api_key_set` and `effective_available` |
-| youtube | object | `api_key_set` and `effective_available` |
-| email | [email integration](#email-integration-object) object | Outbound email settings |
-| bluesky | [Bluesky integration](#bluesky-integration-object) object | Bluesky client settings |
+| Field   | Type                                                      | Description                                   |
+| ------- | --------------------------------------------------------- | --------------------------------------------- |
+| gif     | object                                                    | `klipy_api_key_set` and `effective_available` |
+| youtube | object                                                    | `api_key_set` and `effective_available`       |
+| email   | [email integration](#email-integration-object) object     | Outbound email settings                       |
+| bluesky | [Bluesky integration](#bluesky-integration-object) object | Bluesky client settings                       |
 
 ## Email integration object
 
@@ -396,19 +434,22 @@ Outbound email settings, and the provider resolved from them.
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| enabled | ?boolean | Operator override, or null for no override |
-| effective_enabled | boolean | Whether outbound email is in force |
-| provider | ?string | Operator override of `smtp` or `none`, or null for no override |
-| effective_provider | string | Provider in use, either `smtp` or `none` |
-| from_email | ?string | Envelope sender address |
-| from_name | ?string | Envelope sender name, or null when none is set and mail is sent under the instance product name |
-| smtp<sup>1</sup> | object | The SMTP server settings |
-| disable_new_ip_authorization | boolean | Whether new-IP authorisation email is suppressed by the stored setting |
-| effective_disable_new_ip_authorization<sup>2</sup> | boolean | Whether it is suppressed once outbound email state is taken into account |
+| Field                                              | Type     | Description                                                                                     |
+| -------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------- |
+| enabled                                            | ?boolean | Operator override, or null for no override                                                      |
+| effective_enabled                                  | boolean  | Whether outbound email is in force                                                              |
+| provider                                           | ?string  | Operator override of `smtp` or `none`, or null for no override                                  |
+| effective_provider                                 | string   | Provider in use, either `smtp` or `none`                                                        |
+| from_email                                         | ?string  | Envelope sender address                                                                         |
+| from_name                                          | ?string  | Envelope sender name, or null when none is set and mail is sent under the instance product name |
+| smtp<sup>1</sup>                                   | object   | The SMTP server settings                                                                        |
+| disable_new_ip_authorization                       | boolean  | Whether new-IP authorisation email is suppressed by the stored setting                          |
+| effective_disable_new_ip_authorization<sup>2</sup> | boolean  | Whether it is suppressed once outbound email state is taken into account                        |
 
-<sup>1</sup> Holds `host`, `port`, `username`, `tls_mode`, `effective_tls_mode`, and `password_set`. `host` and `username` are nullable, `port` is a nullable integer from 1 to 65535, and `password_set` is a plain boolean. `tls_mode` is the saved [SMTP TLS mode](#smtp-tls-mode), or null when none is saved. `effective_tls_mode` is the mode outgoing email uses, or null while the provider is not `smtp`
+<sup>1</sup> Holds `host`, `port`, `username`, `tls_mode`, `effective_tls_mode`, and `password_set`. `host` and
+`username` are nullable, `port` is a nullable integer from 1 to 65535, and `password_set` is a plain boolean. `tls_mode`
+is the saved [SMTP TLS mode](#smtp-tls-mode), or null when none is saved. `effective_tls_mode` is the mode outgoing
+email uses, or null while the provider is not `smtp`
 
 <sup>2</sup> True whenever the stored setting is true or outbound email is not in force
 
@@ -420,16 +461,16 @@ Client identity the deployment presents to Bluesky, and the number of signing ke
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| enabled | ?boolean | Operator override, or null for no override |
-| effective_enabled | boolean | Whether the integration is enabled with at least one configured signing key |
-| client_name | ?string | Client name presented to Bluesky |
-| client_uri | ?string | Client URI |
-| logo_uri | ?string | Client logo URI |
-| tos_uri | ?string | Client terms URI |
-| policy_uri | ?string | Client policy URI |
-| key_count | integer | Number of configured signing keys |
+| Field             | Type     | Description                                                                 |
+| ----------------- | -------- | --------------------------------------------------------------------------- |
+| enabled           | ?boolean | Operator override, or null for no override                                  |
+| effective_enabled | boolean  | Whether the integration is enabled with at least one configured signing key |
+| client_name       | ?string  | Client name presented to Bluesky                                            |
+| client_uri        | ?string  | Client URI                                                                  |
+| logo_uri          | ?string  | Client logo URI                                                             |
+| tos_uri           | ?string  | Client terms URI                                                            |
+| policy_uri        | ?string  | Client policy URI                                                           |
+| key_count         | integer  | Number of configured signing keys                                           |
 
 Signing keys are write-only and must have unique identifiers.
 
@@ -439,38 +480,45 @@ Stripe billing for the premium tier. Each stored field is nullable, and null fal
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| enabled | ?boolean | Operator override of the billing switch, or null for no override |
-| effective_enabled | boolean | Whether billing is switched on once the override and the deployment configuration are combined |
-| stripe_secret_key_set | boolean | Whether a Stripe secret key is stored or supplied by deployment configuration |
-| stripe_webhook_secret_set | boolean | Whether a Stripe webhook secret is stored or supplied by deployment configuration |
-| stripe_secret_key_stored | boolean | Whether a Stripe secret key is stored, not counting deployment configuration |
-| stripe_webhook_secret_stored | boolean | Whether a Stripe webhook secret is stored, not counting deployment configuration |
-| automatic_tax<sup>4</sup> | ?boolean | Stored switch for Stripe automatic tax at checkout, or null for the default |
-| tax_id_collection<sup>4</sup> | ?boolean | Stored switch for collecting a buyer tax ID at checkout, or null for the default |
-| terms_consent_required<sup>4</sup> | ?boolean | Stored switch for requiring terms of service consent at checkout, or null for the default |
-| effective_automatic_tax | boolean | Whether checkout uses Stripe automatic tax |
-| effective_tax_id_collection | boolean | Whether checkout collects a buyer tax ID |
-| effective_terms_consent_required | boolean | Whether checkout requires terms of service consent |
-| default_currency | ?string | Currency used when no country mapping applies, or null |
-| prices<sup>1</sup> | ?map[string, [billing price set](#billing-price-set-object) object] | Stored price sets keyed by currency, or null to use the deployment configuration |
-| country_currencies | ?object | Stored map of two-letter country codes to currencies, or null |
-| legacy_prices<sup>2</sup> | ?object | Stored map of legacy price slots to arrays of Stripe price IDs, or null to use the deployment configuration |
-| billing_active<sup>3</sup> | boolean | Whether premium purchases are available |
-| stripe_serviceable<sup>5</sup> | boolean | Whether existing Stripe subscriptions can be managed, cancelled and billed |
-| catalog_mode | string | `operator` while `prices` is stored, otherwise `env` |
-| webhook_url | string | The URL to register as the Stripe webhook endpoint |
+| Field                              | Type                                                                | Description                                                                                                 |
+| ---------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| enabled                            | ?boolean                                                            | Operator override of the billing switch, or null for no override                                            |
+| effective_enabled                  | boolean                                                             | Whether billing is switched on once the override and the deployment configuration are combined              |
+| stripe_secret_key_set              | boolean                                                             | Whether a Stripe secret key is stored or supplied by deployment configuration                               |
+| stripe_webhook_secret_set          | boolean                                                             | Whether a Stripe webhook secret is stored or supplied by deployment configuration                           |
+| stripe_secret_key_stored           | boolean                                                             | Whether a Stripe secret key is stored, not counting deployment configuration                                |
+| stripe_webhook_secret_stored       | boolean                                                             | Whether a Stripe webhook secret is stored, not counting deployment configuration                            |
+| automatic_tax<sup>4</sup>          | ?boolean                                                            | Stored switch for Stripe automatic tax at checkout, or null for the default                                 |
+| tax_id_collection<sup>4</sup>      | ?boolean                                                            | Stored switch for collecting a buyer tax ID at checkout, or null for the default                            |
+| terms_consent_required<sup>4</sup> | ?boolean                                                            | Stored switch for requiring terms of service consent at checkout, or null for the default                   |
+| effective_automatic_tax            | boolean                                                             | Whether checkout uses Stripe automatic tax                                                                  |
+| effective_tax_id_collection        | boolean                                                             | Whether checkout collects a buyer tax ID                                                                    |
+| effective_terms_consent_required   | boolean                                                             | Whether checkout requires terms of service consent                                                          |
+| default_currency                   | ?string                                                             | Currency used when no country mapping applies, or null                                                      |
+| prices<sup>1</sup>                 | ?map[string, [billing price set](#billing-price-set-object) object] | Stored price sets keyed by currency, or null to use the deployment configuration                            |
+| country_currencies                 | ?object                                                             | Stored map of two-letter country codes to currencies, or null                                               |
+| legacy_prices<sup>2</sup>          | ?object                                                             | Stored map of legacy price slots to arrays of Stripe price IDs, or null to use the deployment configuration |
+| billing_active<sup>3</sup>         | boolean                                                             | Whether premium purchases are available                                                                     |
+| stripe_serviceable<sup>5</sup>     | boolean                                                             | Whether existing Stripe subscriptions can be managed, cancelled and billed                                  |
+| catalog_mode                       | string                                                              | `operator` while `prices` is stored, otherwise `env`                                                        |
+| webhook_url                        | string                                                              | The URL to register as the Stripe webhook endpoint                                                          |
 
-<sup>1</sup> Stored prices replace the deployment catalogue entirely and take any three-letter currency code. A buyer gets the currency mapped to their country, then `default_currency`, then the first configured currency. Sidra's country checks for localised currencies do not apply to them
+<sup>1</sup> Stored prices replace the deployment catalogue entirely and take any three-letter currency code. A buyer
+gets the currency mapped to their country, then `default_currency`, then the first configured currency. Sidra's country
+checks for localised currencies do not apply to them
 
-<sup>2</sup> A slot is `monthly`, `yearly`, `gift_1_month`, or `gift_1_year`, an underscore, and a currency, such as `monthly_GBP`. Existing subscriptions on a listed price keep renewing
+<sup>2</sup> A slot is `monthly`, `yearly`, `gift_1_month`, or `gift_1_year`, an underscore, and a currency, such as
+`monthly_GBP`. Existing subscriptions on a listed price keep renewing
 
-<sup>3</sup> True when billing is switched on, a Stripe secret key is set, at least one currency has both a monthly and a yearly price, and premium tiering is in force. Premium tiering is always in force on a hosted deployment, and on a self-hosted one only in the `mirror` [premium mode](#premium-modes)
+<sup>3</sup> True when billing is switched on, a Stripe secret key is set, at least one currency has both a monthly and
+a yearly price, and premium tiering is in force. Premium tiering is always in force on a hosted deployment, and on a
+self-hosted one only in the `mirror` [premium mode](#premium-modes)
 
-<sup>4</sup> A hosted deployment always turns all three on. A self-hosted deployment defaults all three to off. Automatic tax needs Stripe Tax set up, and terms consent needs a terms of service URL in the Stripe public details
+<sup>4</sup> A hosted deployment always turns all three on. A self-hosted deployment defaults all three to off.
+Automatic tax needs Stripe Tax set up, and terms consent needs a terms of service URL in the Stripe public details
 
-<sup>5</sup> True while a Stripe secret key is set and premium tiering is in force. On a hosted deployment billing must also be switched on. Only the checkout routes follow `billing_active`
+<sup>5</sup> True while a Stripe secret key is set and premium tiering is in force. On a hosted deployment billing must
+also be switched on. Only the checkout routes follow `billing_active`
 
 ## Billing price set object
 
@@ -478,12 +526,12 @@ The Stripe price IDs for one currency. Each is nullable.
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| monthly | ?string | Price ID of the monthly recurring plan |
-| yearly | ?string | Price ID of the yearly recurring plan |
-| gift_1_month | ?string | Price ID of the one-month gift |
-| gift_1_year | ?string | Price ID of the one-year gift |
+| Field        | Type    | Description                            |
+| ------------ | ------- | -------------------------------------- |
+| monthly      | ?string | Price ID of the monthly recurring plan |
+| yearly       | ?string | Price ID of the yearly recurring plan  |
+| gift_1_month | ?string | Price ID of the one-month gift         |
+| gift_1_year  | ?string | Price ID of the one-year gift          |
 
 ## Instance media object
 
@@ -491,34 +539,37 @@ Attachment retention overrides the operator has set, and the values in force.
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
+| Field                        | Type   | Description                                                                                  |
+| ---------------------------- | ------ | -------------------------------------------------------------------------------------------- |
 | attachment_decay<sup>1</sup> | object | Nullable operator overrides plus an `effective` object of the same keys with concrete values |
 
-<sup>1</sup> The override keys are `enabled`, `min_size_mb`, `max_size_mb`, `max_eligible_size_mb`, `min_lifetime_days`, `max_lifetime_days`, `curve`, `renew_threshold_days`, and `renew_window_days`. Each is null when the deployment default applies, and `effective` reports the value in force. `enabled` is a boolean, `curve` is a number from 0 to 1, the `_mb` keys are positive numbers, and the `_days` keys are positive safe integers
+<sup>1</sup> The override keys are `enabled`, `min_size_mb`, `max_size_mb`, `max_eligible_size_mb`, `min_lifetime_days`,
+`max_lifetime_days`, `curve`, `renew_threshold_days`, and `renew_window_days`. Each is null when the deployment default
+applies, and `effective` reports the value in force. `enabled` is a boolean, `curve` is a number from 0 to 1, the `_mb`
+keys are positive numbers, and the `_days` keys are positive safe integers
 
 Sidra clears `max_size_mb` when it is not above `min_size_mb`, clears `max_eligible_size_mb` when it is below `max_size_mb`, and clears `max_lifetime_days` when it is below `min_lifetime_days`. A cleared key uses the deployment default. The effective size range must have a finite maximum above its minimum, and retention must produce a valid expiry date. Check the returned `effective` values after an update.
 
 ## Branding asset kinds
 
-| Value | Description |
-| --- | --- |
-| icon | Writes `branding.icon_url` |
-| symbol | Writes `branding.symbol_url` |
-| logo | Writes `branding.logo_url` |
+| Value    | Description                    |
+| -------- | ------------------------------ |
+| icon     | Writes `branding.icon_url`     |
+| symbol   | Writes `branding.symbol_url`   |
+| logo     | Writes `branding.logo_url`     |
 | wordmark | Writes `branding.wordmark_url` |
-| favicon | Writes `branding.favicon_url` |
+| favicon  | Writes `branding.favicon_url`  |
 
 ## SMTP TLS mode
 
 How the connection to the SMTP server is encrypted.
 
-| Value | Description |
-| --- | --- |
-| implicit | TLS from the first byte, usually on port 465 |
-| starttls | A plain connection that must upgrade with STARTTLS, usually on port 587 |
+| Value         | Description                                                              |
+| ------------- | ------------------------------------------------------------------------ |
+| implicit      | TLS from the first byte, usually on port 465                             |
+| starttls      | A plain connection that must upgrade with STARTTLS, usually on port 587  |
 | opportunistic | A plain connection that upgrades with STARTTLS when the server offers it |
-| none | No TLS, even when the server offers STARTTLS |
+| none          | No TLS, even when the server offers STARTTLS                             |
 
 With no mode saved, Sidra follows `SIDRA_EMAIL_SMTP_TLS_MODE`, then the older `SIDRA_EMAIL_SMTP_SECURE`. With neither set it uses `implicit` on port 465 and `starttls` on every other port.
 
@@ -528,10 +579,10 @@ Whether one [Create SMTP test](#create-smtp-test) connection attempt succeeded, 
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| ok | boolean | Whether the server accepted the connection and credentials |
-| error<sup>1</sup> | ?string | Failure text, or null when the test succeeded |
+| Field             | Type    | Description                                                |
+| ----------------- | ------- | ---------------------------------------------------------- |
+| ok                | boolean | Whether the server accepted the connection and credentials |
+| error<sup>1</sup> | ?string | Failure text, or null when the test succeeded              |
 
 <sup>1</sup> The message reported by the SMTP client, so it can repeat text supplied by the remote server
 
@@ -550,15 +601,16 @@ One issued registration URL together with the link an Admin hands out.
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| registration_url | [registration URL](#registration-url-object) object | Record that was issued |
-| code<sup>1</sup> | string | Bearer code that authorises registration (1-256 characters) |
-| url<sup>2</sup> | string | Complete registration link built from the configured web application endpoint |
+| Field            | Type                                                | Description                                                                   |
+| ---------------- | --------------------------------------------------- | ----------------------------------------------------------------------------- |
+| registration_url | [registration URL](#registration-url-object) object | Record that was issued                                                        |
+| code<sup>1</sup> | string                                              | Bearer code that authorises registration (1-128 characters)                   |
+| url<sup>2</sup>  | string                                              | Complete registration link built from the configured web application endpoint |
 
 <sup>1</sup> Equal to `registration_url.id`, so it can be recovered from any later configuration read
 
-<sup>2</sup> The configured web application endpoint followed by `/register?registration_url=` and the percent-encoded code
+<sup>2</sup> The configured web application endpoint followed by `/register?registration_url=` and the percent-encoded
+code
 
 ## Limit configuration response object
 
@@ -566,18 +618,19 @@ The effective limit configuration together with the deployment defaults and the 
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| limit_config | [limit configuration](#limit-configuration-object) object | Effective configuration on the serving node |
-| limit_config_json | string | The same document rendered as JSON indented by two spaces, for an editor to display |
-| self_hosted | boolean | Whether the deployment runs in self-hosted mode |
-| defaults<sup>1</sup> | map[string, map[string, integer]] | Deployment default limits, keyed by rule identifier and then by limit key |
-| metadata | map[string, [limit key metadata](#limit-key-metadata-object) object] | Display metadata for each limit key |
-| categories<sup>2</sup> | map[string, string] | Display label for each metadata category |
-| limit_keys | array[string] | Every [limit key](/http-api/instance/#limit-keys) in registry order |
-| bounds?<sup>3</sup> | map[string, object] | Optional `min` and `max` pair for each limit key |
+| Field                  | Type                                                                 | Description                                                                         |
+| ---------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| limit_config           | [limit configuration](#limit-configuration-object) object            | Effective configuration on the serving node                                         |
+| limit_config_json      | string                                                               | The same document rendered as JSON indented by two spaces, for an editor to display |
+| self_hosted            | boolean                                                              | Whether the deployment runs in self-hosted mode                                     |
+| defaults<sup>1</sup>   | map[string, map[string, integer]]                                    | Deployment default limits, keyed by rule identifier and then by limit key           |
+| metadata               | map[string, [limit key metadata](#limit-key-metadata-object) object] | Display metadata for each limit key                                                 |
+| categories<sup>2</sup> | map[string, string]                                                  | Display label for each metadata category                                            |
+| limit_keys             | array[string]                                                        | Every [limit key](/http-api/instance/#limit-keys) in registry order                 |
+| bounds?<sup>3</sup>    | map[string, object]                                                  | Optional `min` and `max` pair for each limit key                                    |
 
-<sup>1</sup> Built for the deployment and the premium mode currently loaded by the serving node. Self-hosted `mirror` mode includes the `premium` rule
+<sup>1</sup> Built for the deployment and the premium mode currently loaded by the serving node. Self-hosted `mirror`
+mode includes the `premium` rule
 
 <sup>2</sup> The keys are `messages`, `guilds`, `channels`, `expressions`, `files`, `social`, and `features`
 
@@ -589,10 +642,10 @@ Trait definitions and the ordered rules that decide each [limit key](/http-api/i
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| traitDefinitions | array[string] | Trait names a rule filter can match |
-| rules | array[[limit rule](#limit-rule-object) object] | Ordered limit rules |
+| Field            | Type                                           | Description                         |
+| ---------------- | ---------------------------------------------- | ----------------------------------- |
+| traitDefinitions | array[string]                                  | Trait names a rule filter can match |
+| rules            | array[[limit rule](#limit-rule-object) object] | Ordered limit rules                 |
 
 The field names are camelCase, unlike the rest of the Admin API.
 
@@ -602,14 +655,16 @@ One rule in that ordered set, with the filters that scope it and the limits it s
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| id | string | Rule identifier (at least 1 character) |
-| filters? | object | Optional `traits` and `guildFeatures` string arrays that scope the rule |
-| limits | map[string, integer] | Non-negative value for each [limit key](/http-api/instance/#limit-keys) the rule sets |
-| modifiedFields?<sup>1</sup> | array[string] | Limit keys whose value differs from the deployment default |
+| Field                       | Type                 | Description                                                                           |
+| --------------------------- | -------------------- | ------------------------------------------------------------------------------------- |
+| id                          | string               | Rule identifier (at least 1 character)                                                |
+| filters?                    | object               | Optional `traits` and `guildFeatures` string arrays that scope the rule               |
+| limits                      | map[string, integer] | Non-negative value for each [limit key](/http-api/instance/#limit-keys) the rule sets |
+| modifiedFields?<sup>1</sup> | array[string]        | Limit keys whose value differs from the deployment default                            |
 
-<sup>1</sup> Compared with the deployment default rule of the same identifier, or with the deployment's `default` rule for a custom identifier. A set key absent from that default counts as modified. A rule with no differing key omits the field. Computing this field changes no value in `limits`
+<sup>1</sup> Compared with the deployment default rule of the same identifier, or with the deployment's `default` rule
+for a custom identifier. A set key absent from that default counts as modified. A rule with no differing key omits the
+field. Computing this field changes no value in `limits`
 
 ## Limit key metadata object
 
@@ -617,17 +672,17 @@ Display metadata for one [limit key](/http-api/instance/#limit-keys), which an e
 
 ### Structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| key | string | The [limit key](/http-api/instance/#limit-keys) |
-| label | string | Display label |
-| description | string | Description of what the limit bounds |
-| category | string | Category key, resolved against `categories` |
-| scope | string | `user`, `guild`, or `both` |
-| isToggle | boolean | Whether the key is a feature gate whose value is 0 or 1 |
-| unit? | string | `bytes` or `count` |
-| min? | number | Suggested minimum for an editor |
-| max? | number | Suggested maximum for an editor |
+| Field       | Type    | Description                                             |
+| ----------- | ------- | ------------------------------------------------------- |
+| key         | string  | The [limit key](/http-api/instance/#limit-keys)         |
+| label       | string  | Display label                                           |
+| description | string  | Description of what the limit bounds                    |
+| category    | string  | Category key, resolved against `categories`             |
+| scope       | string  | `user`, `guild`, or `both`                              |
+| isToggle    | boolean | Whether the key is a feature gate whose value is 0 or 1 |
+| unit?       | string  | `bytes` or `count`                                      |
+| min?        | number  | Suggested minimum for an editor                         |
+| max?        | number  | Suggested maximum for an editor                         |
 
 ## Get instance configuration
 
@@ -637,9 +692,9 @@ Returns the [instance configuration](#instance-configuration-object) object. Req
 
 ### Response
 
-| Status | Body | Condition |
-| --- | --- | --- |
-| 200 | [instance configuration](#instance-configuration-object) object | Configuration was returned |
+| Status | Body                                                            | Condition                  |
+| ------ | --------------------------------------------------------------- | -------------------------- |
+| 200    | [instance configuration](#instance-configuration-object) object | Configuration was returned |
 
 ### Side effects
 
@@ -661,25 +716,38 @@ The body has one optional object for each section. Sidra leaves an absent sectio
 
 ### JSON body
 
-| Field | Type | Description |
-| --- | --- | --- |
-| sso?<sup>1</sup> | object | Every [SSO configuration](#sso-configuration-object) field except `client_secret_set` and `redirect_uri`, plus `client_secret` |
-| gateway_rollout? | object | Any subset of the [Gateway rollout configuration](#gateway-rollout-configuration-object) fields, each bound as documented there |
-| push_relay? | object | `relay_consent_accepted` from the [push relay configuration](#push-relay-configuration-object) |
-| domain_migration? | object | Any subset of the [domain migration](#domain-migration-configuration-object) fields |
-| voice_p2p? | object | Any subset of the [peer-to-peer voice](#peer-to-peer-voice-configuration-object) fields |
-| captcha? | object | Any subset of the [captcha configuration](#captcha-configuration-object) fields |
-| experiment_delivery? | object | Any subset of the [experiment delivery](#experiment-delivery-configuration-object) fields |
-| registration? | object | `mode` and `admin_registration_urls_enabled` |
-| app_public?<sup>2</sup> | object | `branding`, `setup`, `legal`, and `registration` sub-objects, each merged field by field |
-| integrations?<sup>3</sup> | object | `gif`, `youtube`, `email`, and `bluesky` sub-objects, the last of which also has the `keys` array |
-| media? | object | `attachment_decay` overrides, each nullable to restore the deployment default |
-| policy? | [instance policy update](#instance-policy-update-structure) object | Community, direct message, premium, and gating policy |
-| billing?<sup>4</sup> | object | Stored [instance billing](#instance-billing-object) fields, with `stripe_secret_key` and `stripe_webhook_secret` for the secrets |
+| Field                     | Type                                                               | Description                                                                                                                      |
+| ------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| sso?<sup>1</sup>          | object                                                             | Every [SSO configuration](#sso-configuration-object) field except `client_secret_set` and `redirect_uri`, plus `client_secret`   |
+| accounts?                 | object                                                             | `inactivity_deletion_threshold_days`, accepted only on self-hosted deployments                                                   |
+| gateway_rollout?          | object                                                             | Any subset of the [Gateway rollout configuration](#gateway-rollout-configuration-object) fields, each bound as documented there  |
+| push_relay?               | object                                                             | `relay_consent_accepted` from the [push relay configuration](#push-relay-configuration-object)                                   |
+| domain_migration?         | object                                                             | Any subset of the [domain migration](#domain-migration-configuration-object) fields                                              |
+| voice_p2p?                | object                                                             | Any subset of the [peer-to-peer voice](#peer-to-peer-voice-configuration-object) fields                                          |
+| captcha?                  | object                                                             | Any subset of the [captcha configuration](#captcha-configuration-object) fields                                                  |
+| experiment_delivery?      | object                                                             | Any subset of the [experiment delivery](#experiment-delivery-configuration-object) fields                                        |
+| registration?             | object                                                             | `mode` and `admin_registration_urls_enabled`                                                                                     |
+| app_public?<sup>2</sup>   | object                                                             | `branding`, `setup`, `legal`, and `registration` sub-objects, each merged field by field                                         |
+| integrations?<sup>3</sup> | object                                                             | `gif`, `youtube`, `email`, and `bluesky` sub-objects, the last of which also has the `keys` array                                |
+| media?                    | object                                                             | `attachment_decay` overrides, each nullable to restore the deployment default                                                    |
+| policy?                   | [instance policy update](#instance-policy-update-structure) object | Community, direct message, premium, and gating policy                                                                            |
+| billing?<sup>4</sup>      | object                                                             | Stored [instance billing](#instance-billing-object) fields, with `stripe_secret_key` and `stripe_webhook_secret` for the secrets |
+| notice?                   | object or null                                                     | Set the notice; `message: null` or an empty message clears it                                                                    |
 
-<sup>1</sup> The supplied fields are merged over the stored configuration and the result is validated as a whole. Every supplied endpoint URL uses `https`, has no credentials and no fragment, and resolves to a publicly routable address, otherwise the request returns 400 `INVALID_FORM_BODY` with `INVALID_URL_FORMAT` or `URL_NOT_PUBLICLY_ROUTABLE`
+<sup>1</sup> The supplied fields are merged over the stored configuration and the result is validated as a whole. Every
+supplied endpoint URL uses `https`, has no credentials and no fragment, and resolves to a publicly routable address,
+otherwise the request returns 400 `INVALID_FORM_BODY` with `INVALID_URL_FORMAT` or `URL_NOT_PUBLICLY_ROUTABLE`
 
-<sup>2</sup> `branding.product_name` is 1 to 80 characters, every branding and legal URL is at most 2048 characters and nullable, `branding.theme_color` is a hex colour (`#rgb` or `#rrggbb`, the `#` is optional) and nullable, and `setup.configured` and `registration.collect_date_of_birth` are booleans. The theme colour is returned as lowercase `#rrggbb`, and pure black is treated as unset and returned as null. `branding.premium_product_name` is 1 to 40 characters, and null restores the default. `branding.premium_info_url` and `legal.guidelines_url` are absolute `http` or `https` URLs. Every string is trimmed before it is stored, and null or an empty string clears a legal URL
+<sup>2</sup> `branding.product_name` is 1 to 80 characters, every branding and legal URL is at most 2048 characters and
+nullable, `branding.theme_color` is a hex colour (`#rgb` or `#rrggbb`, the `#` is optional) and nullable, and
+`setup.configured` and `registration.collect_date_of_birth` are booleans. The theme colour is returned as lowercase
+`#rrggbb`, and pure black is treated as unset and returned as null. `branding.premium_product_name` is 1 to 40
+characters, and null restores the default. `branding.premium_info_url` and `legal.guidelines_url` are absolute `http` or
+`https` URLs. `branding.custom_css` accepts up to 32,768 UTF-16 code units, preserves its whitespace, and is published
+unchanged for clients that support it; null or an empty string clears it. Other strings are trimmed before storage, and
+null or an empty string clears a legal URL
+
+`notice` accepts a message of up to 1000 characters, an optional absolute HTTP or HTTPS URL, and optional ISO 8601 start and end times. The end must be later than the start. An omitted section leaves the notice unchanged; a null section, null message, or empty message removes it.
 
 `push_relay` takes only `relay_consent_accepted`. Sidra sets `relay_consent_accepted_at` and `relay_consent_accepted_by` itself on the request that changes that flag, and accepts neither from a request. Turning the flag on stamps the current time and the acting account, and turning it off clears both to null. A request that repeats the flag it already holds leaves the stamp alone.
 
@@ -691,9 +759,20 @@ The body has one optional object for each section. Sidra leaves an absent sectio
 
 `experiment_delivery` takes both [experiment delivery configuration](#experiment-delivery-configuration-object) fields, each bound as documented there. It is a section of its own, so a write to it changes no `config_version` and changes no assignment, only the cadence on which clients ask for one.
 
-<sup>3</sup> A secret such as `klipy_api_key`, `api_key`, or the SMTP `password` is written when supplied and left alone when absent. `integrations.email.smtp` takes `host`, `port`, `username`, `password`, and `tls_mode`, an [SMTP TLS mode](#smtp-tls-mode), and null clears a saved value so the environment applies again. The older boolean `secure` is still read when `tls_mode` is absent, with true as `implicit` and false as `opportunistic`. `integrations.bluesky.keys` is the only way to write the Bluesky signing keys counted as `bluesky.key_count`. It takes up to 8 entries of `kid` (1-255 characters) and nullable `private_key` (up to 10000 characters), and replaces the stored key set outright
+<sup>3</sup> A secret such as `klipy_api_key`, `api_key`, or the SMTP `password` is written when supplied and left alone
+when absent. `integrations.email.smtp` takes `host`, `port`, `username`, `password`, and `tls_mode`, an [SMTP TLS
+mode](#smtp-tls-mode), and null clears a saved value so the environment applies again. The older boolean `secure` is
+still read when `tls_mode` is absent, with true as `implicit` and false as `opportunistic`. `integrations.bluesky.keys`
+is the only way to write the Bluesky signing keys counted as `bluesky.key_count`. It takes up to 8 entries of `kid`
+(1-255 characters) and nullable `private_key` (up to 10000 characters), and replaces the stored key set outright
 
-<sup>4</sup> Accepted only on a self-hosted deployment. A hosted deployment rejects the section, and `app_public.branding.premium_product_name` and `premium_info_url`, with 400 `INVALID_FORM_BODY`. A Stripe secret, `enabled`, `automatic_tax`, `tax_id_collection` and `terms_consent_required` are written when supplied, cleared by null, and left alone when absent. A null `enabled` follows `SIDRA_STRIPE_ENABLED`. `prices`, `country_currencies`, and `legacy_prices` replace the stored value outright, a price slot left out is stored as null, and an empty `prices` object restores the deployment catalogue. A price ID is `price_` followed by letters and digits. A currency is three upper-case letters and a country code is two
+<sup>4</sup> Accepted only on a self-hosted deployment. A hosted deployment rejects the section, and
+`app_public.branding.premium_product_name` and `premium_info_url`, with 400 `INVALID_FORM_BODY`. A Stripe secret,
+`enabled`, `automatic_tax`, `tax_id_collection` and `terms_consent_required` are written when supplied, cleared by null,
+and left alone when absent. A null `enabled` follows `SIDRA_STRIPE_ENABLED`. `prices`, `country_currencies`, and
+`legacy_prices` replace the stored value outright, a price slot left out is stored as null, and an empty `prices` object
+restores the deployment catalogue. A price ID is `price_` followed by letters and digits. A currency is three upper-case
+letters and a country code is two
 
 :::note[Single sign-on URL validation is conditional]
 Sidra skips URL validation while the merged configuration leaves single sign-on disabled. A configuration both enabled and enforced fails validation against `sso` with `SSO_MISCONFIGURED` unless it resolves an authorisation endpoint, a token endpoint, a client identifier, and a claims source, which is `jwks_url` or `userinfo_url`. A set `issuer` meets the endpoint and claims source requirements, because Sidra can discover them from the issuer.
@@ -701,19 +780,27 @@ Sidra skips URL validation while the merged configuration leaves single sign-on 
 
 #### Instance policy update structure
 
-| Field | Type | Description |
-| --- | --- | --- |
-| single_community_enabled?<sup>1</sup> | boolean | Whether the deployment presents one community |
-| single_community_name?<sup>1</sup> | string | Name used only when the community has to be created (1-100 characters) |
-| direct_messages_disabled?<sup>2</sup> | boolean | Whether direct messages are disabled |
-| direct_messages_locked?<sup>2</sup> | boolean | Whether the direct message setting stays locked |
-| guild_create_access? | boolean | Whether every account can create communities |
-| premium_mode? | string | [Premium mode](#premium-modes) |
-| services? | object | Nullable `gif_enabled`, `youtube_enabled`, and `bluesky_enabled` overrides |
+| Field                                 | Type    | Description                                                                 |
+| ------------------------------------- | ------- | --------------------------------------------------------------------------- |
+| single_community_enabled?<sup>1</sup> | boolean | Whether the deployment presents one community                               |
+| single_community_name?<sup>1</sup>    | string  | Name used only when the community has to be created (1-100 characters)      |
+| direct_messages_disabled?<sup>2</sup> | boolean | Whether direct messages are disabled                                        |
+| friends_disabled?                     | boolean | Whether new friend requests are disabled independently from direct messages |
+| direct_messages_locked?<sup>2</sup>   | boolean | Whether the direct message setting stays locked                             |
+| guild_create_access?                  | boolean | Whether every account can create communities                                |
+| premium_mode?                         | string  | [Premium mode](#premium-modes)                                              |
+| services?                             | object  | Nullable `gif_enabled`, `youtube_enabled`, and `bluesky_enabled` overrides  |
 
-<sup>1</sup> Setting `single_community_enabled` to true adopts the already designated guild when one still exists. When none is designated or the designated guild was deleted, it creates a community using `single_community_name` or the configured product name. When the stored guild ID is not a valid ID, or the guild lookup fails for a reason other than an unknown guild, the operation fails and Sidra creates no community. On a deployment whose setup is already complete, enabling it while no guild is designated fails with 400 `INSTANCE_POLICY_TRANSITION_NOT_ALLOWED`, as does enabling it when the acting Admin account cannot be resolved. Setting it to false only clears the flag and leaves the guild in place
+<sup>1</sup> Setting `single_community_enabled` to true adopts the already designated guild when one still exists. When
+none is designated or the designated guild was deleted, it creates a community using `single_community_name` or the
+configured product name. When the stored guild ID is not a valid ID, or the guild lookup fails for a reason other than
+an unknown guild, the operation fails and Sidra creates no community. On a deployment whose setup is already complete,
+enabling it while no guild is designated fails with 400 `INSTANCE_POLICY_TRANSITION_NOT_ALLOWED`, as does enabling it
+when the acting Admin account cannot be resolved. Setting it to false only clears the flag and leaves the guild in place
 
-<sup>2</sup> The setting can be changed only while `direct_messages_locked` is false, and a change attempted after the lock is set fails with 400 `INSTANCE_POLICY_TRANSITION_NOT_ALLOWED` unless the same request sets `direct_messages_locked` to false. Re-enabling direct messages sets the lock again
+<sup>2</sup> The setting can be changed only while `direct_messages_locked` is false, and a change attempted after the
+lock is set fails with 400 `INSTANCE_POLICY_TRANSITION_NOT_ALLOWED` unless the same request sets
+`direct_messages_locked` to false. Re-enabling direct messages sets the lock again
 
 `direct_messages_locked` accepts only false, and a body that sets it to true fails with 400 `INVALID_FORM_BODY`.
 
@@ -721,10 +808,10 @@ On a self-hosted deployment, billing and the `everyone` premium mode exclude eac
 
 ### Response
 
-| Status | Body | Condition |
-| --- | --- | --- |
-| 200 | [instance configuration](#instance-configuration-object) object | The patch was applied |
-| 400 | [error response](/admin-api/#error-response) | A policy transition is refused, returned as `INSTANCE_POLICY_TRANSITION_NOT_ALLOWED` |
+| Status | Body                                                            | Condition                                                                            |
+| ------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 200    | [instance configuration](#instance-configuration-object) object | The patch was applied                                                                |
+| 400    | [error response](/admin-api/#error-response)                    | A policy transition is refused, returned as `INSTANCE_POLICY_TRANSITION_NOT_ALLOWED` |
 
 :::caution[Sections are applied one after another]
 The order is `gateway_rollout`, `push_relay`, `domain_migration`, `voice_p2p`, `captcha`, `experiment_delivery`, `sso`, `registration`, `app_public` branding, legal, and registration fields, `integrations`, `media`, `policy`, `billing`, and finally `app_public.setup`. A failure part way through leaves the earlier sections written.
@@ -750,23 +837,25 @@ Uploads an image, stores its [Media Proxy](/media-proxy/overview/) URL in the se
 
 ### JSON body
 
-| Field | Type | Description |
-| --- | --- | --- |
-| kind | string | [Branding asset kind](#branding-asset-kinds) naming the slot to write |
-| image?<sup>1</sup> <sup>2</sup> | ?string | Base64 image or data URI (max 16000000 characters) |
+| Field                           | Type    | Description                                                           |
+| ------------------------------- | ------- | --------------------------------------------------------------------- |
+| kind                            | string  | [Branding asset kind](#branding-asset-kinds) naming the slot to write |
+| image?<sup>1</sup> <sup>2</sup> | ?string | Base64 image or data URI (max 16000000 characters)                    |
 
 <sup>1</sup> Omitting the key and sending null both clear the slot
 
-<sup>2</sup> The image decodes to no more than the resolved `avatar_max_size` limit, which defaults to 10485760 bytes, and is a PNG, JPEG, WebP, GIF, APNG, AVIF, HEIC, HEIF, JXL, or SVG. An animated AVIF is refused
+<sup>2</sup> The image decodes to no more than the resolved `avatar_max_size` limit, which defaults to 10485760 bytes,
+and is a PNG, JPEG, WebP, GIF, APNG, AVIF, HEIC, HEIF, JXL, or SVG. An animated AVIF is refused
 
 ### Response
 
-| Status | Body | Condition |
-| --- | --- | --- |
-| 200 | [instance configuration](#instance-configuration-object) object | The slot was written or cleared |
-| 400<sup>1</sup> | [error response](/admin-api/#error-response) | The image cannot be decoded, exceeds the size ceiling, or is not an accepted format |
+| Status          | Body                                                            | Condition                                                                           |
+| --------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| 200             | [instance configuration](#instance-configuration-object) object | The slot was written or cleared                                                     |
+| 400<sup>1</sup> | [error response](/admin-api/#error-response)                    | The image cannot be decoded, exceeds the size ceiling, or is not an accepted format |
 
-<sup>1</sup> Returned as 400 `INVALID_FORM_BODY` with `IMAGE_SIZE_EXCEEDS_LIMIT`, `INVALID_IMAGE_FORMAT`, or `FAILED_TO_UPLOAD_IMAGE` against `image`
+<sup>1</sup> Returned as 400 `INVALID_FORM_BODY` with `IMAGE_SIZE_EXCEEDS_LIMIT`, `INVALID_IMAGE_FORMAT`, or
+`FAILED_TO_UPLOAD_IMAGE` against `image`
 
 ### Side effects
 
@@ -790,13 +879,13 @@ A test that runs to completion answers 200 whether or not the server accepted th
 
 ### JSON body
 
-| Field | Type | Description |
-| --- | --- | --- |
-| host? | ?string | SMTP host to connect to (1-255 characters after trimming) |
-| port? | ?integer | SMTP port to connect to (1-65535) |
-| username? | ?string | SMTP username to authenticate with (1-320 characters after trimming) |
-| password? | ?string | SMTP password to authenticate with (1-4096 characters after trimming) |
-| tls_mode?<sup>1</sup> | ?string | [SMTP TLS mode](#smtp-tls-mode) to connect with |
+| Field                 | Type     | Description                                                           |
+| --------------------- | -------- | --------------------------------------------------------------------- |
+| host?                 | ?string  | SMTP host to connect to (1-255 characters after trimming)             |
+| port?                 | ?integer | SMTP port to connect to (1-65535)                                     |
+| username?             | ?string  | SMTP username to authenticate with (1-320 characters after trimming)  |
+| password?             | ?string  | SMTP password to authenticate with (1-4096 characters after trimming) |
+| tls_mode?<sup>1</sup> | ?string  | [SMTP TLS mode](#smtp-tls-mode) to connect with                       |
 
 Every field left out or sent as null is filled from the saved configuration, the one outgoing email uses. The saved password is filled in only while `host` and `username` are left out or match the saved ones. A test that names another host or username without a `password` fails before any connection is made.
 
@@ -806,9 +895,9 @@ An empty body tests exactly what a send would use. It fails without connecting w
 
 ### Response
 
-| Status | Body | Condition |
-| --- | --- | --- |
-| 200 | [SMTP test result](#smtp-test-result-object) object | The test ran to completion, including a rejected credential |
+| Status | Body                                                | Condition                                                   |
+| ------ | --------------------------------------------------- | ----------------------------------------------------------- |
+| 200    | [SMTP test result](#smtp-test-result-object) object | The test ran to completion, including a rejected credential |
 
 ### Side effects
 
@@ -832,20 +921,21 @@ The returned `code` is the same value as `registration_url.id`, and every [Get i
 
 ### JSON body
 
-| Field | Type | Description |
-| --- | --- | --- |
-| label?<sup>1</sup> | ?string | Admin note to attach to the URL (1-120 characters), or null for none |
-| expires_at? | ?ISO8601 timestamp | Time the URL stops working, or null for a URL that never expires |
-| max_uses? | ?integer | Maximum permitted uses (1-1000000), or null for unlimited use |
-| approval_required? | boolean | Whether an account created through the URL still needs an Admin decision (default false) |
+| Field              | Type               | Description                                                                              |
+| ------------------ | ------------------ | ---------------------------------------------------------------------------------------- |
+| label?<sup>1</sup> | ?string            | Admin note to attach to the URL (1-120 characters), or null for none                     |
+| expires_at?        | ?ISO8601 timestamp | Time the URL stops working, or null for a URL that never expires                         |
+| max_uses?          | ?integer           | Maximum permitted uses (1-1000000), or null for unlimited use                            |
+| approval_required? | boolean            | Whether an account created through the URL still needs an Admin decision (default false) |
 
-<sup>1</sup> The label is trimmed before it is length checked, so a whitespace-only label fails body validation. Omit the key or send null for a URL with no label
+<sup>1</sup> The label is trimmed before it is length checked, so a whitespace-only label fails body validation. Omit
+the key or send null for a URL with no label
 
 ### Response
 
-| Status | Body | Condition |
-| --- | --- | --- |
-| 200 | [registration URL creation](#registration-url-creation-object) object | The URL was issued |
+| Status | Body                                                                  | Condition          |
+| ------ | --------------------------------------------------------------------- | ------------------ |
+| 200    | [registration URL creation](#registration-url-creation-object) object | The URL was issued |
 
 ### Side effects
 
@@ -865,17 +955,18 @@ Revokes one registration URL so it can no longer be redeemed and returns the res
 
 ### Path parameters
 
-| Field | Type | Description |
-| --- | --- | --- |
+| Field               | Type   | Description                                                     |
+| ------------------- | ------ | --------------------------------------------------------------- |
 | registration_url_id | string | Identifier of the registration URL to revoke (1-128 characters) |
 
 ### Response
 
-| Status | Body | Condition |
-| --- | --- | --- |
+| Status          | Body                                                            | Condition                  |
+| --------------- | --------------------------------------------------------------- | -------------------------- |
 | 200<sup>1</sup> | [instance configuration](#instance-configuration-object) object | The revocation was applied |
 
-<sup>1</sup> An identifier naming no registration URL answers 200 with the configuration unchanged. Revoking an already revoked URL keeps the original revocation time
+<sup>1</sup> An identifier naming no registration URL answers 200 with the configuration unchanged. Revoking an already
+revoked URL keeps the original revocation time
 
 :::caution[Revocation stops only later registrations]
 An account that registered through the URL keeps its access, membership, and decision. A revocation cannot be reversed.
@@ -899,9 +990,9 @@ Returns the [pending registration list](#pending-registration-list-object) objec
 
 ### Response
 
-| Status | Body | Condition |
-| --- | --- | --- |
-| 200 | [pending registration list](#pending-registration-list-object) object | Pending registrations were returned |
+| Status | Body                                                                  | Condition                           |
+| ------ | --------------------------------------------------------------------- | ----------------------------------- |
+| 200    | [pending registration list](#pending-registration-list-object) object | Pending registrations were returned |
 
 ### Side effects
 
@@ -919,23 +1010,24 @@ Approves or rejects one pending registration and returns the resulting [pending 
 
 ### Path parameters
 
-| Field | Type | Description |
-| --- | --- | --- |
+| Field   | Type      | Description                 |
+| ------- | --------- | --------------------------- |
 | user_id | snowflake | Account awaiting a decision |
 
 ### JSON body
 
-| Field | Type | Description |
-| --- | --- | --- |
+| Field  | Type   | Description                     |
+| ------ | ------ | ------------------------------- |
 | status | string | Either `approved` or `rejected` |
 
 ### Response
 
-| Status | Body | Condition |
-| --- | --- | --- |
+| Status          | Body                                                                  | Condition                |
+| --------------- | --------------------------------------------------------------------- | ------------------------ |
 | 200<sup>1</sup> | [pending registration list](#pending-registration-list-object) object | The decision was applied |
 
-<sup>1</sup> An account that no longer exists still answers 200. The pending registration is removed and no trait is written
+<sup>1</sup> An account that no longer exists still answers 200. The pending registration is removed and no trait is
+written
 
 :::caution[Decisions apply even without a pending entry]
 Both decisions remove the pending registration, but the endpoint does not require the account to be in that list. Rejecting writes the `registration_rejected` trait. A later approval can clear it again. The trait can also be changed through [Set user traits](/admin-api/users/#set-user-traits).
@@ -961,9 +1053,9 @@ Returns the [limit configuration response](#limit-configuration-response-object)
 
 ### Response
 
-| Status | Body | Condition |
-| --- | --- | --- |
-| 200 | [limit configuration response](#limit-configuration-response-object) object | The configuration was returned |
+| Status | Body                                                                        | Condition                      |
+| ------ | --------------------------------------------------------------------------- | ------------------------------ |
+| 200    | [limit configuration response](#limit-configuration-response-object) object | The configuration was returned |
 
 ### Side effects
 
@@ -991,18 +1083,20 @@ The re-merge restores every default rule and back-fills every default limit key 
 
 ### JSON body
 
-| Field | Type | Description |
-| --- | --- | --- |
+| Field                    | Type                                                      | Description                   |
+| ------------------------ | --------------------------------------------------------- | ----------------------------- |
 | limit_config<sup>1</sup> | [limit configuration](#limit-configuration-object) object | Complete replacement document |
 
-<sup>1</sup> `traitDefinitions` can be omitted and is then stored as an empty array. Every key inside a rule's `limits` map is a known [limit key](/http-api/instance/#limit-keys) and every value is a non-negative safe integer, otherwise the body fails validation. `modifiedFields` is not accepted on input and is recomputed
+<sup>1</sup> `traitDefinitions` can be omitted and is then stored as an empty array. Every key inside a rule's `limits`
+map is a known [limit key](/http-api/instance/#limit-keys) and every value is a non-negative safe integer, otherwise the
+body fails validation. `modifiedFields` is not accepted on input and is recomputed
 
 ### Response
 
-| Status | Body | Condition |
-| --- | --- | --- |
-| 200 | [limit configuration response](#limit-configuration-response-object) object | The configuration was replaced |
-| 400 | [error response](/admin-api/#error-response) | Body validation fails, including an unknown limit key, returned as `INVALID_FORM_BODY` |
+| Status | Body                                                                        | Condition                                                                              |
+| ------ | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 200    | [limit configuration response](#limit-configuration-response-object) object | The configuration was replaced                                                         |
+| 400    | [error response](/admin-api/#error-response)                                | Body validation fails, including an unknown limit key, returned as `INVALID_FORM_BODY` |
 
 ### Side effects
 

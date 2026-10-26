@@ -92,6 +92,9 @@ pub fn user_peek_fragment(
                         (data_field_text("Email status", email_status_label(user)))
                     }
                 }
+                @if let Some(tier) = user.account_tier {
+                    (data_field_text("Account tier", crate::api::types::account_tier_label(tier)))
+                }
                 @if let Some(pt) = user.premium_type {
                     (data_field_text("Premium type", premium_type_label(pt)))
                 }

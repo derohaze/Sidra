@@ -15,6 +15,7 @@ import {
 } from '@app/api/user/repositories/account/crud/UserEmailOwnershipRepository';
 import {UserIndexRepository} from '@app/api/user/repositories/account/crud/UserIndexRepository';
 import {UserSearchRepository} from '@app/api/user/repositories/account/crud/UserSearchRepository';
+import {personalFieldsToClear} from '@app/api/user/UserHelpers';
 import type {IKVProvider} from '@pkgs/kv_client/src/IKVProvider';
 import {
 	extractPremiumFlagsFromLegacyUserFlags,
@@ -169,7 +170,16 @@ export class UserAccountRepository {
 	}
 
 	async completeDeletion(user: User): Promise<void> {
-		await this.dataRepo.patchDeletion(user, {pending_deletion_at: Db.clear()}, 'complete');
+		const {updatedData} = await this.dataRepo.patchDeletion(user, {pending_deletion_at: Db.clear()}, 'complete');
+		await this.searchRepo.updateUser(new User(updatedData));
+	}
+
+	async scrubDeletedUser(user: User): Promise<boolean> {
+		const patch = personalFieldsToClear(user.toRow());
+		if (Object.keys(patch).length === 0) return false;
+		await this.patchAccount(user.id, patch, user.toRow());
+		await this.deleteUserSecondaryIndices(user.id);
+		return true;
 	}
 
 	private async patchAccount(

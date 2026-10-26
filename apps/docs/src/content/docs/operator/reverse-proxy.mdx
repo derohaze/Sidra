@@ -22,6 +22,8 @@ Sidra runs behind any proxy that terminates TLS and forwards WebSocket upgrades.
 
 The stack ships Caddy and runs it by default on `80` and `443`. One extra Compose file stops that and publishes the platform edge on a single plain HTTP port. The edge serves the web app hostname and routes the separate admin hostname to the admin service on port `3020`. The proxy in front forwards both hostnames to the edge unchanged.
 
+When you use the shipped Caddy service, put custom handler directives in `deploy/self-hosting/caddy.d/*.caddy`. The Caddyfile imports these files before its catch-all route, so custom `handle` blocks can take precedence over the default app proxy. The directory remains available across image upgrades.
+
 ## Enable the overlay
 
 `docker-compose.proxy.yml` ships next to `docker-compose.yml` and layers on top of it. Pass both files on every command:
@@ -426,7 +428,7 @@ Apple and Google require the association files at those fixed paths for saved-pa
 
 ## Trusted proxies
 
-`SIDRA_EDGE_TRUSTED_PROXIES` names the peer addresses whose `X-Forwarded-For` the edge believes. It defaults to `private_ranges`, which Caddy expands to `192.168.0.0/16`, `172.16.0.0/12`, `10.0.0.0/8`, `127.0.0.1/8`, `fd00::/8`, and `::1`, so a proxy on the same host or the same Docker network needs no change.
+`SIDRA_EDGE_TRUSTED_PROXIES` names the peer addresses whose `X-Forwarded-For` the edge believes. The bundled stack defaults to `127.0.0.1/32`. The proxy and tunnel overlays default to `private_ranges`, which Caddy expands to `192.168.0.0/16`, `172.16.0.0/12`, `10.0.0.0/8`, `127.0.0.1/8`, `fd00::/8`, and `::1`, so a proxy on the same host or the same Docker network needs no change. Separate entries with spaces, and use IP addresses, CIDR ranges, or `private_ranges`.
 
 The edge resolves one client address per request and rewrites `X-Forwarded-For` to it on every upstream hop, so no service ever reads what a visitor sent. A peer outside the list becomes the client address, and the edge discards the header it sent. For a peer inside the list, the edge uses the rightmost header entry that is not itself trusted. A proxy that appends to the header therefore still passes on the real client address.
 

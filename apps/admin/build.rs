@@ -688,18 +688,28 @@ fn build_tailwind(manifest_dir: &Path, out_dir: &Path) {
     let input = manifest_dir.join("src/styles/app.css");
     let output = output_dir.join("app.css");
     #[cfg(windows)]
-    let candidates = [
+    let mut candidates = vec![
         manifest_dir.join("node_modules/.bin/tailwindcss.cmd"),
         manifest_dir.join("../../node_modules/.bin/tailwindcss.cmd"),
     ];
     #[cfg(not(windows))]
-    let candidates = [
+    let mut candidates = vec![
         manifest_dir.join("node_modules/.bin/tailwindcss"),
         manifest_dir.join("../../node_modules/.bin/tailwindcss"),
     ];
-    let Some(cli) = candidates.iter().find(|c| c.exists()) else {
+    println!("cargo:rerun-if-env-changed=PATH");
+    if let Some(path) = env::var_os("PATH") {
+        for directory in env::split_paths(&path) {
+            #[cfg(windows)]
+            candidates.push(directory.join("tailwindcss.cmd"));
+            #[cfg(windows)]
+            candidates.push(directory.join("tailwindcss.exe"));
+            candidates.push(directory.join("tailwindcss"));
+        }
+    }
+    let Some(cli) = candidates.iter().find(|candidate| candidate.is_file()) else {
         panic!(
-            "tailwindcss CLI not found. Run `pnpm install` in apps/admin/.\n\
+            "tailwindcss CLI not found. Run `pnpm install` in apps/admin/ or put tailwindcss on PATH.\n\
              Searched: {:?}",
             candidates
         );

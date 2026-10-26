@@ -247,6 +247,10 @@ function readFeatures(value: unknown): InstanceFeatures {
 	if (desktopModulesEnabled !== undefined) {
 		features.desktop_modules_enabled = desktopModulesEnabled;
 	}
+	const discoveryEnabled = readOptionalBoolean(source, 'discovery_enabled', 'features.discovery_enabled');
+	if (discoveryEnabled !== undefined) {
+		features.discovery_enabled = discoveryEnabled;
+	}
 	const deletionGracePeriod = readOptionalBoundedInteger(
 		source,
 		'account_deletion_grace_period_hours',
@@ -321,6 +325,8 @@ function readCommunity(value: unknown): InstanceCommunity {
 			'community.single_community_guild_id',
 		),
 		direct_messages_disabled: readBoolean(source, 'direct_messages_disabled', 'community.direct_messages_disabled'),
+		personal_notes_enabled: readOptionalBoolean(source, 'personal_notes_enabled', 'community.personal_notes_enabled') ?? true,
+		friends_disabled: readOptionalBoolean(source, 'friends_disabled', 'community.friends_disabled') ?? false,
 		guild_create_access: readOptionalBoolean(source, 'guild_create_access', 'community.guild_create_access') ?? true,
 	};
 }
@@ -421,6 +427,9 @@ function readAppPublic(value: unknown): InstanceAppPublic {
 			premium_info_url: Object.hasOwn(branding, 'premium_info_url')
 				? readNullableAbsoluteHttpUrl(branding, 'premium_info_url', 'appPublic.branding.premium_info_url')
 				: null,
+			trusted_domains: Object.hasOwn(branding, 'trusted_domains')
+				? readStringArray(branding.trusted_domains, 'appPublic.branding.trusted_domains')
+				: [],
 		},
 		setup: {
 			configured: readBoolean(setup, 'configured', 'appPublic.setup.configured'),

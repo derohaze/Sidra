@@ -8,6 +8,7 @@ import type {GuildMember} from '@app/api/models/GuildMember';
 import type {MuteConfiguration} from '@app/api/models/MuteConfiguration';
 import type {Relationship} from '@app/api/models/Relationship';
 import type {User} from '@app/api/models/User';
+import {Config} from '@app/api/Config';
 import type {UserGuildSettings} from '@app/api/models/UserGuildSettings';
 import type {UserSettings} from '@app/api/models/UserSettings';
 import type {WebAuthnCredential} from '@app/api/models/WebAuthnCredential';
@@ -133,11 +134,11 @@ export function mapUserToPrivateResponse(user: User): UserPrivateResponse {
 	const isActuallyPremium = user.isPremium();
 	const traitSet = new Set<string>();
 	for (const trait of user.traits ?? []) {
-		if (trait && trait !== 'premium') {
+		if (trait && (trait !== 'premium' || Config.instance.selfHosted)) {
 			traitSet.add(trait);
 		}
 	}
-	if (isActuallyPremium) {
+	if (isActuallyPremium || (Config.instance.selfHosted && user.traits.has('premium'))) {
 		traitSet.add('premium');
 	}
 	const traits = Array.from(traitSet).sort();

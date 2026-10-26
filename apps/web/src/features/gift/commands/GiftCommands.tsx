@@ -236,6 +236,7 @@ export async function redeem(i18n: I18n, rawCode: string, target: InstanceHTTPTa
 		await instanceRequest({method: 'POST', path: Endpoints.GIFT_REDEEM(code), target});
 		logger.info('Gift redeemed', {code});
 		Gifts.markAsRedeemed(code, target);
+		ModalCommands.popWithKey(`gift-accept-${code}`);
 		ToastCommands.success(i18n._(GIFT_REDEEMED_SUCCESSFULLY_DESCRIPTOR));
 	} catch (error) {
 		logger.error('Gift redeem failed', error);

@@ -156,7 +156,7 @@
 						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
 					}
 				},
-				"description": "Reissues the expiring signature on attachment URLs. Returns one entry per requested URL, in the order they were requested, each pairing the URL exactly as it was sent with a freshly signed copy. A URL that is not an attachment URL of this instance is returned unchanged. No membership or existence check is performed.",
+				"description": "Reissues expiring signatures when the caller can view the source channel or a delivered crosspost containing the attachment. Returns one entry per requested URL in request order; inaccessible and non-attachment URLs remain unchanged.",
 				"security": [{"botToken": []}, {"sessionToken": []}],
 				"requestBody": {
 					"required": true,
@@ -1490,7 +1490,7 @@
 						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
 					}
 				},
-				"description": "Create a new user account. Email instances take an email and password, and the account must verify its email before logging in. Username instances take a username and password, and an email sent by an older client is discarded. Requires a solved captcha challenge (X-Captcha-Token).",
+				"description": "Create a new user account. Configured instances require an email address and username for password-based registration. Email sign-in instances use the email address; username sign-in instances use the username. Email verification is required when email delivery is enabled. Requires a solved captcha challenge (X-Captcha-Token).",
 				"requestBody": {
 					"required": false,
 					"content": {"application/json": {"schema": {"$ref": "#/components/schemas/RegisterRequest"}}}
@@ -3447,7 +3447,7 @@
 						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
 					}
 				},
-				"description": "Deletes every message the caller has authored in the specified channel. Requires sudo mode verification. Returns 202 Accepted once matching messages have been removed.",
+				"description": "Deletes every message the caller has authored in the specified channel and in its threads, active and archived. When the channel is a thread, only that thread is cleared. Requires sudo mode verification. Returns 202 Accepted once matching messages have been removed.",
 				"security": [{"botToken": []}, {"sessionToken": []}],
 				"parameters": [
 					{
@@ -25635,11 +25635,11 @@
 						"$ref": "#/components/schemas/UsernameType"
 					},
 					"discriminator": {
-						"description": "Discriminator tag of the user",
+						"description": "Discriminator tag of the user, optional on an instance without tags",
 						"$ref": "#/components/schemas/DiscriminatorType"
 					}
 				},
-				"required": ["username", "discriminator"]
+				"required": ["username"]
 			},
 			"RelationshipListResponse": {"type": "array", "items": {"$ref": "#/components/schemas/RelationshipResponse"}},
 			"SudoVerificationSchema": {
@@ -33628,6 +33628,10 @@
 						"description": "Public application configuration for client-side features",
 						"$ref": "#/components/schemas/InstanceAppPublicSchema"
 					},
+					"notice": {
+						"description": "Notice from the instance administrator, or null when there is none",
+						"anyOf": [{"$ref": "#/components/schemas/InstanceNoticeSchema"}, {"type": "null"}]
+					},
 					"age_policy": {"$ref": "#/components/schemas/InstanceAgePolicySchema"},
 					"domain_migration": {
 						"description": "Web domain migration switch and anonymous rollout, only acted on by official instance clients",
@@ -33687,6 +33691,42 @@
 				"required": ["geos"],
 				"additionalProperties": false,
 				"description": "Regional age policy for this instance"
+			},
+			"InstanceNoticeSchema": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "Changes whenever the notice text changes, so clients can remember a dismissal"
+					},
+					"message": {"type": "string", "description": "Notice text written by the instance administrator"},
+					"url": {"description": "Optional link shown with the notice", "type": ["string", "null"]},
+					"starts_at": {
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "date-time",
+								"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+							},
+							{"type": "null"}
+						],
+						"description": "When clients start showing the notice, or null for now"
+					},
+					"ends_at": {
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "date-time",
+								"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+							},
+							{"type": "null"}
+						],
+						"description": "When clients stop showing the notice, or null for no end"
+					}
+				},
+				"required": ["id", "message", "url", "starts_at", "ends_at"],
+				"additionalProperties": false,
+				"description": "Notice from the instance administrator shown to everyone, such as planned maintenance"
 			},
 			"InstanceAppPublicSchema": {
 				"type": "object",
@@ -33771,6 +33811,10 @@
 						"description": "Optional public status page incident history URL",
 						"type": ["string", "null"]
 					},
+					"custom_css": {
+						"description": "Optional custom CSS published in the public instance configuration",
+						"type": ["string", "null"]
+					},
 					"premium_product_name": {
 						"type": "string",
 						"description": "Name of the premium tier shown by client applications"
@@ -33778,6 +33822,11 @@
 					"premium_info_url": {
 						"description": "Optional absolute URL of a page describing the premium tier",
 						"type": ["string", "null"]
+					},
+					"trusted_domains": {
+						"type": "array",
+						"items": {"type": "string"},
+						"description": "Additional domains trusted for links on this instance"
 					}
 				},
 				"required": [
@@ -33791,7 +33840,8 @@
 					"status_page_url",
 					"status_page_incident_history_url",
 					"premium_product_name",
-					"premium_info_url"
+					"premium_info_url",
+					"trusted_domains"
 				],
 				"additionalProperties": false,
 				"description": "Branding values safe to expose to clients"
@@ -33851,8 +33901,13 @@
 					},
 					"direct_messages_disabled": {
 						"type": "boolean",
-						"description": "Whether direct messages and friend requests are disabled instance-wide"
+						"description": "Whether direct messages are disabled instance-wide"
 					},
+					"personal_notes_enabled": {
+						"description": "Whether personal notes are available on this instance",
+						"type": "boolean"
+					},
+					"friends_disabled": {"type": "boolean", "description": "Whether friend requests are disabled instance-wide"},
 					"guild_create_access": {
 						"type": "boolean",
 						"description": "Whether every account can create communities. When false, only admins and accounts granted the feature_guild_create limit can"
@@ -33862,6 +33917,7 @@
 					"single_community",
 					"single_community_guild_id",
 					"direct_messages_disabled",
+					"friends_disabled",
 					"guild_create_access"
 				],
 				"additionalProperties": false,
@@ -33936,6 +33992,10 @@
 						"description": "Whether the instance sends emails (verification, password reset, etc.)"
 					},
 					"phone_verification_enabled": {"type": "boolean", "description": "Deprecated. Always false."},
+					"discovery_enabled": {
+						"description": "Whether the Explore community directory is available. Missing means true",
+						"type": "boolean"
+					},
 					"desktop_modules_enabled": {
 						"description": "Whether desktop clients may load downloadable modules",
 						"type": "boolean"
@@ -40095,6 +40155,7 @@
 					"DISCOVERY_INSUFFICIENT_MEMBERS",
 					"DISCOVERY_NOT_DISCOVERABLE",
 					"DISCRIMINATOR_REQUIRED",
+					"EMAIL_DELIVERY_OFF",
 					"EMAIL_SERVICE_NOT_TESTABLE",
 					"EMAIL_UNAVAILABLE_ON_INSTANCE",
 					"EMAIL_VERIFICATION_REQUIRED",
@@ -40266,6 +40327,7 @@
 					"STRIPE_WEBHOOK_SIGNATURE_INVALID",
 					"STRIPE_WEBHOOK_SIGNATURE_MISSING",
 					"DIRECT_MESSAGES_DISABLED",
+					"FRIENDS_DISABLED",
 					"NEW_CONVERSATIONS_LIMITED",
 					"DONATION_AMOUNT_INVALID",
 					"DONATION_MAGIC_LINK_EXPIRED",
@@ -40279,7 +40341,7 @@
 					"THREAD_ALREADY_CREATED_FOR_MESSAGE",
 					"THREAD_ARCHIVED",
 					"THREAD_LOCKED",
-					"TWO_FA_NOT_ENABLED",
+					"TWO_FA_ALREADY_ENABLED",
 					"TWO_FACTOR_REQUIRED",
 					"UNAUTHORIZED",
 					"UNCLAIMED_ACCOUNT_CANNOT_ACCEPT_FRIEND_REQUESTS",
@@ -40398,6 +40460,7 @@
 					"This community doesn't meet the minimum member count for Discovery.",
 					"This community isn't listed in Discovery.",
 					"Discriminator is required.",
+					"Email delivery is disabled on this instance.",
 					"Email service is temporarily unavailable. Please try again later.",
 					"This instance doesn't use email.",
 					"Email verification is required for this action.",
@@ -40545,7 +40608,7 @@
 					"This instance policy change is not allowed.",
 					"Slowmode rate limited.",
 					"The search index isn't ready yet. Try again in a moment.",
-					"Invalid request.",
+					"{reason, select, managed_credentials {This instance requires single sign-on, so your SSO provider manages your email and password.} no_account {This instance only lets existing accounts sign in with SSO, and there's no account for you yet. Ask an admin of this instance for access.} other {This instance requires single sign-on. Sign in with the SSO button on the sign-in page.}}",
 					"In-app purchases are unavailable right now. Try again later.",
 					"The notification signature is invalid.",
 					"This purchase could not be verified.",
@@ -40569,6 +40632,7 @@
 					"Stripe webhook signature is invalid.",
 					"Stripe webhook signature is missing.",
 					"Direct messages and friend requests are disabled on this instance.",
+					"Friend requests are disabled on this instance.",
 					"You can't start new conversations right now. Please try again later.",
 					"Donation amount is invalid.",
 					"Magic link has expired.",
@@ -40582,7 +40646,7 @@
 					"A thread has already been created for this message.",
 					"This thread is archived.",
 					"This thread is locked.",
-					"Two-factor authentication isn't enabled.",
+					"Two-factor authentication is already enabled.",
 					"Two-factor authentication is required.",
 					"Unauthorized.",
 					"You're not friends with this user.",

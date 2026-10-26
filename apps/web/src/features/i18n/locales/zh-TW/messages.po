@@ -8011,7 +8011,7 @@ msgstr "認領您的帳號，即可使用雙重驗證和通行金鑰等安全功
 #. Plutonium page note under disabled buttons for unclaimed accounts. premiumProductName is the paid tier name.
 #: src/features/premium/components/plutonium_page/PlutoniumPageMessages.ts
 msgid "Claim your account to buy {premiumProductName}."
-msgstr "領取你的帳號即可購買 {premiumProductName}。"
+msgstr "認領您的帳號即可購買 {premiumProductName}。"
 
 #. Note in the gift purchase dialog for unclaimed accounts.
 #: src/features/premium/components/modals/GiftPlutoniumModal.tsx
@@ -17225,10 +17225,10 @@ msgstr "{tokenLabel} 的十六進位值"
 msgid "Hey {displayName}, claim your account to prevent losing access."
 msgstr "嗨，{displayName}，請認領您的帳號，以免失去存取權限。"
 
-#. Nagbar warning shown when the current user still needs to verify email. displayName is the user display name.
+#. Nagbar warning shown when the current user still needs to verify email. A verification email is sent when the account is created. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
-msgid "Hey {displayName}, please verify your email address."
-msgstr "嗨，{displayName}，請驗證您的電子郵件地址。"
+msgid "Hey {displayName}, check your inbox for the email we sent to verify your address."
+msgstr "哈囉 {displayName}，請檢查你的收件匣，我們已寄送一封電子郵件來驗證你的地址。"
 
 #. Nagbar warning shown when emails to the current user address bounce, so the address cannot be verified. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
@@ -29953,11 +29953,6 @@ msgstr "傳送 TTS 訊息"
 msgid "Send verification code"
 msgstr "傳送驗證碼"
 
-#. Button label on prompts that ask the user to verify their email, such as the add friend form. Sends a verification email right away. Keep it concise.
-#: src/features/auth/hooks/useVerifyEmailAction.tsx
-msgid "Send verification email"
-msgstr "寄送驗證信件"
-
 #. Accessible label and tooltip for the send button after recording a voice message.
 #. Keyboard shortcut action label that opens the desktop voice message composer.
 #. Plus menu item that opens the desktop voice message composer to record and send a voice clip.
@@ -41126,3 +41121,20 @@ msgstr "Webhook"
 #: src/features/voice/utils/ScreenShareCodecPolicy.ts:32
 msgid "Your GPU encodes this in hardware."
 msgstr "您的 GPU 以硬體編碼此內容。"
+
+msgid "Blocked messages"
+msgstr "已封鎖的訊息"
+
+msgid "Hide messages from blocked users"
+msgstr "隱藏已封鎖使用者的訊息"
+
+msgid "Messages from people you've blocked don't show up in channels at all"
+msgstr "你封鎖的人所傳送的訊息完全不會顯示在頻道中"
+
+msgid "Edit your profile"
+msgstr "編輯你的個人檔案"
+
+#. Button label on prompts that ask the user to verify their email, such as the add friend form. A verification email was already sent when the account was created, so this sends another one. Keep it concise.
+#: src/features/auth/hooks/useVerifyEmailAction.tsx
+msgid "Resend verification email"
+msgstr "重新傳送驗證電子郵件"

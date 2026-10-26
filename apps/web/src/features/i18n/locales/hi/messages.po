@@ -14866,7 +14866,7 @@ msgstr "अश्लील सामग्री फ़िल्टर सेट
 #. Short label in the app layout discovery guild header.
 #: src/features/app/components/layout/DiscoveryGuildHeader.tsx
 msgid "Explore"
-msgstr "एक्सप्लोर करें"
+msgstr "एक्सप्लोर"
 
 #. Short label in the sidebar navigation discovery button.
 #: src/features/app/components/layout/sidebar_nav/DiscoveryButton.tsx
@@ -17225,10 +17225,10 @@ msgstr "{tokenLabel} के लिए हेक्स मान"
 msgid "Hey {displayName}, claim your account to prevent losing access."
 msgstr "नमस्ते {displayName}, एक्सेस खोने से बचने के लिए अपना अकाउंट क्लेम करें।"
 
-#. Nagbar warning shown when the current user still needs to verify email. displayName is the user display name.
+#. Nagbar warning shown when the current user still needs to verify email. A verification email is sent when the account is created. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
-msgid "Hey {displayName}, please verify your email address."
-msgstr "नमस्ते {displayName}, कृपया अपना ईमेल पता वेरिफ़ाई करें।"
+msgid "Hey {displayName}, check your inbox for the email we sent to verify your address."
+msgstr "हे {displayName}, अपने ईमेल की इनबॉक्स में देखें जिसमें हमने आपका पता सत्यापित करने के लिए ईमेल भेजा है।"
 
 #. Nagbar warning shown when emails to the current user address bounce, so the address cannot be verified. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
@@ -29953,11 +29953,6 @@ msgstr "TTS मैसेज भेजें"
 msgid "Send verification code"
 msgstr "वेरिफ़िकेशन कोड भेजें"
 
-#. Button label on prompts that ask the user to verify their email, such as the add friend form. Sends a verification email right away. Keep it concise.
-#: src/features/auth/hooks/useVerifyEmailAction.tsx
-msgid "Send verification email"
-msgstr "सत्यापन ईमेल भेजें"
-
 #. Accessible label and tooltip for the send button after recording a voice message.
 #. Keyboard shortcut action label that opens the desktop voice message composer.
 #. Plus menu item that opens the desktop voice message composer to record and send a voice clip.
@@ -41126,3 +41121,20 @@ msgstr "वेबहुक"
 #: src/features/voice/utils/ScreenShareCodecPolicy.ts:32
 msgid "Your GPU encodes this in hardware."
 msgstr "आपका GPU इसे हार्डवेयर में एन्कोड करता है।"
+
+msgid "Blocked messages"
+msgstr "ब्लॉक किए गए मैसेज"
+
+msgid "Hide messages from blocked users"
+msgstr "ब्लॉक किए गए यूज़र के मैसेज छिपाएँ"
+
+msgid "Messages from people you've blocked don't show up in channels at all"
+msgstr "जिन लोगों को आपने ब्लॉक किया है, उनके मैसेज चैनलों में बिल्कुल नहीं दिखते"
+
+msgid "Edit your profile"
+msgstr "अपनी प्रोफ़ाइल एडिट करें"
+
+#. Button label on prompts that ask the user to verify their email, such as the add friend form. A verification email was already sent when the account was created, so this sends another one. Keep it concise.
+#: src/features/auth/hooks/useVerifyEmailAction.tsx
+msgid "Resend verification email"
+msgstr "सत्यापन ईमेल फिर से भेजें"

@@ -6,7 +6,10 @@ RUN apk add --no-cache curl
 COPY services/static/fetch-spellcheck-dictionaries.sh services/static/spellcheck-dictionaries.sha256 /src/
 RUN sh /src/fetch-spellcheck-dictionaries.sh /dictionaries
 
-FROM caddy:2.11-alpine
+FROM caddy:2.11-alpine AS caddy
+RUN setcap -r /usr/bin/caddy
+
+FROM alpine:3.24
 
 ARG BUILD_VERSION=""
 ARG SOURCE_SHA=""
@@ -24,6 +27,9 @@ LABEL org.opencontainers.image.revision="${SOURCE_SHA}"
 LABEL org.opencontainers.image.created="${SOURCE_DATE}"
 LABEL com.onsidra.sidra.build-version="${BUILD_VERSION}"
 
+RUN apk add --no-cache ca-certificates mailcap
+
+COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 COPY services/static/Caddyfile /etc/caddy/Caddyfile
 COPY --chown=65532:65532 assets/static/THIRD_PARTY_LICENSES.md /srv/sidra-static/
 COPY --chown=65532:65532 assets/static/avatars /srv/sidra-static/avatars
@@ -33,13 +39,18 @@ COPY --chown=65532:65532 --from=spellcheck-dictionaries /dictionaries /srv/sidra
 COPY --chown=65532:65532 assets/static/emoji /srv/sidra-static/emoji
 COPY --chown=65532:65532 assets/static/web /srv/sidra-static/web
 
-RUN setcap -r /usr/bin/caddy \
-	&& mkdir -p /config/caddy /data/caddy \
+RUN mkdir -p /config/caddy /data/caddy \
 	&& chown -R 65532:65532 /config /data /srv/sidra-static
 
+ENV XDG_CONFIG_HOME=/config
+ENV XDG_DATA_HOME=/data
+
 USER 65532:65532
+WORKDIR /srv
 
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
 	CMD wget -q -O - http://127.0.0.1:8080/_health | grep -q OK
+
+CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]

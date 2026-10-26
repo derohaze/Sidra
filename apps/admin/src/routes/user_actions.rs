@@ -61,6 +61,7 @@ pub async fn dispatch(
     user_id: &str,
     action: &str,
     form: &MultiValueForm,
+    self_hosted: bool,
 ) -> DispatchOutcome {
     let get = |k: &str| form.clean(k);
     match action {
@@ -327,7 +328,7 @@ pub async fn dispatch(
                 "Failed to ban avatar hash",
             )
         }
-        "close" => close_account(client, user_id, form).await,
+        "close" => close_account(client, user_id, form, self_hosted).await,
         "limit_features" => {
             let Some(limit) = form
                 .first("limit")
@@ -507,7 +508,17 @@ async fn close_account(
     client: &AdminApiClient,
     user_id: &str,
     form: &MultiValueForm,
+    self_hosted: bool,
 ) -> DispatchOutcome {
+    let immediate = form.bool_value("delete_immediately");
+    if immediate && !self_hosted {
+        return DispatchOutcome::error(
+            "Immediate account deletion is only available on self-hosted instances",
+        );
+    }
+    if immediate && form.first("delete_immediately_confirm") != Some("DELETE") {
+        return DispatchOutcome::error("Type DELETE to confirm immediate account deletion");
+    }
     let Ok(Some(days_until_deletion)) = form.parse_value::<u32>("days_until_deletion") else {
         return DispatchOutcome::error("Enter the days until deletion");
     };
@@ -534,6 +545,7 @@ async fn close_account(
     let request = ClosureRequest {
         basis: basis.moderation_basis(),
         days_until_deletion,
+        immediate,
         remove_evidence: enforcement && form.bool_value("remove_evidence"),
         block_networks,
         replace_pending_deletion_at,
@@ -541,7 +553,12 @@ async fn close_account(
     };
     match client.close_account(user_id, &request).await {
         Ok(response) => {
-            DispatchOutcome::success(with_skipped("Account closed.", &response.skipped_ips))
+            let message = if immediate {
+                "Immediate account deletion has been queued."
+            } else {
+                "Account closed."
+            };
+            DispatchOutcome::success(with_skipped(message, &response.skipped_ips))
         }
         Err(error) => decision_failure("Failed to close the account", user_id, &error),
     }

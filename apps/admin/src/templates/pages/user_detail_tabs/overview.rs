@@ -150,6 +150,16 @@ fn render_overview_tab(
                     (detail_row("Locale", html! {
                         (user.locale.as_deref().unwrap_or("Not set"))
                     }))
+                    (detail_row("Sign-in", html! {
+                        @if user.claimed {
+                            "Can sign in from another device"
+                        } @else {
+                            span class="text-orange-600" { "Unclaimed, no way back in after sign-out" }
+                        }
+                        @if !user.has_password {
+                            span class="ml-1 text-neutral-500" { "(no password)" }
+                        }
+                    }))
                     @if let Some(ref bio) = user.bio {
                         (detail_row("Bio", html! { (bio) }))
                     }
@@ -302,13 +312,16 @@ fn flags_card(
                 can_update_flags,
                 html! {
                     @for flag in admin_flags::USER_FLAGS {
-                        (checkbox(
-                            "flags[]",
-                            &flag.value.to_string(),
-                            flag.name,
-                            user.flags & flag.value != 0,
-                            can_update_flags && admin_flags::user_flag_is_editable(flag.value, user.flags, suspended),
-                        ))
+                        div class="space-y-0.5" {
+                            (checkbox(
+                                "flags[]",
+                                &flag.value.to_string(),
+                                flag.name,
+                                user.flags & flag.value != 0,
+                                can_update_flags && admin_flags::user_flag_is_editable(flag.value, user.flags, suspended),
+                            ))
+                            p class="pl-6 text-xs text-neutral-500" { (flag.help) }
+                        }
                     }
                 },
             ))
@@ -434,8 +447,8 @@ fn traits_card(
     csrf_token: &str,
     limit_config: Option<&LimitConfigResponse>,
 ) -> Markup {
-    let trait_definitions = parse_trait_definitions(limit_config);
-    let custom_traits = custom_traits(user, &trait_definitions);
+    let trait_definitions = parse_trait_definitions(limit_config, config.self_hosted);
+    let custom_traits = custom_traits(user, &trait_definitions, config.self_hosted);
     let can_edit = acl::has_permission(admin_acls, acl::USER_UPDATE_TRAITS);
     card_with_header(
         "Traits",
@@ -452,7 +465,7 @@ fn traits_card(
                     (assigned_traits(&user.traits))
                     p class="text-sm text-red-700" { "Failed to load limit configuration." }
                 }
-                @if trait_definitions.is_empty() {
+                @if trait_definitions.iter().all(|definition| *definition == PREMIUM_TRAIT) {
                     p class="text-neutral-500 text-xs" {
                         "No trait definitions declared. "
                         a href={(config.base_path) "/instance-config"} class="text-blue-600 underline" {
@@ -513,8 +526,11 @@ fn traits_form(
                         (custom_traits.join("\n"))
                     }
                     p class="text-neutral-500 text-xs" {
-                        "The premium trait follows each member's subscription or gift and cannot be \
-                         assigned here."
+                        @if config.self_hosted {
+                            "The premium trait grants this account the premium limit tier. A subscription or gift grants it automatically."
+                        } @else {
+                            "The premium trait follows each member's subscription or gift and cannot be assigned here."
+                        }
                     }
                 }
                 (form_actions(html! {
@@ -525,28 +541,37 @@ fn traits_form(
     }
 }
 
-const DERIVED_TRAITS: [&str; 1] = ["premium"];
+const PREMIUM_TRAIT: &str = "premium";
 
-fn parse_trait_definitions(limit_config: Option<&LimitConfigResponse>) -> Vec<&str> {
-    limit_config
-        .map(|response| {
-            response
-                .limit_config
-                .trait_definitions
-                .iter()
-                .map(|value| value.trim())
-                .filter(|value| !value.is_empty())
-                .filter(|value| !DERIVED_TRAITS.contains(value))
-                .collect()
-        })
-        .unwrap_or_default()
+fn parse_trait_definitions(
+    limit_config: Option<&LimitConfigResponse>,
+    self_hosted: bool,
+) -> Vec<&str> {
+    let Some(response) = limit_config else {
+        return Vec::new();
+    };
+    let mut definitions = response
+        .limit_config
+        .trait_definitions
+        .iter()
+        .map(|value| value.trim())
+        .filter(|value| !value.is_empty() && (self_hosted || *value != PREMIUM_TRAIT))
+        .collect::<Vec<_>>();
+    if self_hosted && !definitions.contains(&PREMIUM_TRAIT) {
+        definitions.insert(0, PREMIUM_TRAIT);
+    }
+    definitions
 }
 
-fn custom_traits<'a>(user: &'a AdminUser, trait_definitions: &[&str]) -> Vec<&'a str> {
+fn custom_traits<'a>(
+    user: &'a AdminUser,
+    trait_definitions: &[&str],
+    self_hosted: bool,
+) -> Vec<&'a str> {
     user.traits
         .iter()
         .map(String::as_str)
         .filter(|trait_name| !trait_definitions.contains(trait_name))
-        .filter(|trait_name| !DERIVED_TRAITS.contains(trait_name))
+        .filter(|trait_name| self_hosted || *trait_name != PREMIUM_TRAIT)
         .collect()
 }

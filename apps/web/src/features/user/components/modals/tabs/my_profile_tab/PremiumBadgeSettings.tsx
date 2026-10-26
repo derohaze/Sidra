@@ -19,9 +19,9 @@ const COMPLETELY_HIDE_YOUR_BADGE_FROM_OTHER_USERS_DESCRIPTOR = msg({
 		'Label in the premium badge settings. Preserve {premiumProductName}; it is inserted by code. Keep the tone plain and specific.',
 });
 const HIDE_PURCHASE_DATE_DESCRIPTOR = msg({
-	message: 'Hide {premiumProductName} purchase date ({dateUtilsGetFormattedShortDatePremiumSince})',
+	message: 'Hide {premiumProductName} purchase date ({dateUtilsGetFormattedLongDatePremiumSince})',
 	comment:
-		'Description text in the premium badge settings. Preserve {premiumProductName}, {dateUtilsGetFormattedShortDatePremiumSince}; they are inserted by code. Keep the tone plain and specific.',
+		'Description text in the premium badge settings. Preserve {premiumProductName}, {dateUtilsGetFormattedLongDatePremiumSince}; they are inserted by code. Keep the tone plain and specific.',
 });
 const HIDE_PURCHASE_DATE_2_DESCRIPTOR = msg({
 	message: 'Hide {premiumProductName} purchase date',
@@ -123,7 +123,7 @@ export const PremiumBadgeSettings = observer(
 							premiumSince
 								? i18n._(HIDE_PURCHASE_DATE_DESCRIPTOR, {
 										premiumProductName: getPremiumProductName(),
-										dateUtilsGetFormattedShortDatePremiumSince: DateUtils.getFormattedShortDate(premiumSince),
+									dateUtilsGetFormattedLongDatePremiumSince: DateUtils.getFormattedLongDate(premiumSince),
 									})
 								: i18n._(HIDE_PURCHASE_DATE_2_DESCRIPTOR, {premiumProductName: getPremiumProductName()})
 						}

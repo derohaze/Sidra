@@ -1,6 +1,6 @@
 # Admin React UI Replacement — Design Specification
 
-**Status:** Awaiting user review. No application code has been changed for this design.
+**Status:** Implementation in progress. User clarified that the React frontend must run on its own port, separate from the existing Rust admin backend.
 
 ## Goal
 
@@ -8,8 +8,8 @@ Replace the complete Sidra Admin browser experience, from sign-in through every 
 
 ## Non-negotiable constraints
 
-- Keep the existing Rust/Axum admin service and its single listener. `SIDRA_ADMIN_PORT` remains its port (currently defaulting to `3020`) in development and production. The platform service must not serve an admin page or mount admin at `/admin`.
-- Build React into static assets and serve those assets from Axum on that same port. Vite is a build tool only; do not run a Vite HTTP server, add a Node backend, or add a port.
+- Keep the existing Rust/Axum admin service and its single listener on port `3020`. Run the React frontend separately on port `3021` in development and production. Only the frontend is user-facing; it proxies existing admin requests to Axum. The platform service must not serve an admin page or mount admin at `/admin`.
+- Build React into static assets and serve them from a separate frontend service. The frontend server serves the SPA and proxies existing admin requests; it does not implement business logic or authentication.
 - Keep Core API behavior, `AdminApiClient`, OAuth exchange and validation, signed sessions, cookie attributes, logout/revocation, CSRF checks, ACL definitions/enforcement, and all existing admin actions intact.
 - Keep every current admin route path and HTTP method registered. Browser GET routes may serve the React shell, but mutation routes must continue to invoke their existing server-side operation and authorization logic. Any browser-facing JSON endpoints must be same-origin, presentation adapters that reuse existing operations and never duplicate business rules.
 - Never send OAuth access tokens or session secrets to the browser. The existing HttpOnly session cookie remains the browser credential. Continue to send the CSRF token in `x-csrf-token` for protected mutations and preserve the OAuth callback's signed-state/header checks.
@@ -21,16 +21,16 @@ Replace the complete Sidra Admin browser experience, from sign-in through every 
 - `apps/admin` is an Axum service with Maud-rendered pages, HTMX interactions, a generated server-side Core API client, CSS/font routes, auth/session middleware, CSRF middleware, and ACL-gated route families. It has no React app or browser-facing JSON API today.
 - The router composes protected route modules under auth, self-hosted, CSRF, HTMX-flash, and account-identity middleware. `require_auth` and route/Core API authorization are existing security boundaries to retain.
 - There are 61 page templates and 30 component templates under the current template tree. The user and guild screens include detail tabs and actions, so migrating just the sidebar destinations would not constitute parity.
-- The admin container is already a separate service exposing port `3020`; its Docker build currently compiles Rust and Tailwind. The React bundle must be added to this existing build and runtime path without exposing a second listener.
+- The admin container is already a separate service exposing port `3020`; its Docker build currently compiles Rust and Tailwind. Add the React UI service on `3021`; keep the Rust admin routes on `3020`.
 - The supplied visual reference is a composite screenshot. The reproduction prompt refers to a separate `landscape.jpg`, but that standalone asset was not present at the supplied download location. Do not use the composite screenshot as a literal page background or substitute a random remote image. Follow the reference's light workspace, rounded panel, sidebar, cards, typography, and neutral/ember/mint color roles; a clean backdrop can be used unless the standalone image is supplied later.
 
 ## Architecture
 
 ### Frontend bundle and server
 
-Create a TypeScript React app within `apps/admin` and bundle it with Vite. Keep the admin pnpm package as the frontend build boundary. The bundle should emit a small HTML shell plus content-hashed JS/CSS assets. Extend the existing admin build so the frontend bundle is built before the Rust binary and the binary serves the emitted assets using Axum's existing static-serving approach. In the container, perform the Node build in the existing builder stage and copy/embed its output into the existing Axum binary; runtime remains the current Rust service on port `3020`.
+Create a TypeScript React app within `apps/admin` and bundle it with Vite. Keep the admin pnpm package as the frontend build boundary. The bundle should emit a small HTML shell plus content-hashed JS/CSS assets. Run the frontend as a separate UI service on port `3021`; keep Axum on `3020` and proxy existing admin requests through the frontend.
 
-The React router owns navigation for `/login`, `/`, `/dashboard`, and all existing admin page paths. Axum serves the shell for registered browser page routes and serves static assets. `/_health`, `robots.txt`, and font/static compatibility behavior remain available. Do not make a catch-all SPA shell swallow unknown paths, static-file misses, or UI API errors.
+The React router owns navigation for `/login`, `/`, `/dashboard`, and all existing admin page paths on port `3021`. The UI server serves the shell and static assets, and proxies data, forms, HTMX requests, auth flows, downloads, and compatibility resources to Axum on port `3020`. Do not make a catch-all SPA shell swallow unknown paths, static-file misses, or backend errors.
 
 ### Data and mutations
 
@@ -78,13 +78,13 @@ This is an inventory baseline, not permission to simplify or omit a listed workf
 
 ## Verification and acceptance criteria
 
-- All current admin page paths render the React experience on the existing admin origin and port. There is no admin path or UI mounted on the platform service.
+- All current admin page paths render the React experience on the frontend port `3021`; existing Rust admin operations remain on port `3020` behind the frontend proxy. There is no admin path or UI mounted on the platform service.
 - Every row in the route/action/ACL matrix is implemented and verified, including direct deep links, refresh, browser back/forward, empty and error cases, and responsive layouts.
 - Every existing action produces the same authorized Core API side effect and preserves validation, confirmation, feedback, and error behavior. No action exists only in the client.
 - Automated tests cover UI components/adapters and Rust route/middleware behavior. Real-browser E2E tests authenticate through OAuth fixtures or a controlled test identity and exercise every feature workflow with allowed and denied ACL profiles, CSRF failures, and session expiry.
 - Existing route paths and methods are still registered; protected mutations remain protected. Tests prove missing ACL and invalid CSRF requests are rejected server-side.
 - The browser never receives the OAuth access token or session secret. The session cookie remains HttpOnly with the current scope, SameSite, Secure, and expiry rules.
-- A clean frontend build, Rust build, admin Docker build, automated test run, and E2E run succeed. Development and production each expose one admin HTTP port only (default `3020`).
+- A clean frontend build, Rust build, frontend and admin container builds, automated test run, and E2E run succeed. The React UI uses port `3021`; the Rust admin backend uses port `3020` behind the UI/reverse proxy.
 - Legacy templates/HTMX files are deleted only after the above pass; after deletion all acceptance checks pass again and no obsolete template/HTMX reference remains in the active UI path.
 
 ## Out of scope

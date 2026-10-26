@@ -11,6 +11,7 @@ import {FavoritesLayout} from '@app/features/app/components/layout/FavoritesLayo
 import {GuildsLayout} from '@app/features/app/components/layout/GuildsLayout';
 import {DeveloperPortalPaths, type DeveloperPortalSection} from '@app/features/developers/DeveloperPortalPaths';
 import {NotFoundPage} from '@app/features/app/components/pages/NotFoundPage';
+import {isDiscoveryAvailable} from '@app/features/app/utils/DiscoveryFeatures';
 import {
 	AuthenticatedRuntimeInvariantError,
 	readAuthenticatedRuntimeContext,
@@ -47,6 +48,26 @@ function authenticatedRuntimeDisablesDirectMessages(): boolean {
 		throw new AuthenticatedRuntimeInvariantError('An authenticated route requires an active account runtime');
 	}
 	return runtimeContext.runtime.community.direct_messages_disabled;
+}
+
+function authenticatedRuntimeDisablesChannel(guildId: string, channelId: string): boolean {
+	if (guildId !== ME) return false;
+	const runtimeContext = readAuthenticatedRuntimeContext();
+	if (runtimeContext === null) {
+		throw new AuthenticatedRuntimeInvariantError('An authenticated route requires an active account runtime');
+	}
+	if (channelId === SessionManager.userId) {
+		return !(runtimeContext.runtime.community.personal_notes_enabled ?? true);
+	}
+	return runtimeContext.runtime.community.direct_messages_disabled;
+}
+
+function authenticatedRuntimeHasDiscovery(): boolean {
+	const runtimeContext = readAuthenticatedRuntimeContext();
+	if (runtimeContext === null) {
+		throw new AuthenticatedRuntimeInvariantError('An authenticated route requires an active account runtime');
+	}
+	return isDiscoveryAvailable(runtimeContext.runtime);
 }
 
 const YouPage = createNamedLoadableComponent<AppRouteComponentProps>({
@@ -214,10 +235,11 @@ const meRoute = createRoute({
 	id: 'me',
 	path: '/channels/@me',
 	onEnter: whenAuthenticated(() => {
-		if (authenticatedRuntimeDisablesDirectMessages()) {
-			return new Redirect(getDirectMessagesFallbackPath());
+		if (!authenticatedRuntimeDisablesDirectMessages()) {
+			return undefined;
 		}
-		return undefined;
+		const fallback = getDirectMessagesFallbackPath();
+		return fallback === Routes.ME ? undefined : new Redirect(fallback);
 	}),
 	component: observer(() => {
 		const isMobileLayout = MobileLayout.enabled;
@@ -233,6 +255,12 @@ const discoverRoute = createRoute({
 	getParentRoute: () => guildsLayoutRoute,
 	id: 'discover',
 	path: '/channels/@discover',
+	onEnter: whenAuthenticated(() => {
+		if (authenticatedRuntimeHasDiscovery()) {
+			return undefined;
+		}
+		return new Redirect(Routes.ME);
+	}),
 	component: () => <DiscoveryLayout data-flx="app.router.app-routes.discovery-layout" />,
 });
 const plutoniumRoute = createRoute({
@@ -315,7 +343,7 @@ const channelRoute = createRoute({
 	path: '/channels/:guildId/:channelId',
 	onEnter: whenAuthenticated((ctx) => {
 		const {guildId, channelId} = ctx.params;
-		if (guildId === ME && authenticatedRuntimeDisablesDirectMessages()) {
+		if (authenticatedRuntimeDisablesChannel(guildId, channelId)) {
 			return new Redirect(getDirectMessagesFallbackPath());
 		}
 		const channel = Channels.getChannel(channelId);
@@ -336,7 +364,7 @@ const messageRoute = createRoute({
 	path: '/channels/:guildId/:channelId/:messageId',
 	onEnter: whenAuthenticated((ctx) => {
 		const {guildId, channelId} = ctx.params;
-		if (guildId === ME && authenticatedRuntimeDisablesDirectMessages()) {
+		if (authenticatedRuntimeDisablesChannel(guildId, channelId)) {
 			return new Redirect(getDirectMessagesFallbackPath());
 		}
 		const channel = Channels.getChannel(channelId);

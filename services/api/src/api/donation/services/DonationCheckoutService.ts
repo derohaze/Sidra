@@ -174,22 +174,16 @@ export class DonationCheckoutService {
 				},
 				...(isBusiness ? {billing_address_collection: 'required' as const} : {}),
 				...(shouldDisableAdaptivePricing(params.currency) ? {adaptive_pricing: {enabled: false}} : {}),
-				...(mode === 'payment'
-					? {
-							customer_creation: 'always' as const,
-							invoice_creation: {
-								enabled: true,
-							},
-							payment_intent_data: {
-								metadata: donationMetadata,
-							},
-						}
-					: {
-							subscription_data: {
-								metadata: donationMetadata,
-							},
-						}),
 			};
+			if (mode === 'payment') {
+				sessionParams.customer_creation = 'always';
+				if (isBusiness) {
+					sessionParams.invoice_creation = {enabled: true};
+				}
+				sessionParams.payment_intent_data = {metadata: donationMetadata};
+			} else {
+				sessionParams.subscription_data = {metadata: donationMetadata};
+			}
 			let session: Stripe.Checkout.Session;
 			try {
 				session = await this.stripe.checkout.sessions.create(sessionParams);

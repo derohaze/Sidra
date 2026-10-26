@@ -299,7 +299,7 @@ export interface ElectronAPI {
 	openInputMonitoringSettings: () => Promise<void>;
 	getInputMonitoringPermissionStatus: () => Promise<InputMonitoringPermissionStatus>;
 	requestInputMonitoringPermission: () => Promise<InputMonitoringPermissionStatus>;
-	getScreenRecordingPermissionStatus: () => Promise<InputMonitoringPermissionStatus>;
+	getScreenRecordingPermissionStatus: (liveProbe?: boolean) => Promise<InputMonitoringPermissionStatus>;
 	requestScreenRecordingPermission: () => Promise<InputMonitoringPermissionStatus>;
 	downloadFile: (url: string, defaultPath: string, sha256?: string | null) => Promise<DownloadFileResult>;
 	showNotification: (options: NotificationOptions) => Promise<NotificationResult>;

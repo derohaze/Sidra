@@ -4102,7 +4102,7 @@ msgstr "انضممت بالفعل"
 #. Status pill on a gift code embed when the gift has already been claimed.
 #: src/features/channel/components/GiftEmbed.tsx
 msgid "Already redeemed"
-msgstr "تم الاسترداد بالفعل"
+msgstr "تم التفعيل بالفعل"
 
 #. Title of the error modal shown when a subscription is already scheduled to cancel.
 #: src/features/app/components/dialogs/components/plutonium/utils/PremiumActionErrorModal.tsx
@@ -8046,7 +8046,7 @@ msgstr "طالب بحسابك للانضمام إلى القنوات الصوت�
 #. Billing tooltip shown when an unclaimed account cannot buy or redeem premium. premiumProductFullName is the full paid product name.
 #: src/features/premium/utils/PremiumMessageDescriptors.ts
 msgid "Claim your account to purchase or redeem {premiumProductFullName}."
-msgstr "طالب بحسابك لشراء {premiumProductFullName} أو استرداده."
+msgstr "طالب بحسابك لشراء {premiumProductFullName} أو تفعيله."
 
 #. Gift inventory empty-state text shown to unclaimed accounts.
 #: src/features/user/components/modals/tabs/GiftInventoryTab.tsx
@@ -10329,12 +10329,12 @@ msgstr "تعذر إعادة تنشيط اشتراكك"
 #. Generic gift redemption failure title or toast.
 #: src/features/gift/utils/GiftMessageDescriptors.ts
 msgid "Couldn't redeem gift"
-msgstr "تعذر استرداد الهدية"
+msgstr "تعذر تفعيل الهدية"
 
 #. Generic gift redemption error modal body. Keep calm and concise.
 #: src/features/gift/commands/GiftCommands.tsx
 msgid "Couldn't redeem this gift. Try again."
-msgstr "تعذّر استرداد هذه الهدية. حاول مرة أخرى."
+msgstr "تعذّر تفعيل هذه الهدية. حاول مرة أخرى."
 
 #. Title of the generic fallback error modal shown when a self-serve refund fails.
 #: src/features/app/components/dialogs/components/plutonium/SelfServeRefundSection.tsx
@@ -14281,7 +14281,7 @@ msgstr "أدخل اسم مجتمع يتراوح طوله بين 1 و100 حرف."
 #. Gift redemption form description.
 #: src/features/user/components/modals/tabs/GiftInventoryTab.tsx
 msgid "Enter a gift code to redeem {premiumProductName} for your account."
-msgstr "أدخل رمز الهدية لاسترداد {premiumProductName} لحسابك."
+msgstr "أدخل رمز الهدية لتفعيل {premiumProductName} لحسابك."
 
 #. Placeholder of the message composer in the new forum post composer.
 #: src/features/forum/utils/ForumMessageDescriptors.ts
@@ -16547,7 +16547,7 @@ msgstr "أهدِ {premiumProductName} لصديق لمدة شهر أو لسنة �
 #. Title for gift claim or redemption errors when the gift code was already claimed.
 #: src/features/gift/utils/GiftMessageDescriptors.ts
 msgid "Gift already redeemed"
-msgstr "تم استرداد الهدية بالفعل"
+msgstr "تم تفعيل الهدية بالفعل"
 
 #. Toast confirmation shown after successfully claiming a gift from the gift code embed.
 #: src/features/channel/components/GiftEmbed.tsx
@@ -16622,17 +16622,17 @@ msgstr "لم يتم العثور على الهدية"
 #. Developer tools debug menu label. Internal-only surface for developers; translators may keep this terse.
 #: src/features/channel/components/channel_header_components/developer_tools/DeveloperOptionLabels.ts
 msgid "Gift redeemed"
-msgstr "تم استرداد الهدية"
+msgstr "تم تفعيل الهدية"
 
 #. Toast shown after redeeming a premium gift code.
 #: src/features/user/components/modals/tabs/GiftInventoryTab.tsx
 msgid "Gift redeemed successfully. Enjoy your {premiumProductName}."
-msgstr "تم استرداد الهدية بنجاح. استمتع بـ {premiumProductName}."
+msgstr "تم تفعيل الهدية بنجاح. استمتع بـ {premiumProductName}."
 
 #. Success toast after a gift code is successfully redeemed.
 #: src/features/gift/commands/GiftCommands.tsx
 msgid "Gift redeemed!"
-msgstr "تم استرداد الهدية!"
+msgstr "تم تفعيل الهدية!"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/search_index/PlutoniumIndex.ts
@@ -16680,7 +16680,7 @@ msgstr "هدية: فترة سماح (لا يزال لديك حق الوصول)"
 
 #: src/features/app/components/dialogs/components/plutonium/SubscriptionCard.tsx
 msgid "Gifted <0/> until <1>{giftEndDate}</1>. Does not renew automatically. Redeem more gift codes to extend."
-msgstr "<0/> مُهدى حتى <1>{giftEndDate}</1>. لا يتجدد تلقائيًا. استرد المزيد من رموز الهدايا لتمديده."
+msgstr "<0/> مُهدى حتى <1>{giftEndDate}</1>. لا يتجدد تلقائيًا. فعّل المزيد من رموز الهدايا لتمديده."
 
 #. Settings search entry label. Also used as a search synonym in the settings search bar.
 #: src/features/user/utils/UserMessageDescriptors.ts
@@ -17112,7 +17112,7 @@ msgstr "تجاوز الشراء السابق"
 #. Plutonium page hero text on an instance where the paid tier cannot be bought, only redeemed. premiumProductName is the paid tier name.
 #: src/features/premium/components/plutonium_page/PlutoniumPageMessages.ts
 msgid "Have a gift code? Redeem it to unlock {premiumProductName}."
-msgstr "هل لديك رمز هدية؟ استبدله لفتح {premiumProductName}."
+msgstr "هل لديك رمز هدية؟ فعّله لفتح {premiumProductName}."
 
 #. Friendly tagline shown on a Sidra-branded button or upsell.
 #: src/features/ui/state/Modal.ts
@@ -17225,10 +17225,10 @@ msgstr "قيمة سداسية عشرية لـ {tokenLabel}"
 msgid "Hey {displayName}, claim your account to prevent losing access."
 msgstr "مرحباً {displayName}، طالب بحسابك لتجنب فقدان الوصول إليه."
 
-#. Nagbar warning shown when the current user still needs to verify email. displayName is the user display name.
+#. Nagbar warning shown when the current user still needs to verify email. A verification email is sent when the account is created. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
-msgid "Hey {displayName}, please verify your email address."
-msgstr "مرحباً {displayName}، يُرجى التحقق من عنوان بريدك الإلكتروني."
+msgid "Hey {displayName}, check your inbox for the email we sent to verify your address."
+msgstr "مرحبًا {displayName}، تحقق من صندوق الوارد الخاص بك للبريد الإلكتروني الذي أرسلناه للتحقق من عنوانك."
 
 #. Nagbar warning shown when emails to the current user address bounce, so the address cannot be verified. displayName is the user display name.
 #: src/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar.tsx
@@ -20389,7 +20389,7 @@ msgstr "إدارة الويب هوك"
 
 #: src/features/user/components/modals/tabs/GiftInventoryTab.tsx
 msgid "Manage your purchased {PREMIUM_PRODUCT_NAME} gift codes. Share the gift URL with someone special or redeem it for yourself!"
-msgstr "إدارة رموز هدايا {PREMIUM_PRODUCT_NAME} التي اشتريتها. شارك رابط الهدية مع شخص مميز أو استردها لنفسك!"
+msgstr "إدارة رموز هدايا {PREMIUM_PRODUCT_NAME} التي اشتريتها. شارك رابط الهدية مع شخص مميز أو فعّلها لنفسك!"
 
 #. Settings search entry description. One-line summary of what the settings search entry controls.
 #: src/features/user/components/settings_utils/search_index/PlutoniumIndex.ts
@@ -20437,7 +20437,7 @@ msgstr "وضع علامة كمقروءة"
 
 #: src/features/channel/components/channel_header_components/developer_tools/MockingMenu.tsx
 msgid "Mark as redeemed"
-msgstr "وضع علامة كمستردة"
+msgstr "وضع علامة كمفعّلة"
 
 #. Developer-mode action that marks the selected message as spam on this client only.
 #: src/features/ui/action_menu/items/SpammerOverrideMenuItems.tsx
@@ -26815,48 +26815,48 @@ msgstr "عدة الاسترداد"
 #: src/features/user/components/modals/tabs/GiftInventoryTab.tsx
 #: src/features/user/components/settings_utils/search_index/GiftInventoryIndex.ts
 msgid "Redeem"
-msgstr "استرداد"
+msgstr "تفعيل"
 
 #. Settings search entry label. Names the settings search entry in the settings UI.
 #: src/features/user/components/modals/tabs/GiftInventoryTab.tsx
 #: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
 msgid "Redeem a gift"
-msgstr "استرداد هدية"
+msgstr "تفعيل هدية"
 
 #. Plutonium page link that opens the gift code redemption settings.
 #: src/features/premium/components/plutonium_page/PlutoniumPageMessages.ts
 msgid "Redeem a gift code"
-msgstr "استرداد رمز هدية"
+msgstr "تفعيل رمز هدية"
 
 #. Settings search entry description. One-line summary of what the settings search entry controls.
 #: src/features/user/components/settings_utils/search_index/GiftInventoryIndex.ts
 msgid "Redeem a gift code for your account"
-msgstr "استرداد رمز هدية لحسابك"
+msgstr "تفعيل رمز هدية لحسابك"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/modals/tabs/GiftInventoryTab.tsx
 #: src/features/user/components/settings_utils/search_index/GiftInventoryIndex.ts
 msgid "Redeem for yourself"
-msgstr "استرداد لنفسك"
+msgstr "تفعيل لنفسك"
 
 #. Billing button for entering a premium gift code.
 #: src/features/app/components/dialogs/components/plutonium/SubscriptionCard.tsx
 msgid "Redeem gift code"
-msgstr "استرداد رمز الهدية"
+msgstr "تفعيل رمز الهدية"
 
 #. Label in the gift inventory tab.
 #: src/features/user/components/modals/tabs/GiftInventoryTab.tsx
 msgid "Redeem gift code form"
-msgstr "نموذج استرداد رمز الهدية"
+msgstr "نموذج تفعيل رمز الهدية"
 
 #. placeholder {0}: getFormattedShortDate(new Date(gift.redeemed_at!))
 #: src/features/user/components/modals/tabs/GiftInventoryTab.tsx
 msgid "Redeemed {0}"
-msgstr "تم الاسترداد في {0}"
+msgstr "تم التفعيل في {0}"
 
 #: src/features/user/components/modals/tabs/GiftInventoryTab.tsx
 msgid "Redeemed by {redeemerTag}"
-msgstr "تم الاسترداد بواسطة {redeemerTag}"
+msgstr "تم التفعيل بواسطة {redeemerTag}"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/search_index/ApplicationsIndex.ts
@@ -29953,11 +29953,6 @@ msgstr "إرسال رسائل تحويل النص إلى كلام"
 msgid "Send verification code"
 msgstr "إرسال رمز التحقق"
 
-#. Button label on prompts that ask the user to verify their email, such as the add friend form. Sends a verification email right away. Keep it concise.
-#: src/features/auth/hooks/useVerifyEmailAction.tsx
-msgid "Send verification email"
-msgstr "إرسال بريد التحقق"
-
 #. Accessible label and tooltip for the send button after recording a voice message.
 #. Keyboard shortcut action label that opens the desktop voice message composer.
 #. Plus menu item that opens the desktop voice message composer to record and send a voice clip.
@@ -31056,7 +31051,7 @@ msgstr "تسجيل الدخول"
 #. Short modal title for re-authenticating an expired account from the account switcher.
 #: src/features/auth/components/accounts/AccountSwitcherModal.tsx
 msgid "Sign in again"
-msgstr "تسجيل الدخول مرة أخرى"
+msgstr "سجّل الدخول مرة أخرى"
 
 #. Heading shown while re-authenticating one saved account from the account switcher. Account display name is interpolated.
 #: src/features/auth/components/accounts/account_switcher_modal/AccountSwitcherLoginStep.tsx
@@ -34293,7 +34288,7 @@ msgstr "هذا الرمز غير صالح أو مستخدم بالفعل."
 #. Gift redemption error modal body for a code that was already redeemed.
 #: src/features/gift/commands/GiftCommands.tsx
 msgid "This code was already redeemed."
-msgstr "تم استرداد هذا الرمز بالفعل."
+msgstr "تم تفعيل هذا الرمز بالفعل."
 
 #: src/features/guild/components/modals/guild_tabs/GuildInvitesTab.tsx
 msgid "This community doesn't have any invite links yet. Go to a channel and create an invite to invite people."
@@ -34463,7 +34458,7 @@ msgstr "رمز الهدية هذا غير صالح أو تم استلامه با
 
 #: src/features/expressions/components/pages/GiftAuthPageConfig.tsx
 msgid "This gift code may be invalid, expired, or already redeemed."
-msgstr "قد يكون رمز الهدية هذا غير صالح، أو منتهي الصلاحية، أو تم استرداده بالفعل."
+msgstr "قد يكون رمز الهدية هذا غير صالح، أو منتهي الصلاحية، أو تم تفعيله بالفعل."
 
 #. Status label shown when a gift code is already redeemed.
 #: src/features/expressions/components/modals/GiftAcceptModal.tsx
@@ -34472,7 +34467,7 @@ msgstr "تم استلام هذه الهدية بالفعل."
 
 #: src/features/user/components/modals/tabs/GiftInventoryTab.tsx
 msgid "This gift has been redeemed"
-msgstr "تم استرداد هذه الهدية"
+msgstr "تم تفعيل هذه الهدية"
 
 #. Title of the error modal shown when a group DM would exceed the maximum number of recipients.
 #: src/features/app/components/alerts/DmActionErrorModal.tsx
@@ -41126,3 +41121,21 @@ msgstr "ويب هوك"
 #: src/features/voice/utils/ScreenShareCodecPolicy.ts:32
 msgid "Your GPU encodes this in hardware."
 msgstr "تُرمّز وحدة معالجة الرسومات (GPU) لديك هذا عبر العتاد."
+
+#: src/features/app/components/dialogs/components/DesktopSettingsView.tsx
+msgid "Edit your profile"
+msgstr "عدّل ملفك الشخصي"
+
+msgid "Blocked messages"
+msgstr "الرسائل المحظورة"
+
+msgid "Hide messages from blocked users"
+msgstr "إخفاء رسائل المستخدمين المحظورين"
+
+msgid "Messages from people you've blocked don't show up in channels at all"
+msgstr "لن تظهر رسائل الأشخاص الذين حظرتهم في القنوات على الإطلاق"
+
+#. Button label on prompts that ask the user to verify their email, such as the add friend form. A verification email was already sent when the account was created, so this sends another one. Keep it concise.
+#: src/features/auth/hooks/useVerifyEmailAction.tsx
+msgid "Resend verification email"
+msgstr "إعادة إرسال بريد التحقق"

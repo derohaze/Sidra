@@ -260,4 +260,45 @@ describe('Auth desktop handoff flow', () => {
 		expect(completed.status).toBe('completed');
 		expect(completed.user_id).toBe(login.userId);
 	});
+	it('keeps polling available to the holder of the correct secret after failed attempts', async () => {
+		const pollerIp = '203.0.113.40';
+		const account = await createTestAccount(harness);
+		const login = await loginAccount(harness, account);
+		const initResp = await createBuilderWithoutAuth<HandoffInitiateResponse>(harness)
+			.post('/auth/handoff/initiate')
+			.header('x-forwarded-for', pollerIp)
+			.body(null)
+			.execute();
+		await createBuilderWithoutAuth(harness)
+			.get(`/auth/handoff/${initResp.code}/info`)
+			.header('x-forwarded-for', pollerIp)
+			.execute();
+		await createBuilderWithoutAuth(harness)
+			.post('/auth/handoff/complete')
+			.header('x-forwarded-for', pollerIp)
+			.body({code: initResp.code, token: login.token, user_id: login.userId})
+			.expect(204)
+			.execute();
+		for (let attempt = 0; attempt < 5; attempt++) {
+			const pending = await createBuilderWithoutAuth<HandoffStatusResponse>(harness)
+				.post(`/auth/handoff/${initResp.code}/status`)
+				.header('x-forwarded-for', pollerIp)
+				.body({poll_secret: 'not-the-secret'})
+				.execute();
+			expect(pending.status).toBe('pending');
+		}
+		await createBuilderWithoutAuth(harness)
+			.post(`/auth/handoff/${initResp.code}/status`)
+			.header('x-forwarded-for', pollerIp)
+			.body({poll_secret: 'not-the-secret'})
+			.expect(HTTP_STATUS.BAD_REQUEST, APIErrorCodes.INVALID_HANDOFF_CODE)
+			.execute();
+		const completed = await createBuilderWithoutAuth<HandoffStatusResponse>(harness)
+			.post(`/auth/handoff/${initResp.code}/status`)
+			.header('x-forwarded-for', pollerIp)
+			.body({poll_secret: initResp.poll_secret})
+			.execute();
+		expect(completed.status).toBe('completed');
+		expect(completed.user_id).toBe(login.userId);
+	});
 });

@@ -159,9 +159,8 @@ resync_roles_after_permission_change(RoleIds, OldState, NewState) ->
     Recomputed.
 
 -spec post_update_channel(event(), event_data(), guild_state(), guild_state()) -> guild_state().
-post_update_channel(channel_create, _EventData, _OldState, NewState) ->
-    maybe_sync_member_list_permission_state(NewState),
-    NewState;
+post_update_channel(channel_create, EventData, _OldState, NewState) ->
+    guild_visibility_channels:add_created_channel_to_sessions(EventData, NewState);
 post_update_channel(channel_update, EventData, OldState, NewState) ->
     ChanIds = guild_state_channels:extract_channel_ids_from_channel_update(EventData),
     resync_channels_after_permission_change(ChanIds, OldState, NewState);

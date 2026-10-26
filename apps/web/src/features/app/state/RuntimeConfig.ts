@@ -26,6 +26,7 @@ import {
 	usesUniqueUsernames,
 	usesUsernameSignIn,
 } from '@app/features/app/utils/AccountIdentityFeatures';
+import {discoveryEnabledOf, isDiscoveryAvailable} from '@app/features/app/utils/DiscoveryFeatures';
 import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {getElectronAPI} from '@app/features/ui/utils/NativeUtils';
@@ -716,6 +717,8 @@ class RuntimeConfig {
 					? config.policy.single_community_guild_id
 					: null,
 				direct_messages_disabled: config.policy.direct_messages_disabled,
+				personal_notes_enabled: config.policy.personal_notes_enabled,
+				friends_disabled: config.policy.friends_disabled,
 				guild_create_access: config.policy.guild_create_access,
 			},
 			services: {
@@ -780,6 +783,14 @@ class RuntimeConfig {
 
 	get emailsEnabled(): boolean {
 		return this.features.emails_enabled;
+	}
+
+	get discoveryEnabled(): boolean {
+		return discoveryEnabledOf(this.features);
+	}
+
+	get discoveryAvailable(): boolean {
+		return isDiscoveryAvailable(this);
 	}
 
 	get accountIdentity(): AccountIdentityMode {
@@ -871,6 +882,10 @@ class RuntimeConfig {
 
 	get directMessagesDisabled(): boolean {
 		return this.community.direct_messages_disabled;
+	}
+
+	get personalNotesEnabled(): boolean {
+		return this.community.personal_notes_enabled ?? true;
 	}
 
 	get gifEnabled(): boolean {

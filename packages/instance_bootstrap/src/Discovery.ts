@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {AccountIdentityModes, TagStyles} from '@sidra/constants/src/AccountIdentityConstants';
-import {Headers as HttpHeader} from '@sidra/constants/src/Headers';
-import {HttpStatus, MimeType} from '@sidra/constants/src/HttpConstants';
-import type {LimitKey} from '@sidra/constants/src/LimitConfigMetadata';
-import {InstanceEndpointKind, normalizeInstanceEndpoint} from '@sidra/instance_bootstrap/src/EndpointNormalization';
-import {CanonicalNetworkProtocol} from '@sidra/instance_bootstrap/src/NetworkOrigin';
+import { AccountIdentityModes, TagStyles } from "@sidra/constants/src/AccountIdentityConstants";
+import { Headers as HttpHeader } from "@sidra/constants/src/Headers";
+import { HttpStatus, MimeType } from "@sidra/constants/src/HttpConstants";
+import type { LimitKey } from "@sidra/constants/src/LimitConfigMetadata";
+import { InstanceEndpointKind, normalizeInstanceEndpoint } from "@sidra/instance_bootstrap/src/EndpointNormalization";
+import { CanonicalNetworkProtocol } from "@sidra/instance_bootstrap/src/NetworkOrigin";
 import {
 	AGE_POLICY_ACTIONS,
 	CURRENT_INSTANCE_CODENAME,
@@ -25,12 +25,12 @@ import {
 	type InstanceSso,
 	PUSH_DELIVERY_MODES,
 	REGISTRATION_MODES,
-} from '@sidra/instance_bootstrap/src/Types';
-import type {LimitConfigSnapshot, LimitConfigWireFormat, LimitFilter, LimitRule} from '@sidra/limits/src/LimitTypes';
-import {EXPERIMENT_BUCKET_RESOLUTION} from '@sidra/schema/src/domains/experiment/ExperimentBucket';
+} from "@sidra/instance_bootstrap/src/Types";
+import type { LimitConfigSnapshot, LimitConfigWireFormat, LimitFilter, LimitRule } from "@sidra/limits/src/LimitTypes";
+import { EXPERIMENT_BUCKET_RESOLUTION } from "@sidra/schema/src/domains/experiment/ExperimentBucket";
 
-export const INSTANCE_DISCOVERY_PATH = '/.well-known/sidra';
-const INSTANCE_DISCOVERY_CONVENTIONAL_ENDPOINT_PATH = '/api';
+export const INSTANCE_DISCOVERY_PATH = "/.well-known/sidra";
+const INSTANCE_DISCOVERY_CONVENTIONAL_ENDPOINT_PATH = "/api";
 export const INSTANCE_DISCOVERY_MAX_BYTES = 1024 * 1024;
 export const INSTANCE_DISCOVERY_MAX_CHUNKS = 1024;
 export const INSTANCE_DISCOVERY_TIMEOUT_MS = 15_000;
@@ -47,41 +47,41 @@ const DOMAIN_MIGRATION_ROLLOUT_SALT_PATTERN = /^[\x20-\x7e]+$/u;
 
 export const InstanceGeneration = Object.freeze({
 	TUNGSTEN: CURRENT_INSTANCE_CODENAME,
-	LEGACY: 'legacy',
+	LEGACY: "legacy",
 } as const);
 
 export type InstanceGeneration = (typeof InstanceGeneration)[keyof typeof InstanceGeneration];
 
 const FEATURE_FLAG_KEYS = Object.freeze([
-	'voice_enabled',
-	'stripe_enabled',
-	'self_hosted',
-	'presigned_attachment_uploads',
-	'emails_enabled',
-	'premium_enabled',
-	'stripe_serviceable',
-	'phone_verification_enabled',
-	'desktop_modules_enabled',
+	"voice_enabled",
+	"stripe_enabled",
+	"self_hosted",
+	"presigned_attachment_uploads",
+	"emails_enabled",
+	"premium_enabled",
+	"stripe_serviceable",
+	"phone_verification_enabled",
+	"desktop_modules_enabled",
 ] as const) satisfies ReadonlyArray<keyof InstanceFeatures>;
 
 const BRANDING_URL_KEYS = Object.freeze([
-	'icon_url',
-	'symbol_url',
-	'logo_url',
-	'wordmark_url',
-	'favicon_url',
-	'status_page_url',
-	'status_page_incident_history_url',
-	'premium_info_url',
+	"icon_url",
+	"symbol_url",
+	"logo_url",
+	"wordmark_url",
+	"favicon_url",
+	"status_page_url",
+	"status_page_incident_history_url",
+	"premium_info_url",
 ] as const) satisfies ReadonlyArray<keyof InstanceBranding>;
 
 const SETUP_FLAG_KEYS = Object.freeze([
-	'configured',
-	'account_identity_locked',
-	'setup_token_required',
+	"configured",
+	"account_identity_locked",
+	"setup_token_required",
 ] as const) satisfies ReadonlyArray<keyof InstanceSetup>;
 
-const LEGAL_URL_KEYS = Object.freeze(['terms_url', 'privacy_url', 'guidelines_url'] as const) satisfies ReadonlyArray<
+const LEGAL_URL_KEYS = Object.freeze(["terms_url", "privacy_url", "guidelines_url"] as const) satisfies ReadonlyArray<
 	keyof InstanceLegal
 >;
 
@@ -135,7 +135,7 @@ export class InvalidInstanceDiscoveryDocumentError extends Error {
 
 	public constructor(reason: string) {
 		super(`Instance discovery document is unusable: ${reason}`);
-		this.name = 'InvalidInstanceDiscoveryDocumentError';
+		this.name = "InvalidInstanceDiscoveryDocumentError";
 		this.reason = reason;
 	}
 }
@@ -145,7 +145,7 @@ export class InstanceRequiresNewerClientError extends Error {
 
 	public constructor(reportedGeneration: string) {
 		super(`Instance speaks generation "${reportedGeneration}", which this client does not understand`);
-		this.name = 'InstanceRequiresNewerClientError';
+		this.name = "InstanceRequiresNewerClientError";
 		this.reportedGeneration = reportedGeneration;
 	}
 }
@@ -156,7 +156,7 @@ export class InstanceDiscoveryOriginMismatchError extends Error {
 
 	public constructor(servedBy: string, declared: string) {
 		super(`Instance discovery served by ${servedBy} declared an API at ${declared}`);
-		this.name = 'InstanceDiscoveryOriginMismatchError';
+		this.name = "InstanceDiscoveryOriginMismatchError";
 		this.servedBy = servedBy;
 		this.declared = declared;
 	}
@@ -166,32 +166,32 @@ export class InstanceDiscoveryUnreachableError extends Error {
 	public readonly attempts: ReadonlyArray<InstanceDiscoveryAttempt>;
 
 	public constructor(attempts: ReadonlyArray<InstanceDiscoveryAttempt>) {
-		const described = attempts.map((attempt) => `${attempt.url} (${attempt.reason})`).join(', ');
+		const described = attempts.map((attempt) => `${attempt.url} (${attempt.reason})`).join(", ");
 		super(`No discovery document was served by any candidate: ${described}`);
-		this.name = 'InstanceDiscoveryUnreachableError';
+		this.name = "InstanceDiscoveryUnreachableError";
 		this.attempts = attempts;
 	}
 }
 
 export interface InstanceDiscoveryRequestInit {
-	readonly method: 'GET';
+	readonly method: "GET";
 	readonly headers: Record<string, string>;
-	readonly redirect: 'error';
-	readonly credentials: 'omit';
-	readonly cache: 'no-store';
-	readonly referrerPolicy: 'no-referrer';
+	readonly redirect: "error";
+	readonly credentials: "omit";
+	readonly cache: "no-store";
+	readonly referrerPolicy: "no-referrer";
 	readonly signal: AbortSignal;
 }
 
 export interface InstanceDiscoveryBodyReader {
-	read(): Promise<{done: boolean; value?: Uint8Array}>;
+	read(): Promise<{ done: boolean; value?: Uint8Array }>;
 	cancel(): Promise<void>;
 }
 
 interface InstanceDiscoveryResponseLike {
 	readonly status: number;
-	readonly headers: {get(name: string): string | null};
-	readonly body: {getReader(): InstanceDiscoveryBodyReader} | null;
+	readonly headers: { get(name: string): string | null };
+	readonly body: { getReader(): InstanceDiscoveryBodyReader } | null;
 	text(): Promise<string>;
 }
 
@@ -214,13 +214,13 @@ interface FetchInstanceDiscoveryRequest extends InstanceDiscoveryCandidateReques
 
 type InstanceDiscoveryResult =
 	| {
-			readonly kind: 'ok';
+			readonly kind: "ok";
 			readonly url: string;
 			readonly document: InstanceDiscoveryDocument;
 			readonly etag: string | null;
 			readonly lastModified: string | null;
 	  }
-	| {readonly kind: 'not-modified'; readonly url: string};
+	| { readonly kind: "not-modified"; readonly url: string };
 
 export function buildInstanceDiscoveryCandidates({
 	input,
@@ -232,7 +232,7 @@ export function buildInstanceDiscoveryCandidates({
 	}
 	const url = new URL(base);
 	const origin = `${url.protocol}//${url.host}`;
-	const carriedPath = url.pathname === '/' ? null : url.pathname;
+	const carriedPath = url.pathname === "/" ? null : url.pathname;
 	const endpointPath = normalizeDiscoveryPath(knownEndpointPath) ?? carriedPath;
 	const candidates: Array<string> = [];
 	appendCandidate(candidates, `${origin}${INSTANCE_DISCOVERY_PATH}`);
@@ -246,7 +246,7 @@ export function buildInstanceDiscoveryCandidates({
 export async function fetchInstanceDiscovery(request: FetchInstanceDiscoveryRequest): Promise<InstanceDiscoveryResult> {
 	const candidates = buildInstanceDiscoveryCandidates(request);
 	if (candidates.length === 0) {
-		throw new InstanceDiscoveryUnreachableError([{url: request.input, reason: 'not an absolute http(s) endpoint'}]);
+		throw new InstanceDiscoveryUnreachableError([{ url: request.input, reason: "not an absolute http(s) endpoint" }]);
 	}
 	const attempts: Array<InstanceDiscoveryAttempt> = [];
 	for (const url of candidates) {
@@ -257,7 +257,7 @@ export async function fetchInstanceDiscovery(request: FetchInstanceDiscoveryRequ
 			if (error instanceof InstanceRequiresNewerClientError) {
 				throw error;
 			}
-			attempts.push({url, reason: error instanceof Error ? error.message : String(error)});
+			attempts.push({ url, reason: error instanceof Error ? error.message : String(error) });
 		}
 	}
 	throw new InstanceDiscoveryUnreachableError(attempts);
@@ -266,9 +266,9 @@ export async function fetchInstanceDiscovery(request: FetchInstanceDiscoveryRequ
 export function parseInstanceDiscoveryDocument(payload: unknown): InstanceDiscoveryDocument {
 	const source = asRecord(payload);
 	if (source == null) {
-		throw new InvalidInstanceDiscoveryDocumentError('the response body is not a JSON object');
+		throw new InvalidInstanceDiscoveryDocumentError("the response body is not a JSON object");
 	}
-	const apiCodeVersion = readInteger(source, 'api_code_version', 1, Number.MAX_SAFE_INTEGER);
+	const apiCodeVersion = readInteger(source, "api_code_version", 1, Number.MAX_SAFE_INTEGER);
 	return {
 		generation: resolveGeneration(source, apiCodeVersion),
 		apiCodeVersion,
@@ -294,28 +294,28 @@ async function requestInstanceDiscovery(
 	const deadline = AbortSignal.timeout(INSTANCE_DISCOVERY_TIMEOUT_MS);
 	const fetchInstance = request.fetch ?? globalThis.fetch;
 	const response = await fetchInstance(url, {
-		method: 'GET',
-		headers: {[HttpHeader.ACCEPT]: MimeType.JSON, ...request.conditionalHeaders},
-		redirect: 'error',
-		credentials: 'omit',
-		cache: 'no-store',
-		referrerPolicy: 'no-referrer',
+		method: "GET",
+		headers: { [HttpHeader.ACCEPT]: MimeType.JSON, ...request.conditionalHeaders },
+		redirect: "error",
+		credentials: "omit",
+		cache: "no-store",
+		referrerPolicy: "no-referrer",
 		signal: request.signal == null ? deadline : AbortSignal.any([deadline, request.signal]),
 	});
 	if (response.status === HttpStatus.NOT_MODIFIED) {
-		return {kind: 'not-modified', url};
+		return { kind: "not-modified", url };
 	}
 	if (response.status !== HttpStatus.OK) {
 		throw new Error(`responded HTTP ${response.status.toString()}`);
 	}
 	if (!isJSONContentType(response.headers.get(HttpHeader.CONTENT_TYPE))) {
-		throw new Error('responded without a JSON content type');
+		throw new Error("responded without a JSON content type");
 	}
 	const parsed = parseInstanceDiscoveryDocument(JSON.parse(await readBoundedBody(response)));
 	const document = request.adoptServingOrigin === true ? withEndpointsOnServingOrigin(url, parsed) : parsed;
 	requireDiscoveryDeclaresItsOwnOrigin(url, document);
 	return {
-		kind: 'ok',
+		kind: "ok",
 		url,
 		document,
 		etag: response.headers.get(HttpHeader.ETAG),
@@ -370,10 +370,10 @@ function onServingOrigin(endpoint: string, declaredApiHost: string | null, serve
 	if (url.host !== declaredApiHost) {
 		return null;
 	}
-	const secure = serving.protocol === 'https:';
-	const socket = url.protocol === 'ws:' || url.protocol === 'wss:';
-	const path = url.pathname === '/' && !endpoint.endsWith('/') ? '' : url.pathname;
-	return `${socket ? (secure ? 'wss:' : 'ws:') : serving.protocol}//${serving.host}${path}${url.search}`;
+	const secure = serving.protocol === "https:";
+	const socket = url.protocol === "ws:" || url.protocol === "wss:";
+	const path = url.pathname === "/" && !endpoint.endsWith("/") ? "" : url.pathname;
+	return `${socket ? (secure ? "wss:" : "ws:") : serving.protocol}//${serving.host}${path}${url.search}`;
 }
 
 export function requireDiscoveryDeclaresItsOwnOrigin(url: string, document: InstanceDiscoveryDocument): void {
@@ -404,18 +404,18 @@ async function readBoundedBody(response: InstanceDiscoveryResponseLike): Promise
 	if (body == null) {
 		const text = await response.text();
 		if (new TextEncoder().encode(text).length > INSTANCE_DISCOVERY_MAX_BYTES) {
-			throw new Error('exceeded the discovery document byte cap');
+			throw new Error("exceeded the discovery document byte cap");
 		}
 		return text;
 	}
 	const reader = body.getReader();
 	const decoder = new TextDecoder();
-	let text = '';
+	let text = "";
 	let bytes = 0;
 	let chunks = 0;
 	try {
 		for (;;) {
-			const {done, value} = await reader.read();
+			const { done, value } = await reader.read();
 			if (done) {
 				break;
 			}
@@ -425,12 +425,12 @@ async function readBoundedBody(response: InstanceDiscoveryResponseLike): Promise
 			chunks += 1;
 			bytes += value.byteLength;
 			if (chunks > INSTANCE_DISCOVERY_MAX_CHUNKS) {
-				throw new Error('exceeded the discovery document chunk cap');
+				throw new Error("exceeded the discovery document chunk cap");
 			}
 			if (bytes > INSTANCE_DISCOVERY_MAX_BYTES) {
-				throw new Error('exceeded the discovery document byte cap');
+				throw new Error("exceeded the discovery document byte cap");
 			}
-			text += decoder.decode(value, {stream: true});
+			text += decoder.decode(value, { stream: true });
 		}
 	} finally {
 		await reader.cancel();
@@ -442,8 +442,8 @@ function isJSONContentType(value: string | null): boolean {
 	if (value == null) {
 		return false;
 	}
-	const essence = value.split(';')[0]?.trim().toLowerCase() ?? '';
-	return essence === MimeType.JSON || essence.endsWith('+json');
+	const essence = value.split(";")[0]?.trim().toLowerCase() ?? "";
+	return essence === MimeType.JSON || essence.endsWith("+json");
 }
 
 function appendCandidate(candidates: Array<string>, value: string): void {
@@ -453,27 +453,27 @@ function appendCandidate(candidates: Array<string>, value: string): void {
 }
 
 function normalizeDiscoveryPath(value: string | null | undefined): string | null {
-	if (typeof value !== 'string') {
+	if (typeof value !== "string") {
 		return null;
 	}
 	const trimmed = value.trim();
-	if (!trimmed.startsWith('/') || trimmed.includes('?') || trimmed.includes('#')) {
+	if (!trimmed.startsWith("/") || trimmed.includes("?") || trimmed.includes("#")) {
 		return null;
 	}
-	const stripped = trimmed.replace(/\/+$/u, '');
+	const stripped = trimmed.replace(/\/+$/u, "");
 	return stripped.length === 0 ? null : stripped;
 }
 
 function resolveGeneration(source: Record<string, unknown>, apiCodeVersion: number | null): InstanceGeneration {
 	const reported = source.codename;
-	if (typeof reported === 'string' && reported.length > 0) {
+	if (typeof reported === "string" && reported.length > 0) {
 		if (reported === InstanceGeneration.TUNGSTEN) {
 			return InstanceGeneration.TUNGSTEN;
 		}
 		throw new InstanceRequiresNewerClientError(reported);
 	}
 	if (source.api_code_version != null && apiCodeVersion == null) {
-		throw new InvalidInstanceDiscoveryDocumentError('api_code_version is not a positive integer');
+		throw new InvalidInstanceDiscoveryDocumentError("api_code_version is not a positive integer");
 	}
 	return InstanceGeneration.LEGACY;
 }
@@ -481,15 +481,15 @@ function resolveGeneration(source: Record<string, unknown>, apiCodeVersion: numb
 function parseEndpoints(value: unknown): InstanceDiscoveryEndpoints {
 	const source = asRecord(value);
 	if (source == null) {
-		throw new InvalidInstanceDiscoveryDocumentError('endpoints is missing or not an object');
+		throw new InvalidInstanceDiscoveryDocumentError("endpoints is missing or not an object");
 	}
 	const api = normalizeInstanceEndpoint(source.api, InstanceEndpointKind.SERVICE);
 	if (api == null) {
-		throw new InvalidInstanceDiscoveryDocumentError('endpoints.api is missing or not an absolute http(s) endpoint');
+		throw new InvalidInstanceDiscoveryDocumentError("endpoints.api is missing or not an absolute http(s) endpoint");
 	}
 	const gateway = normalizeInstanceEndpoint(source.gateway, InstanceEndpointKind.GATEWAY);
 	if (gateway == null) {
-		throw new InvalidInstanceDiscoveryDocumentError('endpoints.gateway is missing or not a ws(s) endpoint');
+		throw new InvalidInstanceDiscoveryDocumentError("endpoints.gateway is missing or not a ws(s) endpoint");
 	}
 	return {
 		api,
@@ -516,7 +516,7 @@ function parseFeatures(value: unknown): Readonly<Partial<InstanceFeatures>> {
 	const features: Partial<InstanceFeatures> = {};
 	for (const key of FEATURE_FLAG_KEYS) {
 		const flag = source[key];
-		if (typeof flag === 'boolean') {
+		if (typeof flag === "boolean") {
 			features[key] = flag;
 		}
 	}
@@ -530,7 +530,7 @@ function parseFeatures(value: unknown): Readonly<Partial<InstanceFeatures>> {
 	}
 	const gracePeriodHours = readInteger(
 		source,
-		'account_deletion_grace_period_hours',
+		"account_deletion_grace_period_hours",
 		ACCOUNT_DELETION_GRACE_PERIOD_HOURS_MIN,
 		ACCOUNT_DELETION_GRACE_PERIOD_HOURS_MAX,
 	);
@@ -539,7 +539,7 @@ function parseFeatures(value: unknown): Readonly<Partial<InstanceFeatures>> {
 	}
 	const maxBackgroundGatewayConnections = readInteger(
 		source,
-		'max_background_gateway_connections',
+		"max_background_gateway_connections",
 		MAX_BACKGROUND_GATEWAY_CONNECTIONS_MIN,
 		MAX_BACKGROUND_GATEWAY_CONNECTIONS_MAX,
 	);
@@ -554,13 +554,13 @@ function parseGif(value: unknown): InstanceGif | null {
 	if (source == null) {
 		return null;
 	}
-	const provider = readNonEmptyString(source, 'provider');
-	const displayName = readNonEmptyString(source, 'display_name');
-	const attributionRequired = readBoolean(source, 'attribution_required');
+	const provider = readNonEmptyString(source, "provider");
+	const displayName = readNonEmptyString(source, "display_name");
+	const attributionRequired = readBoolean(source, "attribution_required");
 	if (provider == null || displayName == null || attributionRequired == null) {
 		return null;
 	}
-	return {provider, display_name: displayName, attribution_required: attributionRequired};
+	return { provider, display_name: displayName, attribution_required: attributionRequired };
 }
 
 function parseSso(value: unknown): InstanceSso | null {
@@ -568,19 +568,19 @@ function parseSso(value: unknown): InstanceSso | null {
 	if (source == null) {
 		return null;
 	}
-	const enabled = readBoolean(source, 'enabled');
-	const enforced = readBoolean(source, 'enforced');
-	const redirectUri = readAbsoluteHTTPURL(source, 'redirect_uri');
+	const enabled = readBoolean(source, "enabled");
+	const enforced = readBoolean(source, "enforced");
+	const redirectUri = readAbsoluteHTTPURL(source, "redirect_uri");
 	if (enabled == null || enforced == null || redirectUri == null) {
 		return null;
 	}
 	const sso: InstanceSso = {
 		enabled,
 		enforced,
-		display_name: readNonEmptyString(source, 'display_name'),
+		display_name: readNonEmptyString(source, "display_name"),
 		redirect_uri: redirectUri,
 	};
-	const available = readBoolean(source, 'available');
+	const available = readBoolean(source, "available");
 	if (available != null) {
 		sso.available = available;
 	}
@@ -592,12 +592,12 @@ function parseRegistration(value: unknown): InstanceRegistration | null {
 	if (source == null) {
 		return null;
 	}
-	const mode = readLiteral(source, 'mode', REGISTRATION_MODES);
-	const adminRegistrationUrlsEnabled = readBoolean(source, 'admin_registration_urls_enabled');
+	const mode = readLiteral(source, "mode", REGISTRATION_MODES);
+	const adminRegistrationUrlsEnabled = readBoolean(source, "admin_registration_urls_enabled");
 	if (mode == null || adminRegistrationUrlsEnabled == null) {
 		return null;
 	}
-	return {mode, admin_registration_urls_enabled: adminRegistrationUrlsEnabled};
+	return { mode, admin_registration_urls_enabled: adminRegistrationUrlsEnabled };
 }
 
 function parseCommunity(value: unknown): InstanceCommunity | null {
@@ -605,16 +605,18 @@ function parseCommunity(value: unknown): InstanceCommunity | null {
 	if (source == null) {
 		return null;
 	}
-	const singleCommunity = readBoolean(source, 'single_community');
-	const directMessagesDisabled = readBoolean(source, 'direct_messages_disabled');
+	const singleCommunity = readBoolean(source, "single_community");
+	const directMessagesDisabled = readBoolean(source, "direct_messages_disabled");
 	if (singleCommunity == null || directMessagesDisabled == null) {
 		return null;
 	}
 	return {
 		single_community: singleCommunity,
-		single_community_guild_id: readNonEmptyString(source, 'single_community_guild_id'),
+		single_community_guild_id: readNonEmptyString(source, "single_community_guild_id"),
 		direct_messages_disabled: directMessagesDisabled,
-		guild_create_access: readBoolean(source, 'guild_create_access') ?? true,
+		personal_notes_enabled: readBoolean(source, "personal_notes_enabled") ?? true,
+		friends_disabled: readBoolean(source, "friends_disabled") ?? directMessagesDisabled,
+		guild_create_access: readBoolean(source, "guild_create_access") ?? true,
 	};
 }
 
@@ -623,13 +625,13 @@ function parseServices(value: unknown): InstanceServices | null {
 	if (source == null) {
 		return null;
 	}
-	const gifEnabled = readBoolean(source, 'gif_enabled');
-	const youtubeEnabled = readBoolean(source, 'youtube_enabled');
-	const blueskyEnabled = readBoolean(source, 'bluesky_enabled');
+	const gifEnabled = readBoolean(source, "gif_enabled");
+	const youtubeEnabled = readBoolean(source, "youtube_enabled");
+	const blueskyEnabled = readBoolean(source, "bluesky_enabled");
 	if (gifEnabled == null || youtubeEnabled == null || blueskyEnabled == null) {
 		return null;
 	}
-	return {gif_enabled: gifEnabled, youtube_enabled: youtubeEnabled, bluesky_enabled: blueskyEnabled};
+	return { gif_enabled: gifEnabled, youtube_enabled: youtubeEnabled, bluesky_enabled: blueskyEnabled };
 }
 
 function parseLimits(value: unknown): LimitConfigSnapshot | LimitConfigWireFormat | null {
@@ -637,40 +639,40 @@ function parseLimits(value: unknown): LimitConfigSnapshot | LimitConfigWireForma
 	if (source == null) {
 		return null;
 	}
-	const traitDefinitions = readStringArray(source, 'traitDefinitions');
+	const traitDefinitions = readStringArray(source, "traitDefinitions");
 	const rules = source.rules;
 	if (traitDefinitions == null || !Array.isArray(rules) || rules.length > LIMIT_RULES_MAX) {
 		return null;
 	}
-	const wireRules: LimitConfigWireFormat['rules'] = [];
+	const wireRules: LimitConfigWireFormat["rules"] = [];
 	const snapshotRules: Array<LimitRule> = [];
 	for (const entry of rules) {
 		const rule = asRecord(entry);
-		const id = rule == null ? null : readNonEmptyString(rule, 'id');
+		const id = rule == null ? null : readNonEmptyString(rule, "id");
 		if (rule == null || id == null) {
 			return null;
 		}
 		const filters = parseLimitFilter(rule.filters);
-		if (Object.hasOwn(rule, 'filters') && filters == null) {
+		if (Object.hasOwn(rule, "filters") && filters == null) {
 			return null;
 		}
 		const overrides = readLimitValues(rule.overrides);
 		const limits = readLimitValues(rule.limits);
 		if (overrides != null) {
-			wireRules.push(filters == null ? {id, overrides} : {id, filters, overrides});
+			wireRules.push(filters == null ? { id, overrides } : { id, filters, overrides });
 			continue;
 		}
 		if (limits == null) {
 			return null;
 		}
-		snapshotRules.push(filters == null ? {id, limits} : {id, filters, limits});
+		snapshotRules.push(filters == null ? { id, limits } : { id, filters, limits });
 	}
 	if (wireRules.length > 0 && snapshotRules.length > 0) {
 		return null;
 	}
-	const version = readInteger(source, 'version', 1, Number.MAX_SAFE_INTEGER);
+	const version = readInteger(source, "version", 1, Number.MAX_SAFE_INTEGER);
 	if (wireRules.length > 0 || (snapshotRules.length === 0 && version === 2)) {
-		const defaultsHash = readNonEmptyString(source, 'defaultsHash');
+		const defaultsHash = readNonEmptyString(source, "defaultsHash");
 		if (defaultsHash == null) {
 			return null;
 		}
@@ -681,7 +683,7 @@ function parseLimits(value: unknown): LimitConfigSnapshot | LimitConfigWireForma
 			defaultsHash,
 		};
 	}
-	const snapshot: LimitConfigSnapshot = {traitDefinitions, rules: snapshotRules};
+	const snapshot: LimitConfigSnapshot = { traitDefinitions, rules: snapshotRules };
 	if (version != null) {
 		snapshot.version = version;
 	}
@@ -694,11 +696,11 @@ function parseLimitFilter(value: unknown): LimitFilter | null {
 		return null;
 	}
 	const filter: LimitFilter = {};
-	const traits = readStringArray(source, 'traits');
+	const traits = readStringArray(source, "traits");
 	if (traits != null) {
 		filter.traits = traits;
 	}
-	const guildFeatures = readStringArray(source, 'guildFeatures');
+	const guildFeatures = readStringArray(source, "guildFeatures");
 	if (guildFeatures != null) {
 		filter.guildFeatures = guildFeatures;
 	}
@@ -712,7 +714,7 @@ function readLimitValues(value: unknown): Partial<Record<LimitKey, number>> | nu
 	}
 	const values: Record<string, number> = {};
 	for (const [key, entry] of Object.entries(source)) {
-		if (typeof entry !== 'number' || !Number.isFinite(entry)) {
+		if (typeof entry !== "number" || !Number.isFinite(entry)) {
 			return null;
 		}
 		values[key] = entry;
@@ -726,22 +728,22 @@ function parsePush(value: unknown): Readonly<Partial<InstancePush>> {
 		return {};
 	}
 	const push: Partial<InstancePush> = {};
-	if (Object.hasOwn(source, 'public_vapid_key')) {
-		push.public_vapid_key = readNonEmptyString(source, 'public_vapid_key');
+	if (Object.hasOwn(source, "public_vapid_key")) {
+		push.public_vapid_key = readNonEmptyString(source, "public_vapid_key");
 	}
-	const deliveryMode = readLiteral(source, 'delivery_mode', PUSH_DELIVERY_MODES);
+	const deliveryMode = readLiteral(source, "delivery_mode", PUSH_DELIVERY_MODES);
 	if (deliveryMode != null) {
 		push.delivery_mode = deliveryMode;
 	}
-	const eventResolutionPath = readNonEmptyString(source, 'event_resolution_path');
+	const eventResolutionPath = readNonEmptyString(source, "event_resolution_path");
 	if (eventResolutionPath != null) {
 		push.event_resolution_path = eventResolutionPath;
 	}
-	if (Object.hasOwn(source, 'external_relay_url')) {
-		push.external_relay_url = readAbsoluteHTTPURL(source, 'external_relay_url');
+	if (Object.hasOwn(source, "external_relay_url")) {
+		push.external_relay_url = readAbsoluteHTTPURL(source, "external_relay_url");
 	}
-	if (Object.hasOwn(source, 'relay_signing_key_hashes')) {
-		push.relay_signing_key_hashes = readStringArray(source, 'relay_signing_key_hashes');
+	if (Object.hasOwn(source, "relay_signing_key_hashes")) {
+		push.relay_signing_key_hashes = readStringArray(source, "relay_signing_key_hashes");
 	}
 	return push;
 }
@@ -765,11 +767,11 @@ function parseBranding(value: unknown): Readonly<Partial<InstanceBranding>> {
 		return {};
 	}
 	const branding: Partial<InstanceBranding> = {};
-	const productName = readNonEmptyString(source, 'product_name');
+	const productName = readNonEmptyString(source, "product_name");
 	if (productName != null) {
 		branding.product_name = productName;
 	}
-	const premiumProductName = readNonEmptyString(source, 'premium_product_name');
+	const premiumProductName = readNonEmptyString(source, "premium_product_name");
 	if (premiumProductName != null) {
 		branding.premium_product_name = premiumProductName;
 	}
@@ -778,8 +780,15 @@ function parseBranding(value: unknown): Readonly<Partial<InstanceBranding>> {
 			branding[key] = readAbsoluteHTTPURL(source, key);
 		}
 	}
-	if (Object.hasOwn(source, 'theme_color')) {
-		branding.theme_color = readNonEmptyString(source, 'theme_color');
+	if (Object.hasOwn(source, "theme_color")) {
+		branding.theme_color = readNonEmptyString(source, "theme_color");
+	}
+	if (typeof source.custom_css === "string" || source.custom_css === null) {
+		branding.custom_css = source.custom_css;
+	}
+	const trustedDomains = readStringArray(source, "trusted_domains");
+	if (trustedDomains != null) {
+		branding.trusted_domains = trustedDomains;
 	}
 	return branding;
 }
@@ -796,8 +805,8 @@ function parseSetup(value: unknown): Readonly<Partial<InstanceSetup>> {
 			setup[key] = flag;
 		}
 	}
-	if (Object.hasOwn(source, 'admin_url')) {
-		setup.admin_url = readAbsoluteHTTPURL(source, 'admin_url');
+	if (Object.hasOwn(source, "admin_url")) {
+		setup.admin_url = readAbsoluteHTTPURL(source, "admin_url");
 	}
 	return setup;
 }
@@ -821,8 +830,8 @@ function parseAppRegistration(value: unknown): Readonly<Partial<InstanceAppRegis
 	if (source == null) {
 		return {};
 	}
-	const collectDateOfBirth = readBoolean(source, 'collect_date_of_birth');
-	return collectDateOfBirth == null ? {} : {collect_date_of_birth: collectDateOfBirth};
+	const collectDateOfBirth = readBoolean(source, "collect_date_of_birth");
+	return collectDateOfBirth == null ? {} : { collect_date_of_birth: collectDateOfBirth };
 }
 
 function parseAgePolicy(value: unknown): InstanceAgePolicy | null {
@@ -837,23 +846,23 @@ function parseAgePolicy(value: unknown): InstanceAgePolicy | null {
 	const geos: Array<InstanceAgePolicyGeo> = [];
 	for (const entry of entries) {
 		const geo = asRecord(entry);
-		const countryCode = geo == null ? null : readNonEmptyString(geo, 'country_code');
+		const countryCode = geo == null ? null : readNonEmptyString(geo, "country_code");
 		if (geo == null || countryCode == null) {
 			return null;
 		}
-		const action = readLiteral(geo, 'action', AGE_POLICY_ACTIONS);
-		const cardVerificationAvailable = readBoolean(geo, 'card_verification_available');
+		const action = readLiteral(geo, "action", AGE_POLICY_ACTIONS);
+		const cardVerificationAvailable = readBoolean(geo, "card_verification_available");
 		if (action == null || cardVerificationAvailable == null) {
 			return null;
 		}
 		geos.push({
 			country_code: countryCode,
-			region_code: readNonEmptyString(geo, 'region_code'),
+			region_code: readNonEmptyString(geo, "region_code"),
 			action,
 			card_verification_available: cardVerificationAvailable,
 		});
 	}
-	return {geos};
+	return { geos };
 }
 
 export function parseInstanceDomainMigration(value: unknown): InstanceDomainMigration | null {
@@ -861,15 +870,15 @@ export function parseInstanceDomainMigration(value: unknown): InstanceDomainMigr
 	if (source == null) {
 		return null;
 	}
-	const enabled = readBoolean(source, 'enabled');
+	const enabled = readBoolean(source, "enabled");
 	const anonymousRolloutBasisPoints = readInteger(
 		source,
-		'anonymous_rollout_basis_points',
+		"anonymous_rollout_basis_points",
 		0,
 		DOMAIN_MIGRATION_ROLLOUT_BASIS_POINTS_MAX,
 	);
 	const rolloutSalt = readDomainMigrationRolloutSalt(source);
-	const standaloneForwarding = readBoolean(source, 'standalone_forwarding');
+	const standaloneForwarding = readBoolean(source, "standalone_forwarding");
 	if (enabled == null || anonymousRolloutBasisPoints == null || rolloutSalt == null || standaloneForwarding == null) {
 		return null;
 	}
@@ -883,7 +892,7 @@ export function parseInstanceDomainMigration(value: unknown): InstanceDomainMigr
 
 function readDomainMigrationRolloutSalt(source: Record<string, unknown>): string | null {
 	const raw = source.rollout_salt;
-	if (typeof raw !== 'string') {
+	if (typeof raw !== "string") {
 		return null;
 	}
 	const value = raw.trim();
@@ -898,7 +907,7 @@ function readDomainMigrationRolloutSalt(source: Record<string, unknown>): string
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
-	if (typeof value !== 'object' || value == null || Array.isArray(value)) {
+	if (typeof value !== "object" || value == null || Array.isArray(value)) {
 		return null;
 	}
 	return value as Record<string, unknown>;
@@ -906,12 +915,12 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 function readBoolean(source: Record<string, unknown>, key: string): boolean | null {
 	const value = source[key];
-	return typeof value === 'boolean' ? value : null;
+	return typeof value === "boolean" ? value : null;
 }
 
 function readNonEmptyString(source: Record<string, unknown>, key: string): string | null {
 	const value = source[key];
-	if (typeof value !== 'string') {
+	if (typeof value !== "string") {
 		return null;
 	}
 	return value.length > 0 ? value : null;
@@ -919,7 +928,7 @@ function readNonEmptyString(source: Record<string, unknown>, key: string): strin
 
 function readInteger(source: Record<string, unknown>, key: string, minimum: number, maximum: number): number | null {
 	const value = source[key];
-	if (typeof value !== 'number' || !Number.isSafeInteger(value)) {
+	if (typeof value !== "number" || !Number.isSafeInteger(value)) {
 		return null;
 	}
 	return value >= minimum && value <= maximum ? value : null;
@@ -927,7 +936,7 @@ function readInteger(source: Record<string, unknown>, key: string, minimum: numb
 
 function readStringArray(source: Record<string, unknown>, key: string): Array<string> | null {
 	const value = source[key];
-	if (!Array.isArray(value) || value.some((entry) => typeof entry !== 'string')) {
+	if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string")) {
 		return null;
 	}
 	return [...(value as Array<string>)];

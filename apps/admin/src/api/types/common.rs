@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Deserializer, Serialize};
 
+use crate::api::generated::types::AccountTierSchema;
+
 pub fn deserialize_discriminator<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
     let v: serde_json::Value = Deserialize::deserialize(d)?;
     match v {
@@ -26,6 +28,18 @@ pub fn deserialize_string_or_u64<'de, D: Deserializer<'de>>(d: D) -> Result<u64,
             .ok_or_else(|| serde::de::Error::custom("expected an unsigned 64-bit integer")),
         serde_json::Value::Null => Ok(0),
         _ => Err(serde::de::Error::custom("expected string or number")),
+    }
+}
+
+fn default_true() -> bool {
+    true
+}
+
+pub fn account_tier_label(tier: AccountTierSchema) -> &'static str {
+    match tier {
+        AccountTierSchema::Unclaimed => "Unclaimed",
+        AccountTierSchema::Unverified => "Unverified",
+        AccountTierSchema::Verified => "Verified",
     }
 }
 
@@ -103,6 +117,14 @@ pub struct AdminUser {
     pub premium_until: Option<String>,
     pub premium_grace_ends_at: Option<String>,
     pub premium_lifetime_sequence: Option<i32>,
+    #[serde(default)]
+    pub account_tier: Option<AccountTierSchema>,
+    #[serde(default)]
+    pub date_of_birth_required: bool,
+    #[serde(default = "default_true")]
+    pub has_password: bool,
+    #[serde(default = "default_true")]
+    pub claimed: bool,
     #[serde(default)]
     pub has_totp: bool,
     #[serde(default)]

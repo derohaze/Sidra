@@ -17,6 +17,14 @@ pub struct FlashData {
     pub flash_type: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field_error: Option<FieldError>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct FieldError {
+    pub field: String,
+    pub message: String,
 }
 
 impl FlashData {
@@ -25,6 +33,7 @@ impl FlashData {
             message: message.into(),
             flash_type: "success".to_owned(),
             detail: None,
+            field_error: None,
         }
     }
 
@@ -33,6 +42,7 @@ impl FlashData {
             message: message.into(),
             flash_type: "error".to_owned(),
             detail: None,
+            field_error: None,
         }
     }
 
@@ -41,7 +51,16 @@ impl FlashData {
             message: message.into(),
             flash_type: "info".to_owned(),
             detail: None,
+            field_error: None,
         }
+    }
+
+    pub fn with_field_error(mut self, field: &str, message: impl Into<String>) -> Self {
+        self.field_error = Some(FieldError {
+            field: field.to_owned(),
+            message: message.into(),
+        });
+        self
     }
 
     pub fn to_flash_message(&self) -> FlashMessage {
@@ -106,5 +125,29 @@ pub fn set_flash_cookie(response: &mut Response, flash: &FlashData, secure: bool
     );
     if let Ok(v) = HeaderValue::from_str(&cookie_value) {
         response.headers_mut().append(header::SET_COOKIE, v);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FieldError, FlashData, parse_flash, serialize_flash};
+
+    #[test]
+    fn flash_cookie_round_trips_field_errors_and_reads_older_payloads() {
+        let flash =
+            FlashData::error("Invalid issuer").with_field_error("sso.issuer", "Invalid issuer");
+        let restored = parse_flash(&serialize_flash(&flash)).expect("serialized flash");
+        assert_eq!(
+            restored.field_error,
+            Some(FieldError {
+                field: "sso.issuer".to_owned(),
+                message: "Invalid issuer".to_owned(),
+            })
+        );
+
+        let old_payload: FlashData =
+            serde_json::from_str(r#"{"message":"Saved","flash_type":"success"}"#)
+                .expect("older flash payload remains readable");
+        assert!(old_payload.field_error.is_none());
     }
 }

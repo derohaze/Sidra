@@ -40,8 +40,36 @@
 .userProfileText {
 	display: flex;
 	flex-direction: column;
+	gap: 0.125rem;
 	min-width: 0;
 	flex: 1 1 0;
+}
+
+.userProfileHint {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	min-width: 0;
+	font-size: 0.75rem;
+	line-height: 1rem;
+	font-weight: 500;
+	color: var(--text-tertiary);
+}
+
+.userProfile:hover .userProfileHint,
+.userProfileSelected .userProfileHint {
+	color: var(--text-secondary);
+}
+
+.userProfileHintIcon {
+	flex-shrink: 0;
+}
+
+.userProfileHintText {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	min-width: 0;
 }
 
 .userProfileSubtitle {

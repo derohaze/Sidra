@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import crypto from 'node:crypto';
-import {createUserID, type UserID} from '@app/api/BrandedTypes';
-import {Config} from '@app/api/Config';
-import type {APIConfig, BlueskyOAuthConfig, BlueskyOAuthKeyConfig} from '@app/api/config/APIConfig';
-import type {StoredLimitConfig} from '@app/api/constants/LimitConfig';
-import {executeConditional, fetchMany, fetchOne, upsertOne} from '@app/api/database/CassandraQueryExecution';
-import {Db, type PreparedQuery} from '@app/api/database/CassandraTypes';
-import type {InstanceConfigurationRow} from '@app/api/database/types/InstanceConfigTypes';
-import {syncChannelThreadsConfig} from '@app/api/experiment/ChannelThreadsGate';
-import type {IStorageService} from '@app/api/infrastructure/IStorageService';
+import crypto from "node:crypto";
+import { createUserID, type UserID } from "@app/api/BrandedTypes";
+import { Config } from "@app/api/Config";
+import type { APIConfig, BlueskyOAuthConfig, BlueskyOAuthKeyConfig } from "@app/api/config/APIConfig";
+import type { StoredLimitConfig } from "@app/api/constants/LimitConfig";
+import { executeConditional, fetchMany, fetchOne, upsertOne } from "@app/api/database/CassandraQueryExecution";
+import { Db, type PreparedQuery } from "@app/api/database/CassandraTypes";
+import type { InstanceConfigurationRow } from "@app/api/database/types/InstanceConfigTypes";
+import { syncChannelThreadsConfig } from "@app/api/experiment/ChannelThreadsGate";
+import type { IStorageService } from "@app/api/infrastructure/IStorageService";
 import {
 	type AccountIdentity,
 	resolveAccountIdentity,
 	type StoredAccountIdentity,
 	setCachedAccountIdentity,
-} from '@app/api/instance/AccountIdentityModeCache';
+} from "@app/api/instance/AccountIdentityModeCache";
 import {
 	BRANDING_ASSET_FIELDS,
 	type BrandingAssetField,
@@ -25,116 +25,120 @@ import {
 	mapBrandingAssets,
 	resolveBrandingAsset,
 	toStoredBrandingAsset,
-} from '@app/api/instance/BrandingAssetReferences';
+} from "@app/api/instance/BrandingAssetReferences";
 import {
 	getDefaultDateOfBirthCollection,
 	setCachedDateOfBirthCollection,
-} from '@app/api/instance/DateOfBirthCollectionCache';
-import {InstanceConfigCache} from '@app/api/instance/InstanceConfigCache';
-import {setCachedConfiguredLegalUrls} from '@app/api/instance/LegalUrls';
-import {getDefaultProductName, setCachedProductName} from '@app/api/instance/ProductName';
-import {isSetupTokenEnforced} from '@app/api/instance/SetupToken';
-import {normalizeSsoAllowedEmailDomains} from '@app/api/instance/SsoConfigValidation';
-import {Logger} from '@app/api/Logger';
-import {isStoredLimitConfig} from '@app/api/limits/LimitConfigValidation';
+} from "@app/api/instance/DateOfBirthCollectionCache";
+import { InstanceConfigCache } from "@app/api/instance/InstanceConfigCache";
+import { setCachedConfiguredLegalUrls } from "@app/api/instance/LegalUrls";
+import { getDefaultProductName, setCachedProductName } from "@app/api/instance/ProductName";
+import { isSetupTokenEnforced } from "@app/api/instance/SetupToken";
+import { normalizeSsoAllowedEmailDomains, normalizeTrustedDomains } from "@app/api/instance/SsoConfigValidation";
+import { Logger } from "@app/api/Logger";
+import { isStoredLimitConfig } from "@app/api/limits/LimitConfigValidation";
 import {
 	getEffectiveBillingConfig,
 	isBillingActive,
 	isStripeServiceable,
 	setStoredBillingConfig,
-} from '@app/api/stripe/BillingConfigCache';
-import {InstanceConfiguration, Users} from '@app/api/Tables';
-import {DEFAULT_DECAY_CONSTANTS, DEFAULT_RENEWAL_CONSTANTS} from '@app/api/utils/AttachmentDecay';
-import {isJsonRecord} from '@app/api/utils/JsonBoundaryUtils';
-import {randomBase64Url, secretMatchesHash, sha256Hex} from '@app/api/utils/SecretHash';
+} from "@app/api/stripe/BillingConfigCache";
+import { InstanceConfiguration, Users } from "@app/api/Tables";
+import { DEFAULT_DECAY_CONSTANTS, DEFAULT_RENEWAL_CONSTANTS } from "@app/api/utils/AttachmentDecay";
+import { isJsonRecord } from "@app/api/utils/JsonBoundaryUtils";
+import { randomBase64Url, secretMatchesHash, sha256Hex } from "@app/api/utils/SecretHash";
 import {
 	type AccountIdentityMode,
 	AccountIdentityModes,
 	type TagStyle,
 	TagStyles,
-} from '@sidra/constants/src/AccountIdentityConstants';
-import {APIErrorCodes} from '@sidra/constants/src/ApiErrorCodes';
-import {resolveSmtpTlsMode, type SmtpTlsMode, smtpTlsModeFromSecure} from '@sidra/constants/src/SmtpConstants';
-import {ConflictError} from '@sidra/errors/src/domains/core/ConflictError';
-import {ServiceUnavailableError} from '@sidra/errors/src/domains/core/ServiceUnavailableError';
-import {normalizeThemeColor} from '@sidra/instance_bootstrap/src/ThemeColor';
+} from "@sidra/constants/src/AccountIdentityConstants";
+import { APIErrorCodes } from "@sidra/constants/src/ApiErrorCodes";
+import { resolveSmtpTlsMode, type SmtpTlsMode, smtpTlsModeFromSecure } from "@sidra/constants/src/SmtpConstants";
+import { ConflictError } from "@sidra/errors/src/domains/core/ConflictError";
+import { ServiceUnavailableError } from "@sidra/errors/src/domains/core/ServiceUnavailableError";
+import { normalizeThemeColor } from "@sidra/instance_bootstrap/src/ThemeColor";
 import {
 	InstanceConfigResponse,
 	InstanceConfigUpdateRequest,
 	type InstanceEmailSmtpTestRequest,
 	PendingRegistrationResponse,
 	type RegistrationUrlResponse,
-} from '@sidra/schema/src/domains/admin/AdminSchemas';
+} from "@sidra/schema/src/domains/admin/AdminSchemas";
 import {
 	type CaptchaConfig,
 	CaptchaConfigSchema,
 	type CaptchaConfigUpdateRequest,
-} from '@sidra/schema/src/domains/admin/CaptchaSchemas';
+} from "@sidra/schema/src/domains/admin/CaptchaSchemas";
 import {
 	type ChannelThreadsConfig,
 	everyoneChannelThreadsConfig,
-} from '@sidra/schema/src/domains/admin/ChannelThreadsSchemas';
+} from "@sidra/schema/src/domains/admin/ChannelThreadsSchemas";
 import {
 	type DomainMigrationConfig,
 	DomainMigrationConfigSchema,
-} from '@sidra/schema/src/domains/admin/DomainMigrationSchemas';
+} from "@sidra/schema/src/domains/admin/DomainMigrationSchemas";
 import {
 	type GatewayRolloutConfig,
 	GatewayRolloutConfigSchema,
-} from '@sidra/schema/src/domains/admin/GatewayRolloutSchemas';
+} from "@sidra/schema/src/domains/admin/GatewayRolloutSchemas";
 import {
 	type BillingCatalogMode,
 	type StoredBillingConfig,
 	StoredBillingConfigSchema,
-} from '@sidra/schema/src/domains/admin/InstanceBillingSchemas';
+} from "@sidra/schema/src/domains/admin/InstanceBillingSchemas";
 import {
 	type LegacyPushServiceDeliveryWire,
 	type PushRelayConfig,
 	PushRelayConfigSchema,
 	toLegacyPushServiceDeliveryWire,
-} from '@sidra/schema/src/domains/admin/PushRelaySchemas';
-import {type VoiceP2pConfig, VoiceP2pConfigSchema} from '@sidra/schema/src/domains/admin/VoiceP2pSchemas';
+} from "@sidra/schema/src/domains/admin/PushRelaySchemas";
+import { type VoiceP2pConfig, VoiceP2pConfigSchema } from "@sidra/schema/src/domains/admin/VoiceP2pSchemas";
 import {
 	type ExperimentDeliveryConfig,
 	ExperimentDeliveryConfigSchema,
-} from '@sidra/schema/src/domains/experiment/ExperimentSchemas';
+} from "@sidra/schema/src/domains/experiment/ExperimentSchemas";
 import {
 	type InstanceAppPublic,
 	InstanceAppPublicSchema,
 	type InstanceBranding,
 	type InstanceCommunity,
+	type InstanceNotice,
+	InstanceNoticeSchema,
 	type InstanceRegistration,
 	InstanceRegistrationSchema,
 	type InstanceServices,
 	type InstanceSetup,
-} from '@sidra/schema/src/domains/instance/InstanceSchemas';
-import {normalizeString, SnowflakeType} from '@sidra/schema/src/primitives/SchemaPrimitives';
-import type {IKVProvider} from '@pkgs/kv_client/src/IKVProvider';
-import {z} from 'zod';
+} from "@sidra/schema/src/domains/instance/InstanceSchemas";
+import { normalizeString, SnowflakeType } from "@sidra/schema/src/primitives/SchemaPrimitives";
+import type { IKVProvider } from "@pkgs/kv_client/src/IKVProvider";
+import { z } from "zod";
 
-const GATEWAY_ROLLOUT_CONFIG_KEY = 'gateway_rollout_config';
-const PUSH_RELAY_CONFIG_KEY = 'push_service_delivery_config';
-const DOMAIN_MIGRATION_CONFIG_KEY = 'domain_migration_config';
-const VOICE_P2P_CONFIG_KEY = 'voice_p2p_config';
-const CAPTCHA_CONFIG_KEY = 'captcha_config';
-const CHANNEL_THREADS_CONFIG_KEY = 'channel_threads_config';
-const EXPERIMENT_DELIVERY_CONFIG_KEY = 'experiment_delivery_config';
-const REGISTRATION_CONFIG_KEY = 'registration_config';
-const REGISTRATION_URLS_KEY = 'registration_urls';
-const REGISTRATION_PENDING_APPROVALS_KEY = 'registration_pending_approvals';
-const APP_PUBLIC_CONFIG_KEY = 'app_public_config';
-const ADMIN_BOOTSTRAP_KEY = 'admin_bootstrapped';
-const ADMIN_BOOTSTRAP_USER_ID_KEY = 'admin_bootstrap_user_id';
-const SETUP_TOKEN_HASH_KEY = 'setup_token_hash';
-const INSTANCE_POLICY_CONFIG_KEY = 'instance_policy_config';
-const LIMIT_CONFIG_KEY = 'limit_config';
-const INSTANCE_INTEGRATIONS_CONFIG_KEY = 'instance_integrations_config';
-const INSTANCE_MEDIA_CONFIG_KEY = 'instance_media_config';
-const INSTANCE_BILLING_CONFIG_KEY = 'instance_billing_config';
-const ACCOUNT_IDENTITY_CONFIG_KEY = 'account_identity_config';
-export const INSTANCE_CONFIG_REFRESH_CHANNEL = 'instance-config-refresh';
-export const REGISTRATION_PENDING_APPROVAL_TRAIT = 'registration_pending_approval';
-export const REGISTRATION_REJECTED_TRAIT = 'registration_rejected';
+const GATEWAY_ROLLOUT_CONFIG_KEY = "gateway_rollout_config";
+const PUSH_RELAY_CONFIG_KEY = "push_service_delivery_config";
+const DOMAIN_MIGRATION_CONFIG_KEY = "domain_migration_config";
+const VOICE_P2P_CONFIG_KEY = "voice_p2p_config";
+const CAPTCHA_CONFIG_KEY = "captcha_config";
+const CHANNEL_THREADS_CONFIG_KEY = "channel_threads_config";
+const EXPERIMENT_DELIVERY_CONFIG_KEY = "experiment_delivery_config";
+const REGISTRATION_CONFIG_KEY = "registration_config";
+const REGISTRATION_URLS_KEY = "registration_urls";
+const REGISTRATION_PENDING_APPROVALS_KEY = "registration_pending_approvals";
+const APP_PUBLIC_CONFIG_KEY = "app_public_config";
+const ADMIN_BOOTSTRAP_KEY = "admin_bootstrapped";
+const ADMIN_BOOTSTRAP_USER_ID_KEY = "admin_bootstrap_user_id";
+const SETUP_TOKEN_HASH_KEY = "setup_token_hash";
+const INSTANCE_POLICY_CONFIG_KEY = "instance_policy_config";
+const INSTANCE_NOTICE_KEY = "instance_notice";
+const LIMIT_CONFIG_KEY = "limit_config";
+const INSTANCE_INTEGRATIONS_CONFIG_KEY = "instance_integrations_config";
+const INSTANCE_MEDIA_CONFIG_KEY = "instance_media_config";
+const INSTANCE_BILLING_CONFIG_KEY = "instance_billing_config";
+const ACCOUNT_IDENTITY_CONFIG_KEY = "account_identity_config";
+const ACCOUNTS_CONFIG_KEY = "accounts_config";
+export const INSTANCE_CONFIG_REFRESH_CHANNEL = "instance-config-refresh";
+export const REGISTRATION_PENDING_APPROVAL_TRAIT = "registration_pending_approval";
+export const REGISTRATION_REJECTED_TRAIT = "registration_rejected";
 export const INSTANCE_CONFIG_WRITE_ATTEMPTS = 5;
 
 export class InstanceConfigWriteConflictError extends ConflictError {
@@ -143,7 +147,7 @@ export class InstanceConfigWriteConflictError extends ConflictError {
 			code: APIErrorCodes.CONFLICT,
 			message: `Instance config "${key}" changed concurrently on all ${INSTANCE_CONFIG_WRITE_ATTEMPTS} write attempts. Nothing was written. Retry the change.`,
 		});
-		this.name = 'InstanceConfigWriteConflictError';
+		this.name = "InstanceConfigWriteConflictError";
 	}
 }
 
@@ -154,17 +158,17 @@ interface StoredValueUpdate<T> {
 
 export type InstanceRegistrationConfig = InstanceRegistration;
 
-interface InstanceAppPublicConfig extends Omit<InstanceAppPublic, 'setup'> {
-	setup: Pick<InstanceSetup, 'configured'>;
+interface InstanceAppPublicConfig extends Omit<InstanceAppPublic, "setup"> {
+	setup: Pick<InstanceSetup, "configured">;
 }
 
-type InstanceBrandingPatch = Partial<Omit<InstanceBranding, 'premium_product_name'>> & {
+type InstanceBrandingPatch = Partial<Omit<InstanceBranding, "premium_product_name">> & {
 	premium_product_name?: string | null;
 };
 
 export type InstanceBillingConfig = StoredBillingConfig;
 
-type InstanceBillingPriceSetPatch = Partial<NonNullable<StoredBillingConfig['prices']>[string]>;
+type InstanceBillingPriceSetPatch = Partial<NonNullable<StoredBillingConfig["prices"]>[string]>;
 
 export interface InstanceBillingConfigPatch {
 	enabled?: boolean | null;
@@ -193,16 +197,47 @@ export interface InstanceBillingAdminConfig {
 	effective_tax_id_collection: boolean;
 	effective_terms_consent_required: boolean;
 	default_currency: string | null;
-	prices: StoredBillingConfig['prices'];
-	country_currencies: StoredBillingConfig['country_currencies'];
-	legacy_prices: StoredBillingConfig['legacy_prices'];
+	prices: StoredBillingConfig["prices"];
+	country_currencies: StoredBillingConfig["country_currencies"];
+	legacy_prices: StoredBillingConfig["legacy_prices"];
 	billing_active: boolean;
 	stripe_serviceable: boolean;
 	catalog_mode: BillingCatalogMode;
 	webhook_url: string;
 }
 
-export type InstancePremiumMode = 'mirror' | 'everyone';
+export type InstancePremiumMode = "mirror" | "everyone";
+
+export interface InstanceAccountsConfig {
+	inactivity_deletion_threshold_days: number;
+}
+
+function createStoredInstanceAccountsConfigSchema(): z.ZodType<InstanceAccountsConfig> {
+	return z.object({
+		inactivity_deletion_threshold_days: z
+			.number()
+			.int()
+			.min(1)
+			.max(3650)
+			.default(Config.inactivityDeletionThresholdDays ?? 730),
+	});
+}
+
+function parseStoredInstanceAccountsConfig(raw: string | null): InstanceAccountsConfig {
+	const schema = createStoredInstanceAccountsConfigSchema();
+	return salvageStoredConfig(schema, readStoredConfigValue(raw, "accounts"), "accounts");
+}
+
+const StoredInstanceNoticeSchema = InstanceNoticeSchema.nullable().default(null);
+
+function parseStoredInstanceNotice(raw: string | null): InstanceNotice | null {
+	if (raw === null) return null;
+	return salvageStoredConfig(
+		StoredInstanceNoticeSchema,
+		readStoredConfigValue(raw, "instance notice"),
+		"instance notice",
+	);
+}
 
 interface LimitConfigInputs {
 	config: StoredLimitConfig | null;
@@ -213,7 +248,9 @@ export interface InstancePolicyConfig {
 	single_community_enabled: boolean;
 	single_community_guild_id: string | null;
 	direct_messages_disabled: boolean;
+	friends_disabled: boolean;
 	direct_messages_locked: boolean;
+	personal_notes_enabled: boolean;
 	premium_mode: InstancePremiumMode;
 	guild_create_access: boolean;
 	gif_enabled: boolean | null;
@@ -221,7 +258,7 @@ export interface InstancePolicyConfig {
 	bluesky_enabled: boolean | null;
 }
 
-type InstanceEmailProvider = 'smtp' | 'none';
+type InstanceEmailProvider = "smtp" | "none";
 
 interface InstanceGifIntegrationConfig {
 	klipy_api_key: string | null;
@@ -353,10 +390,10 @@ interface InstanceMediaAdminConfig {
 interface InstanceIntegrationsConfigPatch {
 	gif?: Partial<InstanceGifIntegrationConfig>;
 	youtube?: Partial<InstanceYoutubeIntegrationConfig>;
-	email?: Partial<Omit<InstanceEmailIntegrationConfig, 'smtp'>> & {
-		smtp?: Partial<Omit<InstanceEmailSmtpIntegrationConfig, 'secure'>>;
+	email?: Partial<Omit<InstanceEmailIntegrationConfig, "smtp">> & {
+		smtp?: Partial<Omit<InstanceEmailSmtpIntegrationConfig, "secure">>;
 	};
-	bluesky?: Partial<Omit<InstanceBlueskyIntegrationConfig, 'keys'>> & {
+	bluesky?: Partial<Omit<InstanceBlueskyIntegrationConfig, "keys">> & {
 		keys?: Array<Partial<InstanceBlueskyKeyIntegrationConfig>>;
 	};
 }
@@ -378,17 +415,17 @@ export interface RegistrationUrlClaim {
 }
 
 const DEFAULT_REGISTRATION_CONFIG: InstanceRegistrationConfig = {
-	mode: 'open',
+	mode: "open",
 	admin_registration_urls_enabled: true,
 };
 const FETCH_CONFIG_QUERY = InstanceConfiguration.selectCql({
-	where: InstanceConfiguration.where.eq('key'),
+	where: InstanceConfiguration.where.eq("key"),
 	limit: 1,
 });
 const FETCH_ALL_CONFIG_QUERY = InstanceConfiguration.selectCql();
-const FETCH_ANY_USER_QUERY = Users.selectCql({columns: ['user_id'], limit: 1, unordered: true});
+const FETCH_ANY_USER_QUERY = Users.selectCql({ columns: ["user_id"], limit: 1, unordered: true });
 const FETCH_LIMIT_CONFIG_INPUTS_QUERY = InstanceConfiguration.selectCql({
-	where: InstanceConfiguration.where.in('key', 'keys'),
+	where: InstanceConfiguration.where.in("key", "keys"),
 });
 
 function parseStoredLimitConfig(raw: string | null): StoredLimitConfig | null {
@@ -397,18 +434,18 @@ function parseStoredLimitConfig(raw: string | null): StoredLimitConfig | null {
 	try {
 		parsed = JSON.parse(raw);
 	} catch (error) {
-		Logger.error({error}, 'Stored limit configuration is not valid JSON, falling back to default limits');
+		Logger.error({ error }, "Stored limit configuration is not valid JSON, falling back to default limits");
 		return null;
 	}
 	if (!isStoredLimitConfig(parsed)) {
-		Logger.error('Stored limit configuration has an invalid shape, falling back to default limits');
+		Logger.error("Stored limit configuration has an invalid shape, falling back to default limits");
 		return null;
 	}
 	return parsed;
 }
 
 function normalizeOptionalString(value: unknown): string | null {
-	return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+	return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 }
 
 function normalizeOptionalPublicString(value: string | null | undefined, fallback: string | null): string | null {
@@ -416,7 +453,7 @@ function normalizeOptionalPublicString(value: string | null | undefined, fallbac
 }
 
 function getDefaultPremiumProductName(): string {
-	return Config.instance.selfHosted ? 'Premium' : 'Plutonium';
+	return Config.instance.selfHosted ? "Premium" : "Plutonium";
 }
 
 function getDefaultAppPublicConfig(): InstanceAppPublicConfig {
@@ -431,6 +468,8 @@ function getDefaultAppPublicConfig(): InstanceAppPublicConfig {
 			theme_color: normalizeThemeColor(Config.instance.branding.themeColor),
 			status_page_url: normalizeOptionalString(Config.instance.branding.statusPageUrl),
 			status_page_incident_history_url: normalizeOptionalString(Config.instance.branding.statusPageIncidentHistoryUrl),
+			custom_css: null,
+			trusted_domains: [],
 			premium_product_name: getDefaultPremiumProductName(),
 			premium_info_url: null,
 		},
@@ -449,24 +488,24 @@ function getDefaultAppPublicConfig(): InstanceAppPublicConfig {
 }
 
 type StoredConfigSection =
-	| 'app public'
-	| 'gateway rollout'
-	| 'push relay'
-	| 'domain migration'
-	| 'voice p2p'
-	| 'captcha'
-	| 'channel threads'
-	| 'experiment delivery'
-	| 'instance policy'
-	| 'integrations'
-	| 'media'
-	| 'billing'
-	| 'registration'
-	| 'registration URLs'
-	| 'pending registrations'
-	| 'SSO flags'
-	| 'SSO allowed domains'
-	| 'account identity';
+	| "app public"
+	| "gateway rollout"
+	| "push relay"
+	| "domain migration"
+	| "voice p2p"
+	| "captcha"
+	| "channel threads"
+	| "experiment delivery"
+	| "instance policy"
+	| "integrations"
+	| "media"
+	| "billing"
+	| "registration"
+	| "registration URLs"
+	| "pending registrations"
+	| "SSO flags"
+	| "SSO allowed domains"
+	| "account identity";
 
 function parseStoredConfigValue(raw: string | null, section: StoredConfigSection): unknown {
 	if (raw === null) return {};
@@ -477,16 +516,16 @@ function parseStoredConfigValue(raw: string | null, section: StoredConfigSection
 	}
 }
 
-function describeInvalidFields(issues: ReadonlyArray<{path: ReadonlyArray<PropertyKey>}>, index?: number): string {
+function describeInvalidFields(issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey> }>, index?: number): string {
 	const maxReportedIssues = 8;
 	const invalidFields = new Set(
 		issues.slice(0, maxReportedIssues).map((issue) => {
 			const path = index === undefined ? issue.path : [index, ...issue.path];
-			return path.length === 0 ? '<root>' : path.join('.');
+			return path.length === 0 ? "<root>" : path.join(".");
 		}),
 	);
-	const suffix = issues.length > maxReportedIssues ? ', ...' : '';
-	return `${[...invalidFields].join(', ')}${suffix}`;
+	const suffix = issues.length > maxReportedIssues ? ", ..." : "";
+	return `${[...invalidFields].join(", ")}${suffix}`;
 }
 
 function validateStoredConfig<T>(
@@ -509,10 +548,10 @@ function removeStoredPaths(value: unknown, paths: ReadonlyArray<ReadonlyArray<Pr
 	for (const path of paths) {
 		let parent: unknown = value;
 		for (const key of path.slice(0, -1)) {
-			if (typeof parent !== 'object' || parent === null) break;
+			if (typeof parent !== "object" || parent === null) break;
 			parent = (parent as Record<PropertyKey, unknown>)[key];
 		}
-		if (typeof parent !== 'object' || parent === null) continue;
+		if (typeof parent !== "object" || parent === null) continue;
 		delete (parent as Record<PropertyKey, unknown>)[path.at(-1)!];
 		if (Array.isArray(parent)) arrays.add(parent);
 	}
@@ -525,11 +564,11 @@ function salvageStoredConfig<T>(schema: z.ZodType<T>, value: unknown, section: S
 	const strict = schema.safeParse(value);
 	if (strict.success) return strict.data;
 	Logger.error(
-		{section, invalidFields: describeInvalidFields(strict.error.issues)},
-		'Invalid stored instance configuration, falling back to defaults for the invalid fields',
+		{ section, invalidFields: describeInvalidFields(strict.error.issues) },
+		"Invalid stored instance configuration, falling back to defaults for the invalid fields",
 	);
-	const signature = (issues: ReadonlyArray<{path: ReadonlyArray<PropertyKey>}>) =>
-		issues.map((issue) => issue.path.join('.')).join('|');
+	const signature = (issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey> }>) =>
+		issues.map((issue) => issue.path.join(".")).join("|");
 	const salvaged = structuredClone(value);
 	let issues = strict.error.issues;
 	let trim = 0;
@@ -553,7 +592,7 @@ function readStoredConfigOrDefault<T>(section: StoredConfigSection, decode: () =
 	try {
 		return decode();
 	} catch (error) {
-		Logger.error({error, section}, 'Invalid stored instance configuration, falling back to defaults');
+		Logger.error({ error, section }, "Invalid stored instance configuration, falling back to defaults");
 		return fallback();
 	}
 }
@@ -578,14 +617,14 @@ function checkStoredConfig(section: StoredConfigSection, decode: () => unknown):
 	readStoredConfigOrDefault(section, decode, () => null);
 }
 
-export type AccountIdentityDecisionSource = 'new_instance' | 'existing_instance' | 'setup';
+export type AccountIdentityDecisionSource = "new_instance" | "existing_instance" | "setup";
 
 const StoredAccountIdentityConfigSchema = z.object({
 	mode: z.enum([AccountIdentityModes.EMAIL, AccountIdentityModes.USERNAME]),
-	tag_style: z.enum([TagStyles.NONE, 'zero_first', TagStyles.RANDOM]).optional(),
+	tag_style: z.enum([TagStyles.NONE, "zero_first", TagStyles.RANDOM]).optional(),
 	unique_usernames: z.boolean().optional(),
 	decided_at: z.string(),
-	source: z.enum(['new_instance', 'existing_instance', 'setup']),
+	source: z.enum(["new_instance", "existing_instance", "setup"]),
 });
 
 type StoredAccountIdentityConfig = z.infer<typeof StoredAccountIdentityConfigSchema>;
@@ -594,17 +633,17 @@ function parseStoredAccountIdentityConfig(raw: string | null): StoredAccountIden
 	if (raw === null) return null;
 	return validateStoredConfig(
 		StoredAccountIdentityConfigSchema,
-		parseStoredConfigValue(raw, 'account identity'),
-		'account identity',
+		parseStoredConfigValue(raw, "account identity"),
+		"account identity",
 	);
 }
 
 function readStoredAccountIdentity(raw: string | null): StoredAccountIdentity | null {
 	return readStoredConfigOrDefault(
-		'account identity',
+		"account identity",
 		() => {
 			const stored = parseStoredAccountIdentityConfig(raw);
-			return stored ? {mode: stored.mode, tagStyle: readStoredTagStyle(stored)} : null;
+			return stored ? { mode: stored.mode, tagStyle: readStoredTagStyle(stored) } : null;
 		},
 		() => null,
 	);
@@ -612,7 +651,7 @@ function readStoredAccountIdentity(raw: string | null): StoredAccountIdentity | 
 
 function readStoredAccountIdentitySource(raw: string | null): AccountIdentityDecisionSource | null {
 	return readStoredConfigOrDefault(
-		'account identity',
+		"account identity",
 		() => parseStoredAccountIdentityConfig(raw)?.source ?? null,
 		() => null,
 	);
@@ -620,7 +659,7 @@ function readStoredAccountIdentitySource(raw: string | null): AccountIdentityDec
 
 function readStoredTagStyle(stored: StoredAccountIdentityConfig): TagStyle {
 	if (stored.mode === AccountIdentityModes.USERNAME) return TagStyles.NONE;
-	if (stored.tag_style === 'zero_first') return TagStyles.NONE;
+	if (stored.tag_style === "zero_first") return TagStyles.NONE;
 	if (stored.tag_style) return stored.tag_style;
 	return stored.unique_usernames === true ? TagStyles.NONE : TagStyles.RANDOM;
 }
@@ -637,15 +676,15 @@ function serialiseAccountIdentity(identity: StoredAccountIdentity, source: Accou
 function decodeGatewayRolloutConfig(value: unknown): GatewayRolloutConfig {
 	const input =
 		isJsonRecord(value) &&
-		!Object.hasOwn(value, 'rpc_request_timeout_ms') &&
-		Object.hasOwn(value, 'nats_request_timeout_ms')
-			? {...value, rpc_request_timeout_ms: value.nats_request_timeout_ms}
+		!Object.hasOwn(value, "rpc_request_timeout_ms") &&
+		Object.hasOwn(value, "nats_request_timeout_ms")
+			? { ...value, rpc_request_timeout_ms: value.nats_request_timeout_ms }
 			: value;
-	return validateStoredConfig(GatewayRolloutConfigSchema, input, 'gateway rollout');
+	return validateStoredConfig(GatewayRolloutConfigSchema, input, "gateway rollout");
 }
 
 function parseStoredGatewayRolloutConfig(raw: string | null): GatewayRolloutConfig {
-	return decodeGatewayRolloutConfig(parseStoredConfigValue(raw, 'gateway rollout'));
+	return decodeGatewayRolloutConfig(parseStoredConfigValue(raw, "gateway rollout"));
 }
 
 const StoredPushRelayConfigSchema = PushRelayConfigSchema.extend({
@@ -653,10 +692,10 @@ const StoredPushRelayConfigSchema = PushRelayConfigSchema.extend({
 });
 
 function parseStoredPushRelayConfig(raw: string | null): LegacyPushServiceDeliveryWire {
-	const {config_version, ...config} = salvageStoredConfig(
+	const { config_version, ...config } = salvageStoredConfig(
 		StoredPushRelayConfigSchema,
-		readStoredConfigValue(raw, 'push relay'),
-		'push relay',
+		readStoredConfigValue(raw, "push relay"),
+		"push relay",
 	);
 	return toLegacyPushServiceDeliveryWire(config, config_version);
 }
@@ -670,26 +709,26 @@ function toPushRelayConfig(wire: LegacyPushServiceDeliveryWire): PushRelayConfig
 }
 
 function parseStoredDomainMigrationConfig(raw: string | null): DomainMigrationConfig {
-	return parseStoredConfigOrDefault(DomainMigrationConfigSchema, raw, 'domain migration');
+	return parseStoredConfigOrDefault(DomainMigrationConfigSchema, raw, "domain migration");
 }
 
 function parseStoredVoiceP2pConfig(raw: string | null): VoiceP2pConfig {
-	return parseStoredConfigOrDefault(VoiceP2pConfigSchema, raw, 'voice p2p');
+	return parseStoredConfigOrDefault(VoiceP2pConfigSchema, raw, "voice p2p");
 }
 
 function parseStoredCaptchaConfig(raw: string | null): CaptchaConfig {
-	return parseStoredConfigOrDefault(CaptchaConfigSchema, raw, 'captcha');
+	return parseStoredConfigOrDefault(CaptchaConfigSchema, raw, "captcha");
 }
 
-const StoredChannelThreadsVersionSchema = z.object({config_version: z.number().int().min(0)});
+const StoredChannelThreadsVersionSchema = z.object({ config_version: z.number().int().min(0) });
 
 function parseStoredChannelThreadsConfig(raw: string | null): ChannelThreadsConfig {
-	const stored = StoredChannelThreadsVersionSchema.safeParse(readStoredConfigValue(raw, 'channel threads'));
+	const stored = StoredChannelThreadsVersionSchema.safeParse(readStoredConfigValue(raw, "channel threads"));
 	return everyoneChannelThreadsConfig(stored.success ? stored.data.config_version : 0);
 }
 
 function parseStoredExperimentDeliveryConfig(raw: string | null): ExperimentDeliveryConfig {
-	return parseStoredConfigOrDefault(ExperimentDeliveryConfigSchema, raw, 'experiment delivery');
+	return parseStoredConfigOrDefault(ExperimentDeliveryConfigSchema, raw, "experiment delivery");
 }
 
 function validateStoredCollection<T>(schema: z.ZodType<T>, value: unknown, section: StoredConfigSection): Array<T> {
@@ -705,10 +744,10 @@ function parseStoredCollection<T>(schema: z.ZodType<T>, raw: string | null, sect
 
 const StoredInstanceAppPublicSchema = InstanceAppPublicSchema.extend({
 	branding: InstanceAppPublicSchema.shape.branding
-		.extend({premium_product_name: z.string().max(40).nullable()})
+		.extend({ premium_product_name: z.string().max(40).nullable() })
 		.partial()
 		.optional(),
-	setup: InstanceAppPublicSchema.shape.setup.pick({configured: true}).partial().optional(),
+	setup: InstanceAppPublicSchema.shape.setup.pick({ configured: true }).partial().optional(),
 	legal: InstanceAppPublicSchema.shape.legal.partial().optional(),
 	registration: InstanceAppPublicSchema.shape.registration.partial().optional(),
 });
@@ -716,7 +755,7 @@ const StoredInstanceAppPublicSchema = InstanceAppPublicSchema.extend({
 function parseStoredAppPublicConfig(raw: string | null): InstanceAppPublicConfig {
 	return resolveAppPublicConfig(
 		buildAppPublicConfig(
-			salvageStoredConfig(StoredInstanceAppPublicSchema, readStoredConfigValue(raw, 'app public'), 'app public'),
+			salvageStoredConfig(StoredInstanceAppPublicSchema, readStoredConfigValue(raw, "app public"), "app public"),
 		),
 	);
 }
@@ -736,7 +775,7 @@ function toStoredBranding<T extends Partial<Record<BrandingAssetField, string | 
 
 function buildAppPublicConfig(config: z.infer<typeof StoredInstanceAppPublicSchema>): InstanceAppPublicConfig {
 	const defaults = getDefaultAppPublicConfig();
-	const {branding = {}, setup = {}, legal = {}, registration = {}} = config;
+	const { branding = {}, setup = {}, legal = {}, registration = {} } = config;
 	return {
 		branding: {
 			product_name: normalizeOptionalString(branding.product_name) ?? defaults.branding.product_name,
@@ -752,9 +791,16 @@ function buildAppPublicConfig(config: z.infer<typeof StoredInstanceAppPublicSche
 				branding.status_page_incident_history_url,
 				defaults.branding.status_page_incident_history_url,
 			),
+			custom_css: branding.custom_css === undefined ? (defaults.branding.custom_css ?? null) : branding.custom_css,
 			premium_product_name:
 				normalizeOptionalString(branding.premium_product_name) ?? defaults.branding.premium_product_name,
 			premium_info_url: normalizeOptionalPublicString(branding.premium_info_url, defaults.branding.premium_info_url),
+			trusted_domains: Config.instance.selfHosted
+				? normalizeTrustedDomains(
+						branding.trusted_domains ?? defaults.branding.trusted_domains,
+						"app_public.branding.trusted_domains",
+					)
+				: defaults.branding.trusted_domains,
 		},
 		setup: {
 			configured: setup.configured ?? defaults.setup.configured,
@@ -776,28 +822,37 @@ const StoredSnowflakeStringSchema = z
 	.string()
 	.refine((value) => value.length <= 19 && !/\D/.test(value) && SnowflakeType.safeParse(value).success);
 function createStoredInstancePolicySchema() {
-	return z.object({
-		single_community_enabled: InstancePolicyUpdateSchema.shape.single_community_enabled.default(false),
-		single_community_guild_id: StoredSnowflakeStringSchema.nullable().default(null),
-		direct_messages_disabled: InstancePolicyUpdateSchema.shape.direct_messages_disabled.default(false),
-		direct_messages_locked: z.boolean().default(false),
-		premium_mode: InstancePolicyUpdateSchema.shape.premium_mode.default(Config.instance.selfHosted ? 'mirror' : 'everyone'),
-		guild_create_access: InstancePolicyUpdateSchema.shape.guild_create_access.default(true),
-		gif_enabled: InstancePolicyServiceUpdateSchema.shape.gif_enabled.default(null),
-		youtube_enabled: InstancePolicyServiceUpdateSchema.shape.youtube_enabled.default(null),
-		bluesky_enabled: InstancePolicyServiceUpdateSchema.shape.bluesky_enabled.default(null),
-	}) satisfies z.ZodType<InstancePolicyConfig>;
+	return z
+		.object({
+			single_community_enabled: InstancePolicyUpdateSchema.shape.single_community_enabled.default(false),
+			single_community_guild_id: StoredSnowflakeStringSchema.nullable().default(null),
+			direct_messages_disabled: InstancePolicyUpdateSchema.shape.direct_messages_disabled.default(false),
+			friends_disabled: InstancePolicyUpdateSchema.shape.friends_disabled.nullable().default(null),
+			direct_messages_locked: z.boolean().default(false),
+			personal_notes_enabled: z.boolean().default(!Config.instance.selfHosted),
+			premium_mode: InstancePolicyUpdateSchema.shape.premium_mode.default(
+				Config.instance.selfHosted ? "mirror" : "everyone",
+			),
+			guild_create_access: InstancePolicyUpdateSchema.shape.guild_create_access.default(true),
+			gif_enabled: InstancePolicyServiceUpdateSchema.shape.gif_enabled.default(null),
+			youtube_enabled: InstancePolicyServiceUpdateSchema.shape.youtube_enabled.default(null),
+			bluesky_enabled: InstancePolicyServiceUpdateSchema.shape.bluesky_enabled.default(null),
+		})
+		.transform(({ friends_disabled, ...policy }) => ({
+			...policy,
+			friends_disabled: friends_disabled ?? policy.direct_messages_disabled,
+		})) satisfies z.ZodType<InstancePolicyConfig>;
 }
 
 function decodeInstancePolicyConfig(value: unknown): InstancePolicyConfig {
-	return validateStoredConfig(createStoredInstancePolicySchema(), value, 'instance policy');
+	return validateStoredConfig(createStoredInstancePolicySchema(), value, "instance policy");
 }
 
 function parseStoredInstancePolicyConfig(raw: string | null): InstancePolicyConfig {
 	return salvageStoredConfig(
 		createStoredInstancePolicySchema(),
-		readStoredConfigValue(raw, 'instance policy'),
-		'instance policy',
+		readStoredConfigValue(raw, "instance policy"),
+		"instance policy",
 	);
 }
 
@@ -812,7 +867,7 @@ const StoredIntegrationStringSchema = z
 	.transform((value) => value || null);
 const StoredNullableBooleanSchema = z.boolean().nullable().default(null);
 const StoredBlueskyKeysSchema = z
-	.array(z.object({kid: z.string().trim().min(1), private_key: StoredIntegrationStringSchema}))
+	.array(z.object({ kid: z.string().trim().min(1), private_key: StoredIntegrationStringSchema }))
 	.default([])
 	.refine((keys) => {
 		const activeIds = new Set<string>();
@@ -824,8 +879,8 @@ const StoredBlueskyKeysSchema = z
 		return true;
 	});
 const StoredInstanceIntegrationsSchema = z.object({
-	gif: z.object({klipy_api_key: StoredIntegrationStringSchema}).prefault({}),
-	youtube: z.object({api_key: StoredIntegrationStringSchema}).prefault({}),
+	gif: z.object({ klipy_api_key: StoredIntegrationStringSchema }).prefault({}),
+	youtube: z.object({ api_key: StoredIntegrationStringSchema }).prefault({}),
 	email: z
 		.object({
 			enabled: StoredNullableBooleanSchema,
@@ -859,23 +914,23 @@ const StoredInstanceIntegrationsSchema = z.object({
 }) satisfies z.ZodType<InstanceIntegrationsConfig>;
 
 function decodeInstanceIntegrationsConfig(value: unknown): InstanceIntegrationsConfig {
-	return validateStoredConfig(StoredInstanceIntegrationsSchema, value, 'integrations');
+	return validateStoredConfig(StoredInstanceIntegrationsSchema, value, "integrations");
 }
 
 function parseStoredInstanceIntegrationsConfig(raw: string | null): InstanceIntegrationsConfig {
 	return salvageStoredConfig(
 		StoredInstanceIntegrationsSchema,
-		readStoredConfigValue(raw, 'integrations'),
-		'integrations',
+		readStoredConfigValue(raw, "integrations"),
+		"integrations",
 	);
 }
 
 function decodeInstanceBillingConfig(value: unknown): InstanceBillingConfig {
-	return validateStoredConfig(StoredBillingConfigSchema, value, 'billing');
+	return validateStoredConfig(StoredBillingConfigSchema, value, "billing");
 }
 
 function parseStoredInstanceBillingConfig(raw: string | null): InstanceBillingConfig {
-	return salvageStoredConfig(StoredBillingConfigSchema, readStoredConfigValue(raw, 'billing'), 'billing');
+	return salvageStoredConfig(StoredBillingConfigSchema, readStoredConfigValue(raw, "billing"), "billing");
 }
 
 function normalizeBillingPrices(
@@ -895,7 +950,7 @@ function normalizeBillingPrices(
 }
 
 function secretIsSet(value: unknown): boolean {
-	return typeof value === 'string' && value.trim().length > 0;
+	return typeof value === "string" && value.trim().length > 0;
 }
 
 const AttachmentDecayUpdateSchema = InstanceConfigUpdateRequest.shape.media
@@ -922,7 +977,7 @@ const StoredAttachmentDecaySchema = z
 			const maxSizeMb = computeAttachmentDecayMaxSize(minSizeMb, value.max_size_mb ?? DEFAULT_DECAY_CONSTANTS.MAX_MB);
 			return Number.isFinite(maxSizeMb) && maxSizeMb > minSizeMb;
 		},
-		{path: ['min_size_mb']},
+		{ path: ["min_size_mb"] },
 	);
 const StoredInstanceMediaSchema = z.object({
 	attachment_decay: StoredAttachmentDecaySchema.prefault({}),
@@ -960,7 +1015,7 @@ function computeAttachmentDecayMaxSize(minSizeMb: number, configuredMaxSizeMb: n
 }
 
 function decodeInstanceMediaConfig(value: unknown): InstanceMediaConfig {
-	return validateStoredConfig(StoredInstanceMediaSchema, value, 'media');
+	return validateStoredConfig(StoredInstanceMediaSchema, value, "media");
 }
 
 function resolveEffectiveAttachmentDecayConfig(media: InstanceMediaConfig): InstanceAttachmentDecayEffectiveConfig {
@@ -990,10 +1045,10 @@ function resolveEffectiveAttachmentDecayConfig(media: InstanceMediaConfig): Inst
 }
 
 function parseStoredInstanceMediaConfig(raw: string | null): InstanceMediaConfig {
-	return decodeInstanceMediaConfig(parseStoredConfigValue(raw, 'media'));
+	return decodeInstanceMediaConfig(parseStoredConfigValue(raw, "media"));
 }
 
-type EffectiveSmtpConfig = NonNullable<APIConfig['email']['smtp']>;
+type EffectiveSmtpConfig = NonNullable<APIConfig["email"]["smtp"]>;
 
 interface SmtpTestConfig {
 	smtp: EffectiveSmtpConfig;
@@ -1001,28 +1056,28 @@ interface SmtpTestConfig {
 }
 
 function storedSmtpTlsMode(smtp: InstanceEmailSmtpIntegrationConfig): SmtpTlsMode | null {
-	return smtp.tls_mode ?? smtpTlsModeFromSecure(smtp.secure);
+	return smtp.tls_mode ?? smtpTlsModeFromSecure(smtp.secure, smtp.port);
 }
 
 function resolveEffectiveSmtpConfig(smtp: InstanceEmailSmtpIntegrationConfig): EffectiveSmtpConfig {
 	return {
-		host: smtp.host ?? Config.email.smtp?.host ?? '',
+		host: smtp.host ?? Config.email.smtp?.host ?? "",
 		port: smtp.port ?? Config.email.smtp?.port ?? 587,
-		username: smtp.username ?? Config.email.smtp?.username ?? '',
-		password: smtp.password ?? Config.email.smtp?.password ?? '',
+		username: smtp.username ?? Config.email.smtp?.username ?? "",
+		password: smtp.password ?? Config.email.smtp?.password ?? "",
 		tlsMode: storedSmtpTlsMode(smtp) ?? Config.email.smtp?.tlsMode ?? null,
 	};
 }
 
 function describeIncompleteSmtpConfig(smtp: EffectiveSmtpConfig): string | null {
-	if (!smtp.host.trim()) return 'No SMTP host is configured';
-	if (!smtp.port) return 'No SMTP port is configured';
-	if (!smtp.username.trim() || !smtp.password.trim()) return 'The SMTP username and password are both required';
+	if (!smtp.host.trim()) return "No SMTP host is configured";
+	if (!smtp.port) return "No SMTP port is configured";
+	if (!smtp.username.trim() || !smtp.password.trim()) return "The SMTP username and password are both required";
 	return null;
 }
 
-function hasCompleteSmtpConfig(config: APIConfig['email']): boolean {
-	if (config.provider !== 'smtp' || !config.smtp) return false;
+function hasCompleteSmtpConfig(config: APIConfig["email"]): boolean {
+	if (config.provider !== "smtp" || !config.smtp) return false;
 	return Boolean(config.fromEmail.trim()) && describeIncompleteSmtpConfig(config.smtp) === null;
 }
 
@@ -1036,20 +1091,20 @@ const StoredRegistrationConfigSchema = InstanceRegistrationSchema.extend({
 function decodeRegistrationConfig(value: unknown): InstanceRegistrationConfig {
 	const input =
 		isJsonRecord(value) &&
-		!Object.hasOwn(value, 'admin_registration_urls_enabled') &&
-		Object.hasOwn(value, 'adminRegistrationUrlsEnabled')
-			? {...value, admin_registration_urls_enabled: value.adminRegistrationUrlsEnabled}
+		!Object.hasOwn(value, "admin_registration_urls_enabled") &&
+		Object.hasOwn(value, "adminRegistrationUrlsEnabled")
+			? { ...value, admin_registration_urls_enabled: value.adminRegistrationUrlsEnabled }
 			: value;
-	return validateStoredConfig(StoredRegistrationConfigSchema, input, 'registration');
+	return validateStoredConfig(StoredRegistrationConfigSchema, input, "registration");
 }
 
 function parseStoredRegistrationConfig(raw: string | null): InstanceRegistrationConfig {
-	return decodeRegistrationConfig(parseStoredConfigValue(raw, 'registration'));
+	return decodeRegistrationConfig(parseStoredConfigValue(raw, "registration"));
 }
 
 const RegistrationUrlSchema = InstanceConfigResponse.shape.registration.shape.urls.element;
 const StoredRegistrationTimestampSchema = z.iso
-	.datetime({offset: true})
+	.datetime({ offset: true })
 	.refine((value) => value === value.trim() && Number.isFinite(Date.parse(value)))
 	.transform((value): string => new Date(value).toISOString())
 	.pipe(RegistrationUrlSchema.shape.created_at);
@@ -1099,7 +1154,7 @@ function isRegistrationUrlUsable(registrationUrl: InstanceRegistrationUrl, now: 
 }
 
 function redactRegistrationUrl(registrationUrl: InstanceRegistrationUrl): InstanceRegistrationUrlPublic {
-	const {code_hash: _codeHash, ...redacted} = registrationUrl;
+	const { code_hash: _codeHash, ...redacted } = registrationUrl;
 	return redacted;
 }
 
@@ -1111,6 +1166,9 @@ interface InstanceSsoFlags {
 
 export interface InstanceSsoConfig extends InstanceSsoFlags {
 	displayName: string | null;
+	buttonLabel: string | null;
+	groupsClaim: string;
+	groupRoleMappings: Array<{ group: string; role_id: string }>;
 	issuer: string | null;
 	authorizationUrl: string | null;
 	tokenUrl: string | null;
@@ -1128,26 +1186,26 @@ const MAX_SSO_ALLOWED_DOMAINS = 100;
 
 function readStoredSsoBoolean(
 	configs: ReadonlyMap<string, string>,
-	key: 'sso_enabled' | 'sso_enforced' | 'sso_auto_provision',
+	key: "sso_enabled" | "sso_enforced" | "sso_auto_provision",
 	fallback: boolean,
-	options?: {invalidFallback?: boolean; log?: boolean},
+	options?: { invalidFallback?: boolean; log?: boolean },
 ): boolean {
 	const value = configs.get(key);
 	if (value === undefined) return fallback;
-	if (value === 'true') return true;
-	if (value === 'false') return false;
+	if (value === "true") return true;
+	if (value === "false") return false;
 	if (options?.log) {
-		Logger.warn({key}, 'Invalid stored SSO flag, falling back to its default');
+		Logger.warn({ key }, "Invalid stored SSO flag, falling back to its default");
 	}
 	return options?.invalidFallback ?? fallback;
 }
 
 function readStoredSsoFlags(configs: ReadonlyMap<string, string>, log = false): InstanceSsoFlags {
-	const enabled = readStoredSsoBoolean(configs, 'sso_enabled', false, {log});
+	const enabled = readStoredSsoBoolean(configs, "sso_enabled", false, { log });
 	return {
 		enabled,
-		enforced: readStoredSsoBoolean(configs, 'sso_enforced', enabled, {invalidFallback: false, log}),
-		autoProvision: readStoredSsoBoolean(configs, 'sso_auto_provision', true, {log}),
+		enforced: readStoredSsoBoolean(configs, "sso_enforced", enabled, { invalidFallback: false, log }),
+		autoProvision: readStoredSsoBoolean(configs, "sso_auto_provision", true, { log }),
 	};
 }
 
@@ -1159,7 +1217,7 @@ function parseStoredSsoAllowedEmailDomains(raw: string | undefined, log = false)
 	} catch {
 		value = null;
 	}
-	const entries: ReadonlyArray<unknown> = Array.isArray(value) ? value : raw.split(',');
+	const entries: ReadonlyArray<unknown> = Array.isArray(value) ? value : raw.split(",");
 	const domains = new Set<string>();
 	const unusable = new Set<string>();
 	for (const entry of entries) {
@@ -1175,27 +1233,50 @@ function parseStoredSsoAllowedEmailDomains(raw: string | undefined, log = false)
 	if (domains.size === 0 && unusable.size > 0) {
 		if (log) {
 			Logger.error(
-				{unusable: unusable.size},
-				'Every stored SSO allowed email domain is invalid, keeping them so the allowlist still matches nothing',
+				{ unusable: unusable.size },
+				"Every stored SSO allowed email domain is invalid, keeping them so the allowlist still matches nothing",
 			);
 		}
 		return Array.from(unusable).slice(0, MAX_SSO_ALLOWED_DOMAINS);
 	}
 	if (log && unusable.size > 0) {
-		Logger.warn({dropped: unusable.size}, 'Dropped invalid stored SSO allowed email domains');
+		Logger.warn({ dropped: unusable.size }, "Dropped invalid stored SSO allowed email domains");
 	}
 	if (log && domains.size > MAX_SSO_ALLOWED_DOMAINS) {
 		Logger.warn(
-			{dropped: domains.size - MAX_SSO_ALLOWED_DOMAINS},
-			'Truncated the stored SSO allowed email domain list to its maximum length',
+			{ dropped: domains.size - MAX_SSO_ALLOWED_DOMAINS },
+			"Truncated the stored SSO allowed email domain list to its maximum length",
 		);
 	}
 	return Array.from(domains).slice(0, MAX_SSO_ALLOWED_DOMAINS);
 }
 
+function parseStoredSsoGroupRoleMappings(raw: string | undefined): Array<{ group: string; role_id: string }> {
+	if (!raw) return [];
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(raw);
+	} catch {
+		return [];
+	}
+	if (!Array.isArray(parsed)) return [];
+	const groups = new Set<string>();
+	const mappings: Array<{ group: string; role_id: string }> = [];
+	for (const entry of parsed) {
+		if (!isJsonRecord(entry)) continue;
+		const group = typeof entry["group"] === "string" ? entry["group"].trim() : "";
+		const roleId = typeof entry["role_id"] === "string" ? entry["role_id"].trim() : "";
+		if (group.length === 0 || group.length > 128 || !/^\d{1,20}$/.test(roleId) || groups.has(group)) continue;
+		groups.add(group);
+		mappings.push({ group, role_id: roleId });
+		if (mappings.length === 100) break;
+	}
+	return mappings;
+}
+
 function readStoredSsoConfig(
 	configs: ReadonlyMap<string, string>,
-	options?: {includeSecret?: boolean},
+	options?: { includeSecret?: boolean },
 ): InstanceSsoConfig {
 	const flags = readStoredSsoFlags(configs);
 	const read = (key: string): string | null => {
@@ -1204,20 +1285,23 @@ function readStoredSsoConfig(
 		const trimmed = v.trim();
 		return trimmed.length === 0 ? null : trimmed;
 	};
-	const allowedDomains = parseStoredSsoAllowedEmailDomains(configs.get('sso_allowed_domains'));
-	const clientSecret = read('sso_client_secret');
+	const allowedDomains = parseStoredSsoAllowedEmailDomains(configs.get("sso_allowed_domains"));
+	const clientSecret = read("sso_client_secret");
 	return {
 		...flags,
-		displayName: read('sso_display_name'),
-		issuer: read('sso_issuer'),
-		authorizationUrl: read('sso_authorization_url'),
-		tokenUrl: read('sso_token_url'),
-		userInfoUrl: read('sso_userinfo_url'),
-		jwksUrl: read('sso_jwks_url'),
-		clientId: read('sso_client_id'),
+		displayName: read("sso_display_name"),
+		buttonLabel: read("sso_button_label"),
+		groupsClaim: read("sso_groups_claim") ?? "groups",
+		groupRoleMappings: parseStoredSsoGroupRoleMappings(configs.get("sso_group_role_mappings")),
+		issuer: read("sso_issuer"),
+		authorizationUrl: read("sso_authorization_url"),
+		tokenUrl: read("sso_token_url"),
+		userInfoUrl: read("sso_userinfo_url"),
+		jwksUrl: read("sso_jwks_url"),
+		clientId: read("sso_client_id"),
 		clientSecret: options?.includeSecret ? clientSecret : undefined,
 		clientSecretSet: Boolean(clientSecret),
-		scope: read('sso_scope'),
+		scope: read("sso_scope"),
 		allowedEmailDomains: allowedDomains,
 		redirectUri: null,
 	};
@@ -1230,7 +1314,7 @@ interface SsoRowWrite {
 }
 
 function ssoRow<T>(key: string, value: T | undefined, current: T, format: (value: T) => string): SsoRowWrite {
-	return {key, value: value === undefined ? undefined : format(value), unset: format(current)};
+	return { key, value: value === undefined ? undefined : format(value), unset: format(current) };
 }
 
 function nextSsoRowValue(row: SsoRowWrite, raw: string | null): string | null {
@@ -1239,11 +1323,11 @@ function nextSsoRowValue(row: SsoRowWrite, raw: string | null): string | null {
 }
 
 function formatSsoBoolean(value: boolean): string {
-	return value ? 'true' : 'false';
+	return value ? "true" : "false";
 }
 
 function formatSsoString(value: string | null): string {
-	return value ?? '';
+	return value ?? "";
 }
 
 function formatSsoDomains(value: Array<string>): string {
@@ -1257,7 +1341,7 @@ function normalizeSsoAllowedEmailDomainsForWrite(domains: Array<string>, enabled
 		if (enabled) {
 			throw error;
 		}
-		Logger.warn({error}, 'Clearing invalid SSO allowed domain config while SSO is disabled');
+		Logger.warn({ error }, "Clearing invalid SSO allowed domain config while SSO is disabled");
 		return [];
 	}
 }
@@ -1323,8 +1407,8 @@ export class InstanceConfigRepository {
 				cache.update(key, value);
 			}),
 		);
-		const errors: Array<unknown> = results.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
-		if (results.some((result) => result.status === 'fulfilled')) {
+		const errors: Array<unknown> = results.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
+		if (results.some((result) => result.status === "fulfilled")) {
 			try {
 				await this.publishRefresh(cache.sourceId);
 			} catch (error) {
@@ -1332,7 +1416,7 @@ export class InstanceConfigRepository {
 			}
 		}
 		if (errors.length === 1) throw errors[0];
-		if (errors.length > 1) throw new AggregateError(errors, 'Failed to write or publish instance config');
+		if (errors.length > 1) throw new AggregateError(errors, "Failed to write or publish instance config");
 	}
 
 	private async writeConfig(key: string, value: string): Promise<void> {
@@ -1347,9 +1431,9 @@ export class InstanceConfigRepository {
 
 	private async updateStoredConfig<T>(key: string, next: (raw: string | null) => T): Promise<T> {
 		const cache = this.configCache;
-		const {result} = await this.compareAndSetStoredValue(cache, key, (raw) => {
+		const { result } = await this.compareAndSetStoredValue(cache, key, (raw) => {
 			const config = next(raw);
-			return {value: JSON.stringify(config), result: config};
+			return { value: JSON.stringify(config), result: config };
 		});
 		await this.publishRefresh(cache.sourceId);
 		return result;
@@ -1359,22 +1443,22 @@ export class InstanceConfigRepository {
 		cache: InstanceConfigCache,
 		key: string,
 		next: (raw: string | null) => StoredValueUpdate<T>,
-	): Promise<{result: T; written: boolean}> {
+	): Promise<{ result: T; written: boolean }> {
 		await cache.getSnapshot();
 		for (let attempt = 0; attempt < INSTANCE_CONFIG_WRITE_ATTEMPTS; attempt++) {
 			cache.assertActive();
 			const current = await this.fetchConfigForWrite(key);
 			cache.assertActive();
-			const {value, result} = next(current);
-			if (value === null) return {result, written: false};
+			const { value, result } = next(current);
+			if (value === null) return { result, written: false };
 			if (await executeConditional(this.compareAndSetConfig(key, current, value))) {
 				cache.update(key, value);
-				return {result, written: true};
+				return { result, written: true };
 			}
 		}
 		Logger.error(
-			{key, attempts: INSTANCE_CONFIG_WRITE_ATTEMPTS},
-			'Instance config write lost to a concurrent write on every attempt',
+			{ key, attempts: INSTANCE_CONFIG_WRITE_ATTEMPTS },
+			"Instance config write lost to a concurrent write on every attempt",
 		);
 		throw new InstanceConfigWriteConflictError(key);
 	}
@@ -1382,22 +1466,22 @@ export class InstanceConfigRepository {
 	private compareAndSetConfig(key: string, current: string | null, value: string): PreparedQuery {
 		const updatedAt = new Date();
 		if (current === null) {
-			return InstanceConfiguration.insertIfNotExists({key, value, updated_at: updatedAt});
+			return InstanceConfiguration.insertIfNotExists({ key, value, updated_at: updatedAt });
 		}
 		return InstanceConfiguration.conditionalPatchByPk(
-			{key},
-			{value: Db.set(value), updated_at: Db.set(updatedAt)},
-			{value: current},
+			{ key },
+			{ value: Db.set(value), updated_at: Db.set(updatedAt) },
+			{ value: current },
 		);
 	}
 
 	private async fetchConfigForWrite(key: string): Promise<string | null> {
-		const [row] = await fetchMany<InstanceConfigurationRow>(FETCH_CONFIG_QUERY, {key}, {consistency: 'serial'});
+		const [row] = await fetchMany<InstanceConfigurationRow>(FETCH_CONFIG_QUERY, { key }, { consistency: "serial" });
 		return row?.value ?? null;
 	}
 
 	private async fetchConfigFromDatabase(key: string): Promise<string | null> {
-		const row = await fetchOne<InstanceConfigurationRow>(FETCH_CONFIG_QUERY, {key});
+		const row = await fetchOne<InstanceConfigurationRow>(FETCH_CONFIG_QUERY, { key });
 		return row?.value ?? null;
 	}
 
@@ -1413,7 +1497,7 @@ export class InstanceConfigRepository {
 	}
 
 	private syncConfigCaches(snapshot: ReadonlyMap<string, string>): void {
-		checkStoredConfig('gateway rollout', () =>
+		checkStoredConfig("gateway rollout", () =>
 			parseStoredGatewayRolloutConfig(snapshot.get(GATEWAY_ROLLOUT_CONFIG_KEY) ?? null),
 		);
 		parseStoredPushRelayConfig(snapshot.get(PUSH_RELAY_CONFIG_KEY) ?? null);
@@ -1423,31 +1507,32 @@ export class InstanceConfigRepository {
 		syncChannelThreadsConfig(snapshot.get(CHANNEL_THREADS_CONFIG_KEY) ?? null, parseStoredChannelThreadsConfig);
 		parseStoredExperimentDeliveryConfig(snapshot.get(EXPERIMENT_DELIVERY_CONFIG_KEY) ?? null);
 		parseStoredInstancePolicyConfig(snapshot.get(INSTANCE_POLICY_CONFIG_KEY) ?? null);
-		checkStoredConfig('registration', () =>
+		checkStoredConfig("registration", () =>
 			parseStoredRegistrationConfig(snapshot.get(REGISTRATION_CONFIG_KEY) ?? null),
 		);
-		checkStoredConfig('registration URLs', () =>
+		checkStoredConfig("accounts", () => parseStoredInstanceAccountsConfig(snapshot.get(ACCOUNTS_CONFIG_KEY) ?? null));
+		checkStoredConfig("registration URLs", () =>
 			parseStoredCollection(
 				StoredRegistrationUrlSchema,
 				snapshot.get(REGISTRATION_URLS_KEY) ?? null,
-				'registration URLs',
+				"registration URLs",
 			),
 		);
-		checkStoredConfig('pending registrations', () =>
+		checkStoredConfig("pending registrations", () =>
 			parseStoredCollection(
 				StoredPendingRegistrationSchema,
 				snapshot.get(REGISTRATION_PENDING_APPROVALS_KEY) ?? null,
-				'pending registrations',
+				"pending registrations",
 			),
 		);
-		checkStoredConfig('SSO flags', () => readStoredSsoFlags(snapshot, true));
-		checkStoredConfig('SSO allowed domains', () =>
-			parseStoredSsoAllowedEmailDomains(snapshot.get('sso_allowed_domains'), true),
+		checkStoredConfig("SSO flags", () => readStoredSsoFlags(snapshot, true));
+		checkStoredConfig("SSO allowed domains", () =>
+			parseStoredSsoAllowedEmailDomains(snapshot.get("sso_allowed_domains"), true),
 		);
-		checkStoredConfig('integrations', () =>
+		checkStoredConfig("integrations", () =>
 			parseStoredInstanceIntegrationsConfig(snapshot.get(INSTANCE_INTEGRATIONS_CONFIG_KEY) ?? null),
 		);
-		checkStoredConfig('media', () => parseStoredInstanceMediaConfig(snapshot.get(INSTANCE_MEDIA_CONFIG_KEY) ?? null));
+		checkStoredConfig("media", () => parseStoredInstanceMediaConfig(snapshot.get(INSTANCE_MEDIA_CONFIG_KEY) ?? null));
 		setStoredBillingConfig(parseStoredInstanceBillingConfig(snapshot.get(INSTANCE_BILLING_CONFIG_KEY) ?? null));
 		const appPublic = parseStoredAppPublicConfig(snapshot.get(APP_PUBLIC_CONFIG_KEY) ?? null);
 		setCachedDateOfBirthCollection(appPublic.registration.collect_date_of_birth);
@@ -1462,7 +1547,7 @@ export class InstanceConfigRepository {
 		}
 		await this.kvClient.publish(
 			INSTANCE_CONFIG_REFRESH_CHANNEL,
-			JSON.stringify({source_id: sourceId, type: 'refresh'}),
+			JSON.stringify({ source_id: sourceId, type: "refresh" }),
 		);
 	}
 
@@ -1476,25 +1561,25 @@ export class InstanceConfigRepository {
 		const shutdown = this.shutdown();
 		this.configCache = this.createConfigCache(shutdown);
 		void shutdown.catch((error) => {
-			Logger.error({error}, 'Failed to clear instance config cache');
+			Logger.error({ error }, "Failed to clear instance config cache");
 		});
 	}
 
 	async isAdminBootstrapped(): Promise<boolean> {
-		return (await this.getConfig(ADMIN_BOOTSTRAP_KEY)) === 'true';
+		return (await this.getConfig(ADMIN_BOOTSTRAP_KEY)) === "true";
 	}
 
 	async confirmAdminBootstrapped(): Promise<boolean> {
 		const cache = this.configCache;
-		const stored = (await this.fetchConfigFromDatabase(ADMIN_BOOTSTRAP_KEY)) === 'true';
-		if (stored !== (await this.isAdminBootstrapped())) cache.update(ADMIN_BOOTSTRAP_KEY, stored ? 'true' : 'false');
+		const stored = (await this.fetchConfigFromDatabase(ADMIN_BOOTSTRAP_KEY)) === "true";
+		if (stored !== (await this.isAdminBootstrapped())) cache.update(ADMIN_BOOTSTRAP_KEY, stored ? "true" : "false");
 		return stored;
 	}
 
 	async claimAdminBootstrap(userId: UserID | null = null): Promise<boolean> {
 		const cache = this.configCache;
-		const {written} = await this.compareAndSetStoredValue(cache, ADMIN_BOOTSTRAP_KEY, (raw) => ({
-			value: raw === 'true' ? null : 'true',
+		const { written } = await this.compareAndSetStoredValue(cache, ADMIN_BOOTSTRAP_KEY, (raw) => ({
+			value: raw === "true" ? null : "true",
 			result: undefined,
 		}));
 		if (!written) return false;
@@ -1504,14 +1589,14 @@ export class InstanceConfigRepository {
 	}
 
 	private async recordAdminBootstrapClaimant(cache: InstanceConfigCache, userId: UserID | null): Promise<void> {
-		const claimant = userId?.toString() ?? '';
+		const claimant = userId?.toString() ?? "";
 		try {
 			await this.compareAndSetStoredValue(cache, ADMIN_BOOTSTRAP_USER_ID_KEY, (raw) => ({
-				value: (raw ?? '') === claimant ? null : claimant,
+				value: (raw ?? "") === claimant ? null : claimant,
 				result: undefined,
 			}));
 		} catch (error) {
-			Logger.error({error}, 'Could not record which account claimed the admin bootstrap');
+			Logger.error({ error }, "Could not record which account claimed the admin bootstrap");
 		}
 	}
 
@@ -1520,14 +1605,14 @@ export class InstanceConfigRepository {
 			this.fetchConfigFromDatabase(ADMIN_BOOTSTRAP_KEY),
 			this.fetchConfigFromDatabase(ADMIN_BOOTSTRAP_USER_ID_KEY),
 		]);
-		if (bootstrapped !== 'true' || !claimant || !/^\d+$/.test(claimant)) return null;
+		if (bootstrapped !== "true" || !claimant || !/^\d+$/.test(claimant)) return null;
 		return createUserID(BigInt(claimant));
 	}
 
 	async releaseAdminBootstrap(): Promise<void> {
 		const cache = this.configCache;
-		const {written} = await this.compareAndSetStoredValue(cache, ADMIN_BOOTSTRAP_KEY, (raw) => ({
-			value: raw === 'true' ? 'false' : null,
+		const { written } = await this.compareAndSetStoredValue(cache, ADMIN_BOOTSTRAP_KEY, (raw) => ({
+			value: raw === "true" ? "false" : null,
 			result: undefined,
 		}));
 		if (written) await this.publishAdminBootstrapRefresh(cache.sourceId);
@@ -1538,8 +1623,8 @@ export class InstanceConfigRepository {
 			await this.publishRefresh(sourceId);
 		} catch (error) {
 			Logger.error(
-				{error},
-				'Could not publish the admin bootstrap change. Other API processes see it after the next instance config change or a restart',
+				{ error },
+				"Could not publish the admin bootstrap change. Other API processes see it after the next instance config change or a restart",
 			);
 		}
 	}
@@ -1554,7 +1639,7 @@ export class InstanceConfigRepository {
 
 	async createSetupTokenIfAbsent(): Promise<string | null> {
 		const token = randomBase64Url(32);
-		const {written} = await this.compareAndSetStoredValue(this.configCache, SETUP_TOKEN_HASH_KEY, (raw) => ({
+		const { written } = await this.compareAndSetStoredValue(this.configCache, SETUP_TOKEN_HASH_KEY, (raw) => ({
 			value: raw ? null : sha256Hex(token),
 			result: undefined,
 		}));
@@ -1570,7 +1655,7 @@ export class InstanceConfigRepository {
 
 	async burnSetupToken(): Promise<void> {
 		await this.compareAndSetStoredValue(this.configCache, SETUP_TOKEN_HASH_KEY, (raw) => ({
-			value: raw ? '' : null,
+			value: raw ? "" : null,
 			result: undefined,
 		}));
 	}
@@ -1597,7 +1682,7 @@ export class InstanceConfigRepository {
 	async isAccountIdentityLocked(): Promise<boolean> {
 		if (!Config.instance.selfHosted) return true;
 		if (Config.instance.setup.configured) return true;
-		if (readStoredAccountIdentitySource(await this.getConfig(ACCOUNT_IDENTITY_CONFIG_KEY)) === 'existing_instance') {
+		if (readStoredAccountIdentitySource(await this.getConfig(ACCOUNT_IDENTITY_CONFIG_KEY)) === "existing_instance") {
 			return true;
 		}
 		const appPublic = await this.getAppPublicConfig();
@@ -1612,7 +1697,7 @@ export class InstanceConfigRepository {
 		tagStyle: TagStyle = TagStyles.NONE,
 	): Promise<void> {
 		if (!Config.instance.selfHosted) {
-			throw new Error('The account identity mode is fixed on the hosted service');
+			throw new Error("The account identity mode is fixed on the hosted service");
 		}
 		const identity: StoredAccountIdentity = {
 			mode,
@@ -1620,7 +1705,7 @@ export class InstanceConfigRepository {
 		};
 		const value = serialiseAccountIdentity(identity, source);
 		const cache = this.configCache;
-		await this.compareAndSetStoredValue(cache, ACCOUNT_IDENTITY_CONFIG_KEY, () => ({value, result: undefined}));
+		await this.compareAndSetStoredValue(cache, ACCOUNT_IDENTITY_CONFIG_KEY, () => ({ value, result: undefined }));
 		setCachedAccountIdentity(identity);
 		await this.publishRefresh(cache.sourceId);
 	}
@@ -1638,7 +1723,7 @@ export class InstanceConfigRepository {
 				: AccountIdentityModes.USERNAME;
 			const mode = existing ? AccountIdentityModes.EMAIL : (Config.instance.accountIdentity ?? defaultMode);
 			if (!existing && mode === AccountIdentityModes.USERNAME && Config.instance.tagStyle === TagStyles.RANDOM) {
-				Logger.warn('SIDRA_TAG_STYLE=random only applies to email sign-in, username sign-in always uses no tags');
+				Logger.warn("SIDRA_TAG_STYLE=random only applies to email sign-in, username sign-in always uses no tags");
 			}
 			identity = {
 				mode,
@@ -1648,14 +1733,14 @@ export class InstanceConfigRepository {
 						? TagStyles.NONE
 						: (Config.instance.tagStyle ?? TagStyles.NONE),
 			};
-			source = existing ? 'existing_instance' : 'new_instance';
+			source = existing ? "existing_instance" : "new_instance";
 		} catch (error) {
-			Logger.error({error}, 'Could not decide the account identity mode, leaving it on email until the next boot');
+			Logger.error({ error }, "Could not decide the account identity mode, leaving it on email until the next boot");
 			return;
 		}
 		const value = serialiseAccountIdentity(identity, source);
 		try {
-			const {written} = await this.compareAndSetStoredValue(cache, ACCOUNT_IDENTITY_CONFIG_KEY, (raw) => ({
+			const { written } = await this.compareAndSetStoredValue(cache, ACCOUNT_IDENTITY_CONFIG_KEY, (raw) => ({
 				value: raw === null ? value : null,
 				result: undefined,
 			}));
@@ -1666,10 +1751,10 @@ export class InstanceConfigRepository {
 				return;
 			}
 			setCachedAccountIdentity(identity);
-			Logger.info({mode: identity.mode, tag_style: identity.tagStyle, source}, 'Stamped the account identity mode');
+			Logger.info({ mode: identity.mode, tag_style: identity.tagStyle, source }, "Stamped the account identity mode");
 			await this.publishRefresh(cache.sourceId);
 		} catch (error) {
-			Logger.error({error}, 'Could not store the account identity mode, leaving it on email until the next boot');
+			Logger.error({ error }, "Could not store the account identity mode, leaving it on email until the next boot");
 		}
 	}
 
@@ -1679,8 +1764,8 @@ export class InstanceConfigRepository {
 			this.fetchConfigFromDatabase(ADMIN_BOOTSTRAP_KEY),
 			this.fetchConfigFromDatabase(APP_PUBLIC_CONFIG_KEY),
 		]);
-		if (adminBootstrapped === 'true') return true;
-		const appPublic = parseStoredConfigValue(appPublicRaw, 'app public');
+		if (adminBootstrapped === "true") return true;
+		const appPublic = parseStoredConfigValue(appPublicRaw, "app public");
 		const setupConfigured = isJsonRecord(appPublic) && isJsonRecord(appPublic.setup) && appPublic.setup.configured;
 		if (setupConfigured === true) return true;
 		return await this.hasAnyUser();
@@ -1690,13 +1775,13 @@ export class InstanceConfigRepository {
 		if (Config.email.enabled) return true;
 		const integrations = parseStoredConfigValue(
 			await this.fetchConfigFromDatabase(INSTANCE_INTEGRATIONS_CONFIG_KEY),
-			'integrations',
+			"integrations",
 		);
 		return isJsonRecord(integrations) && isJsonRecord(integrations.email) && integrations.email.enabled === true;
 	}
 
 	private async hasAnyUser(): Promise<boolean> {
-		const rows = await fetchMany<{user_id: bigint}>(FETCH_ANY_USER_QUERY, {});
+		const rows = await fetchMany<{ user_id: bigint }>(FETCH_ANY_USER_QUERY, {});
 		return rows.length > 0;
 	}
 
@@ -1725,7 +1810,7 @@ export class InstanceConfigRepository {
 	updatePushRelayConfig(update: (current: PushRelayConfig) => PushRelayConfig): Promise<LegacyPushServiceDeliveryWire> {
 		return this.updateStoredConfig(PUSH_RELAY_CONFIG_KEY, (raw) => {
 			const current = parseStoredPushRelayConfig(raw);
-			const next = validateStoredConfig(PushRelayConfigSchema, update(toPushRelayConfig(current)), 'push relay');
+			const next = validateStoredConfig(PushRelayConfigSchema, update(toPushRelayConfig(current)), "push relay");
 			return toLegacyPushServiceDeliveryWire(next, current.config_version + 1);
 		});
 	}
@@ -1746,7 +1831,7 @@ export class InstanceConfigRepository {
 			validateStoredConfig(
 				DomainMigrationConfigSchema,
 				update(parseStoredDomainMigrationConfig(raw)),
-				'domain migration',
+				"domain migration",
 			),
 		);
 	}
@@ -1762,7 +1847,7 @@ export class InstanceConfigRepository {
 
 	updateVoiceP2pConfig(update: (current: VoiceP2pConfig) => VoiceP2pConfig): Promise<VoiceP2pConfig> {
 		return this.updateStoredConfig(VOICE_P2P_CONFIG_KEY, (raw) =>
-			validateStoredConfig(VoiceP2pConfigSchema, update(parseStoredVoiceP2pConfig(raw)), 'voice p2p'),
+			validateStoredConfig(VoiceP2pConfigSchema, update(parseStoredVoiceP2pConfig(raw)), "voice p2p"),
 		);
 	}
 
@@ -1773,7 +1858,7 @@ export class InstanceConfigRepository {
 
 	updateCaptchaConfig(patch: CaptchaConfigUpdateRequest): Promise<CaptchaConfig> {
 		return this.updateStoredConfig(CAPTCHA_CONFIG_KEY, (raw) =>
-			validateStoredConfig(CaptchaConfigSchema, {...parseStoredCaptchaConfig(raw), ...patch}, 'captcha'),
+			validateStoredConfig(CaptchaConfigSchema, { ...parseStoredCaptchaConfig(raw), ...patch }, "captcha"),
 		);
 	}
 
@@ -1798,7 +1883,7 @@ export class InstanceConfigRepository {
 			validateStoredConfig(
 				ExperimentDeliveryConfigSchema,
 				update(parseStoredExperimentDeliveryConfig(raw)),
-				'experiment delivery',
+				"experiment delivery",
 			),
 		);
 	}
@@ -1834,16 +1919,16 @@ export class InstanceConfigRepository {
 
 	async setAppPublicConfig(config: {
 		branding?: InstanceBrandingPatch;
-		setup?: Partial<InstanceAppPublicConfig['setup']>;
-		legal?: Partial<InstanceAppPublicConfig['legal']>;
-		registration?: Partial<InstanceAppPublicConfig['registration']>;
+		setup?: Partial<InstanceAppPublicConfig["setup"]>;
+		legal?: Partial<InstanceAppPublicConfig["legal"]>;
+		registration?: Partial<InstanceAppPublicConfig["registration"]>;
 	}): Promise<InstanceAppPublicConfig> {
 		const cache = this.configCache;
-		const {result: next} = await this.compareAndSetStoredValue(cache, APP_PUBLIC_CONFIG_KEY, (raw) => {
+		const { result: next } = await this.compareAndSetStoredValue(cache, APP_PUBLIC_CONFIG_KEY, (raw) => {
 			const stored = salvageStoredConfig(
 				StoredInstanceAppPublicSchema,
-				readStoredConfigValue(raw, 'app public'),
-				'app public',
+				readStoredConfigValue(raw, "app public"),
+				"app public",
 			);
 			const current = buildAppPublicConfig(stored);
 			const premiumProductName =
@@ -1871,9 +1956,9 @@ export class InstanceConfigRepository {
 						...(config.registration ?? {}),
 					},
 				},
-				'app public',
+				"app public",
 			);
-			return {value: JSON.stringify(merged), result: resolveAppPublicConfig(buildAppPublicConfig(merged))};
+			return { value: JSON.stringify(merged), result: resolveAppPublicConfig(buildAppPublicConfig(merged)) };
 		});
 		await this.publishRefresh(cache.sourceId);
 		setCachedDateOfBirthCollection(next.registration.collect_date_of_birth);
@@ -1890,15 +1975,15 @@ export class InstanceConfigRepository {
 		if (raw === null) return 0;
 		const stored = salvageStoredConfig(
 			StoredInstanceAppPublicSchema,
-			readStoredConfigValue(raw, 'app public'),
-			'app public',
+			readStoredConfigValue(raw, "app public"),
+			"app public",
 		);
 		const rewrites = new Map<string, string>();
 		for (const field of BRANDING_ASSET_FIELDS) {
 			const value = stored.branding?.[field];
-			if (typeof value !== 'string' || isBrandingAssetReference(value) || rewrites.has(value)) continue;
+			if (typeof value !== "string" || isBrandingAssetReference(value) || rewrites.has(value)) continue;
 			const reference = toStoredBrandingAsset(value, Config.endpoints.media);
-			if (reference !== value && typeof reference === 'string') {
+			if (reference !== value && typeof reference === "string") {
 				rewrites.set(value, reference);
 				continue;
 			}
@@ -1913,23 +1998,23 @@ export class InstanceConfigRepository {
 			}
 		}
 		if (rewrites.size === 0) return 0;
-		const {result} = await this.compareAndSetStoredValue(cache, APP_PUBLIC_CONFIG_KEY, (current) => {
+		const { result } = await this.compareAndSetStoredValue(cache, APP_PUBLIC_CONFIG_KEY, (current) => {
 			const latest = salvageStoredConfig(
 				StoredInstanceAppPublicSchema,
-				readStoredConfigValue(current, 'app public'),
-				'app public',
+				readStoredConfigValue(current, "app public"),
+				"app public",
 			);
-			if (!latest.branding) return {value: null, result: 0};
+			if (!latest.branding) return { value: null, result: 0 };
 			let changed = 0;
 			const branding = mapBrandingAssets(latest.branding, (value) => {
-				const rewrite = typeof value === 'string' ? rewrites.get(value) : undefined;
+				const rewrite = typeof value === "string" ? rewrites.get(value) : undefined;
 				if (rewrite === undefined) return value;
 				changed++;
 				return rewrite;
 			});
-			if (changed === 0) return {value: null, result: 0};
-			const next = validateStoredConfig(StoredInstanceAppPublicSchema, {...latest, branding}, 'app public');
-			return {value: JSON.stringify(next), result: changed};
+			if (changed === 0) return { value: null, result: 0 };
+			const next = validateStoredConfig(StoredInstanceAppPublicSchema, { ...latest, branding }, "app public");
+			return { value: JSON.stringify(next), result: changed };
 		});
 		if (result > 0) {
 			await this.publishRefresh(cache.sourceId);
@@ -1940,6 +2025,46 @@ export class InstanceConfigRepository {
 	async getInstancePolicyConfig(): Promise<InstancePolicyConfig> {
 		const raw = await this.getConfig(INSTANCE_POLICY_CONFIG_KEY);
 		return parseStoredInstancePolicyConfig(raw);
+	}
+
+	async getAccountsConfig(): Promise<InstanceAccountsConfig> {
+		return parseStoredInstanceAccountsConfig(await this.getConfig(ACCOUNTS_CONFIG_KEY));
+	}
+
+	updateAccountsConfig(patch: Partial<InstanceAccountsConfig>): Promise<InstanceAccountsConfig> {
+		return this.updateStoredConfig(ACCOUNTS_CONFIG_KEY, (raw) => ({
+			...parseStoredInstanceAccountsConfig(raw),
+			...patch,
+		}));
+	}
+
+	async getInstanceNotice(): Promise<InstanceNotice | null> {
+		return parseStoredInstanceNotice(await this.getConfig(INSTANCE_NOTICE_KEY));
+	}
+
+	async getActiveInstanceNotice(now: Date = new Date()): Promise<InstanceNotice | null> {
+		const notice = await this.getInstanceNotice();
+		if (notice?.starts_at != null && Date.parse(notice.starts_at) > now.getTime()) return null;
+		if (notice?.ends_at != null && Date.parse(notice.ends_at) <= now.getTime()) return null;
+		return notice;
+	}
+
+	setInstanceNotice(notice: Omit<InstanceNotice, "id"> | null): Promise<InstanceNotice | null> {
+		return this.updateStoredConfig(INSTANCE_NOTICE_KEY, (raw) => {
+			const current = parseStoredInstanceNotice(raw);
+			if (notice === null) return null;
+			const unchanged =
+				current !== null &&
+				current.message === notice.message &&
+				current.url === notice.url &&
+				current.starts_at === notice.starts_at &&
+				current.ends_at === notice.ends_at;
+			return validateStoredConfig(
+				InstanceNoticeSchema,
+				{ ...notice, id: unchanged ? current.id : crypto.randomUUID() },
+				"instance notice",
+			);
+		});
 	}
 
 	async readStoredInstancePolicyConfig(): Promise<InstancePolicyConfig> {
@@ -1958,11 +2083,11 @@ export class InstanceConfigRepository {
 		plan: (current: InstancePolicyConfig) => Partial<InstancePolicyConfig>,
 	): Promise<InstancePolicyConfig> {
 		const cache = this.configCache;
-		const {result: next, written} = await this.compareAndSetStoredValue(cache, INSTANCE_POLICY_CONFIG_KEY, (raw) => {
+		const { result: next, written } = await this.compareAndSetStoredValue(cache, INSTANCE_POLICY_CONFIG_KEY, (raw) => {
 			const current = parseStoredInstancePolicyConfig(raw);
 			const patch = plan(current);
-			const config = decodeInstancePolicyConfig({...current, ...patch});
-			return {value: Object.keys(patch).length === 0 ? null : JSON.stringify(config), result: config};
+			const config = decodeInstancePolicyConfig({ ...current, ...patch });
+			return { value: Object.keys(patch).length === 0 ? null : JSON.stringify(config), result: config };
 		});
 		if (written) await this.publishRefresh(cache.sourceId);
 		return next;
@@ -1991,7 +2116,7 @@ export class InstanceConfigRepository {
 					smtp: {
 						...current.email.smtp,
 						...(config.email?.smtp ?? {}),
-						...(config.email?.smtp?.tls_mode === undefined ? {} : {secure: null}),
+						...(config.email?.smtp?.tls_mode === undefined ? {} : { secure: null }),
 					},
 				},
 				bluesky: {
@@ -2061,7 +2186,7 @@ export class InstanceConfigRepository {
 		const saved = (await this.getInstanceIntegrationsConfig()).email.smtp;
 		const current = resolveEffectiveSmtpConfig(saved);
 		if (Object.values(draft).every((value) => value === undefined)) {
-			return {smtp: current, problem: await this.getEmailSendBlocker()};
+			return { smtp: current, problem: await this.getEmailSendBlocker() };
 		}
 		const retargeted =
 			(draft.host != null && draft.host.toLowerCase() !== current.host.toLowerCase()) ||
@@ -2070,22 +2195,22 @@ export class InstanceConfigRepository {
 			host: draft.host ?? current.host,
 			port: draft.port ?? current.port,
 			username: draft.username ?? current.username,
-			password: draft.password ?? (retargeted ? '' : current.password),
+			password: draft.password ?? (retargeted ? "" : current.password),
 			tlsMode: draft.tls_mode === undefined ? current.tlsMode : (draft.tls_mode ?? Config.email.smtp?.tlsMode ?? null),
 		};
 		if (retargeted && !smtp.password) {
-			return {smtp, problem: 'Enter the SMTP password to test a different host or username'};
+			return { smtp, problem: "Enter the SMTP password to test a different host or username" };
 		}
-		return {smtp, problem: describeIncompleteSmtpConfig(smtp)};
+		return { smtp, problem: describeIncompleteSmtpConfig(smtp) };
 	}
 
-	private async resolveEmailConfig(): Promise<{email: APIConfig['email']; usernameMode: boolean}> {
+	private async resolveEmailConfig(): Promise<{ email: APIConfig["email"]; usernameMode: boolean }> {
 		const integrations = await this.getInstanceIntegrationsConfig();
 		const provider = integrations.email.provider ?? Config.email.provider;
 		const fromEmail = integrations.email.from_email ?? Config.email.fromEmail;
 		const fromName = integrations.email.from_name ?? Config.email.fromName;
-		const smtp = provider === 'smtp' ? resolveEffectiveSmtpConfig(integrations.email.smtp) : undefined;
-		const email: APIConfig['email'] = {
+		const smtp = provider === "smtp" ? resolveEffectiveSmtpConfig(integrations.email.smtp) : undefined;
+		const email: APIConfig["email"] = {
 			...Config.email,
 			enabled: integrations.email.enabled ?? Config.email.enabled,
 			provider,
@@ -2094,20 +2219,20 @@ export class InstanceConfigRepository {
 			smtp,
 		};
 		const usernameMode = (await this.getAccountIdentityMode()) === AccountIdentityModes.USERNAME;
-		return {email, usernameMode};
+		return { email, usernameMode };
 	}
 
 	private async getEmailSendBlocker(): Promise<string | null> {
-		const {email, usernameMode} = await this.resolveEmailConfig();
-		if (usernameMode) return 'Email is off while accounts sign in with usernames';
-		if (!email.enabled) return 'Email is turned off';
-		if (email.provider !== 'smtp' || !email.smtp) return 'The email provider is not SMTP';
-		if (!email.fromEmail.trim()) return 'No from address is set';
+		const { email, usernameMode } = await this.resolveEmailConfig();
+		if (usernameMode) return "Email is off while accounts sign in with usernames";
+		if (!email.enabled) return "Email is turned off";
+		if (email.provider !== "smtp" || !email.smtp) return "The email provider is not SMTP";
+		if (!email.fromEmail.trim()) return "No from address is set";
 		return describeIncompleteSmtpConfig(email.smtp);
 	}
 
-	async getEffectiveEmailConfig(): Promise<APIConfig['email']> {
-		const {email, usernameMode} = await this.resolveEmailConfig();
+	async getEffectiveEmailConfig(): Promise<APIConfig["email"]> {
+		const { email, usernameMode } = await this.resolveEmailConfig();
 		return {
 			...email,
 			enabled: !usernameMode && email.enabled && hasCompleteSmtpConfig(email),
@@ -2127,7 +2252,7 @@ export class InstanceConfigRepository {
 		const integrations = parseStoredInstanceIntegrationsConfig(raw);
 		const runtimeKeys = integrations.bluesky.keys.flatMap((key): Array<BlueskyOAuthKeyConfig> => {
 			if (!key.private_key) return [];
-			return [{kid: key.kid, private_key: key.private_key}];
+			return [{ kid: key.kid, private_key: key.private_key }];
 		});
 		const keys = runtimeKeys.length > 0 ? runtimeKeys : Config.auth.bluesky.keys;
 		const enabled = (integrations.bluesky.enabled ?? Config.auth.bluesky.enabled) && keys.length > 0;
@@ -2255,7 +2380,7 @@ export class InstanceConfigRepository {
 			billing_active: isBillingActive(effective),
 			stripe_serviceable: isStripeServiceable(effective),
 			catalog_mode: effective.catalogMode,
-			webhook_url: `${Config.endpoints.apiPublic.replace(/\/+$/, '')}/stripe/webhook`,
+			webhook_url: `${Config.endpoints.apiPublic.replace(/\/+$/, "")}/stripe/webhook`,
 		};
 	}
 
@@ -2265,6 +2390,8 @@ export class InstanceConfigRepository {
 			single_community: policy.single_community_enabled,
 			single_community_guild_id: policy.single_community_enabled ? policy.single_community_guild_id : null,
 			direct_messages_disabled: policy.direct_messages_disabled,
+			personal_notes_enabled: policy.personal_notes_enabled,
+			friends_disabled: policy.friends_disabled,
 			guild_create_access: policy.guild_create_access,
 		};
 	}
@@ -2305,7 +2432,7 @@ export class InstanceConfigRepository {
 
 	async getRegistrationUrls(): Promise<Array<InstanceRegistrationUrl>> {
 		const raw = await this.getConfig(REGISTRATION_URLS_KEY);
-		return parseStoredCollection(StoredRegistrationUrlSchema, raw, 'registration URLs');
+		return parseStoredCollection(StoredRegistrationUrlSchema, raw, "registration URLs");
 	}
 
 	async getRegistrationUrlsForAdmin(): Promise<Array<InstanceRegistrationUrlPublic>> {
@@ -2320,7 +2447,7 @@ export class InstanceConfigRepository {
 		expiresAt: Date | null;
 		maxUses: number | null;
 		approvalRequired: boolean;
-	}): Promise<{registrationUrl: InstanceRegistrationUrlPublic; code: string}> {
+	}): Promise<{ registrationUrl: InstanceRegistrationUrlPublic; code: string }> {
 		const id = crypto.randomUUID();
 		const code = id;
 		const registrationUrl: InstanceRegistrationUrl = {
@@ -2340,19 +2467,19 @@ export class InstanceConfigRepository {
 		await this.updateStoredConfig(REGISTRATION_URLS_KEY, (raw) =>
 			validateStoredCollection(
 				StoredRegistrationUrlSchema,
-				[registrationUrl, ...parseStoredCollection(StoredRegistrationUrlSchema, raw, 'registration URLs')],
-				'registration URLs',
+				[registrationUrl, ...parseStoredCollection(StoredRegistrationUrlSchema, raw, "registration URLs")],
+				"registration URLs",
 			),
 		);
-		return {registrationUrl: redactRegistrationUrl(registrationUrl), code};
+		return { registrationUrl: redactRegistrationUrl(registrationUrl), code };
 	}
 
 	async revokeRegistrationUrl(id: string): Promise<void> {
 		const now = new Date().toISOString();
 		await this.updateStoredConfig(REGISTRATION_URLS_KEY, (raw) =>
-			parseStoredCollection(StoredRegistrationUrlSchema, raw, 'registration URLs').map((registrationUrl) =>
+			parseStoredCollection(StoredRegistrationUrlSchema, raw, "registration URLs").map((registrationUrl) =>
 				registrationUrl.id === id && !registrationUrl.revoked_at
-					? {...registrationUrl, revoked_at: now}
+					? { ...registrationUrl, revoked_at: now }
 					: registrationUrl,
 			),
 		);
@@ -2374,19 +2501,19 @@ export class InstanceConfigRepository {
 
 	async claimRegistrationUrlUse(registrationUrlId: string, userId: string): Promise<RegistrationUrlClaim | null> {
 		const cache = this.configCache;
-		let claimed: {result: RegistrationUrlClaim | null; written: boolean};
+		let claimed: { result: RegistrationUrlClaim | null; written: boolean };
 		try {
 			claimed = await this.compareAndSetStoredValue<RegistrationUrlClaim | null>(
 				cache,
 				REGISTRATION_URLS_KEY,
 				(raw) => {
-					const registrationUrls = parseStoredCollection(StoredRegistrationUrlSchema, raw, 'registration URLs');
+					const registrationUrls = parseStoredCollection(StoredRegistrationUrlSchema, raw, "registration URLs");
 					const now = new Date();
 					const claimable = registrationUrls.find(
 						(registrationUrl) =>
 							registrationUrl.id === registrationUrlId && isRegistrationUrlUsable(registrationUrl, now),
 					);
-					if (!claimable) return {value: null, result: null};
+					if (!claimable) return { value: null, result: null };
 					const next = registrationUrls.map((registrationUrl) =>
 						registrationUrl === claimable
 							? {
@@ -2398,8 +2525,8 @@ export class InstanceConfigRepository {
 							: registrationUrl,
 					);
 					return {
-						value: JSON.stringify(validateStoredCollection(StoredRegistrationUrlSchema, next, 'registration URLs')),
-						result: {registration_url_id: registrationUrlId, user_id: userId},
+						value: JSON.stringify(validateStoredCollection(StoredRegistrationUrlSchema, next, "registration URLs")),
+						result: { registration_url_id: registrationUrlId, user_id: userId },
 					};
 				},
 			);
@@ -2414,31 +2541,31 @@ export class InstanceConfigRepository {
 	async releaseRegistrationUrlUse(claim: RegistrationUrlClaim): Promise<void> {
 		const cache = this.configCache;
 		try {
-			const {written} = await this.compareAndSetStoredValue<null>(cache, REGISTRATION_URLS_KEY, (raw) => {
-				const registrationUrls = parseStoredCollection(StoredRegistrationUrlSchema, raw, 'registration URLs');
+			const { written } = await this.compareAndSetStoredValue<null>(cache, REGISTRATION_URLS_KEY, (raw) => {
+				const registrationUrls = parseStoredCollection(StoredRegistrationUrlSchema, raw, "registration URLs");
 				const released = registrationUrls.find(
 					(registrationUrl) => registrationUrl.id === claim.registration_url_id && registrationUrl.use_count > 0,
 				);
-				if (!released) return {value: null, result: null};
+				if (!released) return { value: null, result: null };
 				const next = registrationUrls.map((registrationUrl) =>
 					registrationUrl === released
-						? {...registrationUrl, use_count: registrationUrl.use_count - 1}
+						? { ...registrationUrl, use_count: registrationUrl.use_count - 1 }
 						: registrationUrl,
 				);
-				return {value: JSON.stringify(next), result: null};
+				return { value: JSON.stringify(next), result: null };
 			});
 			if (written) await this.publishRefresh(cache.sourceId);
 		} catch (error) {
 			Logger.warn(
-				{registrationUrlId: claim.registration_url_id, userId: claim.user_id, error},
-				'Releasing a registration URL use failed',
+				{ registrationUrlId: claim.registration_url_id, userId: claim.user_id, error },
+				"Releasing a registration URL use failed",
 			);
 		}
 	}
 
 	async getPendingRegistrations(): Promise<Array<InstancePendingRegistration>> {
 		const raw = await this.getConfig(REGISTRATION_PENDING_APPROVALS_KEY);
-		return parseStoredCollection(StoredPendingRegistrationSchema, raw, 'pending registrations').toSorted(
+		return parseStoredCollection(StoredPendingRegistrationSchema, raw, "pending registrations").toSorted(
 			(a, b) => Date.parse(a.requested_at) - Date.parse(b.requested_at),
 		);
 	}
@@ -2449,63 +2576,68 @@ export class InstanceConfigRepository {
 				StoredPendingRegistrationSchema,
 				[
 					pendingRegistration,
-					...parseStoredCollection(StoredPendingRegistrationSchema, raw, 'pending registrations').filter(
+					...parseStoredCollection(StoredPendingRegistrationSchema, raw, "pending registrations").filter(
 						(entry) => entry.user_id !== pendingRegistration.user_id,
 					),
 				],
-				'pending registrations',
+				"pending registrations",
 			),
 		);
 	}
 
 	async removePendingRegistration(userId: string): Promise<void> {
 		await this.updateStoredConfig(REGISTRATION_PENDING_APPROVALS_KEY, (raw) =>
-			parseStoredCollection(StoredPendingRegistrationSchema, raw, 'pending registrations').filter(
+			parseStoredCollection(StoredPendingRegistrationSchema, raw, "pending registrations").filter(
 				(entry) => entry.user_id !== userId,
 			),
 		);
 	}
 
-	async getSsoConfig(options?: {includeSecret?: boolean}): Promise<InstanceSsoConfig> {
+	async getSsoConfig(options?: { includeSecret?: boolean }): Promise<InstanceSsoConfig> {
 		return readStoredSsoConfig(await this.getAllConfigs(), options);
 	}
 
 	async setSsoConfig(config: Partial<InstanceSsoConfig>): Promise<InstanceSsoConfig> {
 		const configs = await this.getAllConfigs();
-		const current = readStoredSsoConfig(configs, {includeSecret: true});
+		const current = readStoredSsoConfig(configs, { includeSecret: true });
 		const enabled = config.enabled ?? current.enabled;
 		const allowedEmailDomains =
 			config.allowedEmailDomains === undefined
 				? undefined
 				: normalizeSsoAllowedEmailDomainsForWrite(config.allowedEmailDomains, enabled);
 		const rows: Array<SsoRowWrite> = [
-			ssoRow('sso_enabled', config.enabled, current.enabled, formatSsoBoolean),
-			ssoRow('sso_enforced', config.enforced, current.enforced, formatSsoBoolean),
-			ssoRow('sso_display_name', config.displayName, current.displayName, formatSsoString),
-			ssoRow('sso_issuer', config.issuer, current.issuer, formatSsoString),
-			ssoRow('sso_authorization_url', config.authorizationUrl, current.authorizationUrl, formatSsoString),
-			ssoRow('sso_token_url', config.tokenUrl, current.tokenUrl, formatSsoString),
-			ssoRow('sso_userinfo_url', config.userInfoUrl, current.userInfoUrl, formatSsoString),
-			ssoRow('sso_jwks_url', config.jwksUrl, current.jwksUrl, formatSsoString),
-			ssoRow('sso_client_id', config.clientId, current.clientId, formatSsoString),
-			ssoRow('sso_scope', config.scope, current.scope, formatSsoString),
-			ssoRow('sso_allowed_domains', allowedEmailDomains, current.allowedEmailDomains, formatSsoDomains),
-			ssoRow('sso_auto_provision', config.autoProvision, current.autoProvision, formatSsoBoolean),
-			ssoRow('sso_redirect_uri', undefined, null, formatSsoString),
+			ssoRow("sso_enabled", config.enabled, current.enabled, formatSsoBoolean),
+			ssoRow("sso_enforced", config.enforced, current.enforced, formatSsoBoolean),
+			ssoRow("sso_display_name", config.displayName, current.displayName, formatSsoString),
+			ssoRow("sso_button_label", config.buttonLabel, current.buttonLabel, formatSsoString),
+			ssoRow("sso_groups_claim", config.groupsClaim, current.groupsClaim, formatSsoString),
+			ssoRow("sso_group_role_mappings", config.groupRoleMappings, current.groupRoleMappings, (value) =>
+				JSON.stringify(value),
+			),
+			ssoRow("sso_issuer", config.issuer, current.issuer, formatSsoString),
+			ssoRow("sso_authorization_url", config.authorizationUrl, current.authorizationUrl, formatSsoString),
+			ssoRow("sso_token_url", config.tokenUrl, current.tokenUrl, formatSsoString),
+			ssoRow("sso_userinfo_url", config.userInfoUrl, current.userInfoUrl, formatSsoString),
+			ssoRow("sso_jwks_url", config.jwksUrl, current.jwksUrl, formatSsoString),
+			ssoRow("sso_client_id", config.clientId, current.clientId, formatSsoString),
+			ssoRow("sso_scope", config.scope, current.scope, formatSsoString),
+			ssoRow("sso_allowed_domains", allowedEmailDomains, current.allowedEmailDomains, formatSsoDomains),
+			ssoRow("sso_auto_provision", config.autoProvision, current.autoProvision, formatSsoBoolean),
+			ssoRow("sso_redirect_uri", undefined, null, formatSsoString),
 		];
 		if (config.clientSecret !== undefined) {
-			rows.push(ssoRow('sso_client_secret', config.clientSecret, current.clientSecret ?? null, formatSsoString));
+			rows.push(ssoRow("sso_client_secret", config.clientSecret, current.clientSecret ?? null, formatSsoString));
 		}
 		const cache = this.configCache;
 		const results = await Promise.allSettled(
 			rows
 				.filter((row) => row.value !== undefined || !configs.has(row.key))
 				.map((row) =>
-					this.compareAndSetStoredValue(cache, row.key, (raw) => ({value: nextSsoRowValue(row, raw), result: null})),
+					this.compareAndSetStoredValue(cache, row.key, (raw) => ({ value: nextSsoRowValue(row, raw), result: null })),
 				),
 		);
-		const errors: Array<unknown> = results.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
-		if (results.some((result) => result.status === 'fulfilled' && result.value.written)) {
+		const errors: Array<unknown> = results.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
+		if (results.some((result) => result.status === "fulfilled" && result.value.written)) {
 			try {
 				await this.publishRefresh(cache.sourceId);
 			} catch (error) {
@@ -2513,16 +2645,16 @@ export class InstanceConfigRepository {
 			}
 		}
 		if (errors.length === 1) throw errors[0];
-		if (errors.length > 1) throw new AggregateError(errors, 'Failed to write or publish the SSO config');
-		return this.getSsoConfig({includeSecret: true});
+		if (errors.length > 1) throw new AggregateError(errors, "Failed to write or publish the SSO config");
+		return this.getSsoConfig({ includeSecret: true });
 	}
 
 	private async fetchRegistrationUrlDefinitions(): Promise<Array<InstanceRegistrationUrl>> {
 		const raw = await this.fetchConfigFromDatabase(REGISTRATION_URLS_KEY);
-		return parseStoredCollection(StoredRegistrationUrlSchema, raw, 'registration URLs');
+		return parseStoredCollection(StoredRegistrationUrlSchema, raw, "registration URLs");
 	}
 
 	private hashRegistrationUrlCode(code: string): string {
-		return crypto.createHash('sha256').update(code).digest('hex');
+		return crypto.createHash("sha256").update(code).digest("hex");
 	}
 }

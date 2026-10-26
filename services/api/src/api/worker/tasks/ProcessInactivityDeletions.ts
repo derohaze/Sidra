@@ -1,33 +1,34 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {revokeAllAuthSessions} from '@app/api/auth/AuthSessionRevocation';
-import type {UserID} from '@app/api/BrandedTypes';
-import {Config} from '@app/api/Config';
-import {SYSTEM_USER_ID} from '@app/api/constants/Core';
-import {EnforcementDecisionRepository} from '@app/api/enforcement/EnforcementDecisionRepository';
-import {clearExpiredSuspension} from '@app/api/enforcement/SuspensionState';
-import type {IGatewayService} from '@app/api/infrastructure/IGatewayService';
-import type {KVAccountDeletionQueueService} from '@app/api/infrastructure/KVAccountDeletionQueueService';
-import type {KVActivityTracker} from '@app/api/infrastructure/KVActivityTracker';
-import {Logger} from '@app/api/Logger';
-import type {User} from '@app/api/models/User';
-import type {UserRepository} from '@app/api/user/repositories/UserRepository';
+import { revokeAllAuthSessions } from "@app/api/auth/AuthSessionRevocation";
+import type { UserID } from "@app/api/BrandedTypes";
+import { Config } from "@app/api/Config";
+import { SYSTEM_USER_ID } from "@app/api/constants/Core";
+import { EnforcementDecisionRepository } from "@app/api/enforcement/EnforcementDecisionRepository";
+import { clearExpiredSuspension } from "@app/api/enforcement/SuspensionState";
+import type { IGatewayService } from "@app/api/infrastructure/IGatewayService";
+import type { KVAccountDeletionQueueService } from "@app/api/infrastructure/KVAccountDeletionQueueService";
+import type { KVActivityTracker } from "@app/api/infrastructure/KVActivityTracker";
+import { Logger } from "@app/api/Logger";
+import type { User } from "@app/api/models/User";
+import type { UserRepository } from "@app/api/user/repositories/UserRepository";
 import {
 	type PartialUserChangePropagationDeps,
 	propagateUserUpdate,
-} from '@app/api/user/services/PartialUserChangePropagation';
-import {reschedulePendingDeletion} from '@app/api/user/services/PendingDeletionCoordinator';
-import type {UserDeletionEligibilityService} from '@app/api/user/services/UserDeletionEligibilityService';
-import {mapWithConcurrency} from '@app/api/utils/ConcurrencyUtils';
-import {getWorkerDependencies} from '@app/api/worker/WorkerContext';
-import {DeletionReasons} from '@sidra/constants/src/Core';
-import {UserFlags} from '@sidra/constants/src/UserConstants';
-import {snowflakeToDate} from '@sidra/snowflake/src/Snowflake';
-import type {IEmailService} from '@pkgs/email/src/IEmailService';
-import {TestEmailService} from '@pkgs/email/src/TestEmailService';
-import type {IKVProvider} from '@pkgs/kv_client/src/IKVProvider';
-import type {WorkerTaskHandler} from '@pkgs/worker/src/contracts/WorkerTask';
-import {ms} from 'itty-time';
+} from "@app/api/user/services/PartialUserChangePropagation";
+import { reschedulePendingDeletion } from "@app/api/user/services/PendingDeletionCoordinator";
+import { isDeletionComplete } from "@app/api/user/UserHelpers";
+import type { UserDeletionEligibilityService } from "@app/api/user/services/UserDeletionEligibilityService";
+import { mapWithConcurrency } from "@app/api/utils/ConcurrencyUtils";
+import { getWorkerDependencies } from "@app/api/worker/WorkerContext";
+import { DeletionReasons } from "@sidra/constants/src/Core";
+import { UserFlags } from "@sidra/constants/src/UserConstants";
+import { snowflakeToDate } from "@sidra/snowflake/src/Snowflake";
+import type { IEmailService } from "@pkgs/email/src/IEmailService";
+import { TestEmailService } from "@pkgs/email/src/TestEmailService";
+import type { IKVProvider } from "@pkgs/kv_client/src/IKVProvider";
+import type { WorkerTaskHandler } from "@pkgs/worker/src/contracts/WorkerTask";
+import { ms } from "itty-time";
 
 const BATCH_SIZE = 100;
 const USER_PROCESSING_CONCURRENCY = 8;
@@ -46,7 +47,7 @@ async function scheduleDeletion(
 	user: User,
 	userId: UserID,
 ): Promise<void> {
-	const gracePeriodMs = Config.deletionGracePeriodHours * ms('1 hour');
+	const gracePeriodMs = Config.deletionGracePeriodHours * ms("1 hour");
 	const pendingDeletionAt = new Date(Date.now() + gracePeriodMs);
 	await userRepository.updateDeletionSchedule(user, {
 		flags: user.flags | UserFlags.SELF_DELETED,
@@ -62,8 +63,8 @@ async function scheduleDeletion(
 		deletionReasonCode: DeletionReasons.INACTIVITY,
 		deletionQueue: deletionQueueService,
 	});
-	await revokeAllAuthSessions({users: userRepository, gateway: gatewayService}, userId);
-	Logger.debug({userId, pendingDeletionAt, reason: 'INACTIVITY'}, 'Scheduled inactive user for deletion');
+	await revokeAllAuthSessions({ users: userRepository, gateway: gatewayService }, userId);
+	Logger.debug({ userId, pendingDeletionAt, reason: "INACTIVITY" }, "Scheduled inactive user for deletion");
 }
 
 interface ProcessUserDeps {
@@ -74,8 +75,9 @@ interface ProcessUserDeps {
 	isEmailEnabled: () => Promise<boolean>;
 	activityTracker: KVActivityTracker;
 	deletionEligibilityService: UserDeletionEligibilityService;
-	decisionRepository: Pick<EnforcementDecisionRepository, 'get' | 'endIfActive'>;
+	decisionRepository: Pick<EnforcementDecisionRepository, "get" | "endIfActive">;
 	userUpdateDeps: PartialUserChangePropagationDeps;
+	inactivityDeletionThresholdDays: number;
 }
 
 async function clearSuspensionIfExpired(
@@ -83,11 +85,14 @@ async function clearSuspensionIfExpired(
 	deps: ProcessUserDeps,
 	result: InactivityCheckResult,
 ): Promise<User> {
-	const expiry = await clearExpiredSuspension({users: deps.userRepository, repository: deps.decisionRepository}, user);
+	const expiry = await clearExpiredSuspension(
+		{ users: deps.userRepository, repository: deps.decisionRepository },
+		user,
+	);
 	if (!expiry) return user;
 	await propagateUserUpdate(deps.userUpdateDeps, expiry.previous, expiry.cleared);
 	result.suspensionsCleared++;
-	Logger.debug({userId: user.id}, 'Cleared an expired suspension');
+	Logger.debug({ userId: user.id }, "Cleared an expired suspension");
 	return expiry.cleared;
 }
 
@@ -98,7 +103,7 @@ async function loadPageActivities(
 	try {
 		return await activityTracker.getActivities(users.map((user) => user.id));
 	} catch (error) {
-		Logger.warn({error}, 'Batched activity lookup failed, falling back to per-user activity lookups');
+		Logger.warn({ error }, "Batched activity lookup failed, falling back to per-user activity lookups");
 		return null;
 	}
 }
@@ -117,19 +122,21 @@ async function processUser(
 		isEmailEnabled,
 		activityTracker,
 		deletionEligibilityService,
+		inactivityDeletionThresholdDays,
 	} = deps;
+	if (isDeletionComplete(listedUser)) return;
 	const user = await clearSuspensionIfExpired(listedUser, deps, result);
 	const userId = user.id;
 	if (user.pendingDeletionAt) {
-		Logger.debug({userId}, 'User already pending deletion, skipping');
+		Logger.debug({ userId }, "User already pending deletion, skipping");
 		return;
 	}
 	if (user.isBot) {
-		Logger.debug({userId}, 'User is a bot, skipping');
+		Logger.debug({ userId }, "User is a bot, skipping");
 		return;
 	}
 	if (user.flags & UserFlags.APP_STORE_REVIEWER) {
-		Logger.debug({userId}, 'User is an app store reviewer, skipping');
+		Logger.debug({ userId }, "User is an app store reviewer, skipping");
 		return;
 	}
 	const prefetchedActivity = pageActivities?.get(userId);
@@ -137,23 +144,26 @@ async function processUser(
 		prefetchedActivity !== undefined ? prefetchedActivity : await activityTracker.getActivity(userId);
 	const now = new Date();
 	const userInactiveMs = lastActivity ? now.getTime() - lastActivity.getTime() : Infinity;
-	if (userInactiveMs < ms('2 years')) {
+	if (userInactiveMs < inactivityDeletionThresholdDays * ms("1 day")) {
 		return;
 	}
-	const isEligible = await deletionEligibilityService.isEligibleForInactivityDeletion(user);
+	const isEligible = await deletionEligibilityService.isEligibleForInactivityDeletion(
+		user,
+		inactivityDeletionThresholdDays,
+	);
 	if (!isEligible) {
-		Logger.debug({userId}, 'User not eligible for inactivity deletion');
+		Logger.debug({ userId }, "User not eligible for inactivity deletion");
 		return;
 	}
 	const hasWarningSent = await deletionEligibilityService.hasWarningSent(userId);
 	if (hasWarningSent) {
 		const hasGracePeriodExpired = await deletionEligibilityService.hasWarningGracePeriodExpired(userId);
 		if (hasGracePeriodExpired) {
-			Logger.debug({userId}, 'Warning grace period expired, scheduling deletion');
+			Logger.debug({ userId }, "Warning grace period expired, scheduling deletion");
 			await scheduleDeletion(userRepository, deletionQueueService, gatewayService, user, userId);
 			result.deletionsScheduled++;
 		} else {
-			Logger.debug({userId}, 'Warning grace period still active, skipping (idempotency check)');
+			Logger.debug({ userId }, "Warning grace period still active, skipping (idempotency check)");
 		}
 		return;
 	}
@@ -164,7 +174,7 @@ async function processUser(
 		return;
 	}
 	try {
-		const deletionDate = new Date(now.getTime() + ms('30 days'));
+		const deletionDate = new Date(now.getTime() + ms("30 days"));
 		const sent = await emailService.sendInactivityWarningEmail(
 			user.email,
 			user.username,
@@ -175,10 +185,10 @@ async function processUser(
 		if (sent) {
 			await deletionEligibilityService.markWarningSent(userId);
 			result.warningsSent++;
-			Logger.debug({userId, email: user.email}, 'Sent inactivity warning email');
+			Logger.debug({ userId, email: user.email }, "Sent inactivity warning email");
 		}
 	} catch (emailError) {
-		Logger.error({error: emailError, userId, email: user.email}, 'Failed to send inactivity warning email');
+		Logger.error({ error: emailError, userId, email: user.email }, "Failed to send inactivity warning email");
 		result.errors++;
 	}
 }
@@ -193,6 +203,7 @@ interface ProcessInactivityDeletionsDeps {
 	activityTracker: KVActivityTracker;
 	deletionEligibilityService: UserDeletionEligibilityService;
 	userUpdateDeps: PartialUserChangePropagationDeps;
+	inactivityDeletionThresholdDays?: number;
 }
 
 export async function processInactivityDeletionsCore(
@@ -208,16 +219,18 @@ export async function processInactivityDeletionsCore(
 		deletionEligibilityService,
 		userUpdateDeps,
 	} = deps;
+	const inactivityDeletionThresholdDays =
+		deps.inactivityDeletionThresholdDays ?? Config.inactivityDeletionThresholdDays ?? 365 * 2;
 	const result: InactivityCheckResult = {
 		warningsSent: 0,
 		deletionsScheduled: 0,
 		suspensionsCleared: 0,
 		errors: 0,
 	};
-	Logger.debug('Starting inactivity deletion check');
+	Logger.debug("Starting inactivity deletion check");
 	const needsRebuild = await activityTracker.needsRebuild();
 	if (needsRebuild) {
-		Logger.info('Activity tracker needs rebuild, rebuilding from Cassandra');
+		Logger.info("Activity tracker needs rebuild, rebuilding from Cassandra");
 		await activityTracker.rebuildActivities();
 	}
 	const userDeps: ProcessUserDeps = {
@@ -228,6 +241,7 @@ export async function processInactivityDeletionsCore(
 		isEmailEnabled,
 		activityTracker,
 		deletionEligibilityService,
+		inactivityDeletionThresholdDays,
 		decisionRepository: new EnforcementDecisionRepository(),
 		userUpdateDeps,
 	};
@@ -243,15 +257,15 @@ export async function processInactivityDeletionsCore(
 			try {
 				await processUser(user, userDeps, pageActivities, result);
 			} catch (userError) {
-				Logger.error({error: userError, userId: user.id}, 'Failed to process inactive user');
+				Logger.error({ error: userError, userId: user.id }, "Failed to process inactive user");
 				result.errors++;
 			}
 		});
 		processedUsers += users.length;
 		if (processedUsers % 1000 === 0) {
 			Logger.debug(
-				{processedUsers, warningsSent: result.warningsSent, deletionsScheduled: result.deletionsScheduled},
-				'Inactivity deletion progress',
+				{ processedUsers, warningsSent: result.warningsSent, deletionsScheduled: result.deletionsScheduled },
+				"Inactivity deletion progress",
 			);
 		}
 	} while (pageState);
@@ -263,13 +277,13 @@ export async function processInactivityDeletionsCore(
 			suspensionsCleared: result.suspensionsCleared,
 			errors: result.errors,
 		},
-		'Completed inactivity deletion processing',
+		"Completed inactivity deletion processing",
 	);
 	return result;
 }
 
 const processInactivityDeletions: WorkerTaskHandler = async (_payload, helpers) => {
-	helpers.logger.debug('Processing processInactivityDeletions task');
+	helpers.logger.debug("Processing processInactivityDeletions task");
 	const {
 		kvClient,
 		userRepository,
@@ -289,9 +303,11 @@ const processInactivityDeletions: WorkerTaskHandler = async (_payload, helpers) 
 		gatewayService,
 		emailService,
 		isEmailEnabled: () => instanceConfigRepository.isEmailEnabled(),
+		inactivityDeletionThresholdDays: (await instanceConfigRepository.getAccountsConfig())
+			.inactivity_deletion_threshold_days,
 		activityTracker,
 		deletionEligibilityService,
-		userUpdateDeps: {userCacheService, gatewayService, userRepository, guildRepository},
+		userUpdateDeps: { userCacheService, gatewayService, userRepository, guildRepository },
 	});
 };
 

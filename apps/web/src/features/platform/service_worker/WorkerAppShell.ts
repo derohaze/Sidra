@@ -73,27 +73,32 @@ export async function seedAppShell(runtime: AppShellRuntime): Promise<void> {
 }
 
 export async function fetchAppShellNavigation(runtime: AppShellRuntime, request: Request): Promise<Response> {
+	let timeoutId: ReturnType<typeof setTimeout> | undefined;
 	const timeout = new Promise<Response | undefined>((resolve) => {
-		setTimeout(() => resolve(undefined), runtime.networkTimeoutMs);
+		timeoutId = setTimeout(() => resolve(undefined), runtime.networkTimeoutMs);
 	});
-	const network = runtime.fetch(request).then(async (response) => {
-		await storeAppShell(runtime, response);
-		return response;
-	});
-	let networkResponse: Response | undefined;
 	try {
-		networkResponse = await Promise.race([network, timeout]);
-		if (networkResponse && isCacheableResponse(networkResponse)) {
+		const network = runtime.fetch(request).then(async (response) => {
+			await storeAppShell(runtime, response);
+			return response;
+		});
+		let networkResponse: Response | undefined;
+		try {
+			networkResponse = await Promise.race([network, timeout]);
+			if (networkResponse && isCacheableResponse(networkResponse)) {
+				return networkResponse;
+			}
+		} catch {}
+		const cached = await readAppShell(runtime);
+		if (cached) {
+			network.catch(() => undefined);
+			return cached;
+		}
+		if (networkResponse) {
 			return networkResponse;
 		}
-	} catch {}
-	const cached = await readAppShell(runtime);
-	if (cached) {
-		network.catch(() => undefined);
-		return cached;
+		return network;
+	} finally {
+		clearTimeout(timeoutId);
 	}
-	if (networkResponse) {
-		return networkResponse;
-	}
-	return network;
 }

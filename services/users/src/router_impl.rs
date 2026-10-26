@@ -18,12 +18,12 @@ impl RouterService for UsersRouter {
     fn route_key(req: &UserRequest) -> String {
         match req {
             UserRequest::Invalidate { user_id } => user_id.to_string(),
-            UserRequest::GetPartialsByIds { user_ids } => user_ids
+            UserRequest::GetPartialsByIds { user_ids, .. } => user_ids
                 .iter()
                 .min()
                 .map(ToString::to_string)
                 .unwrap_or_else(|| "0".to_owned()),
-            UserRequest::GetApiPartialsByIds { user_ids } => user_ids
+            UserRequest::GetApiPartialsByIds { user_ids, .. } => user_ids
                 .iter()
                 .min()
                 .cloned()
@@ -33,23 +33,29 @@ impl RouterService for UsersRouter {
 
     fn coalesce_key(req: &UserRequest) -> Option<String> {
         match req {
-            UserRequest::GetPartialsByIds { user_ids } => {
+            UserRequest::GetPartialsByIds {
+                user_ids,
+                instance_name,
+            } => {
                 let mut ids = user_ids.clone();
                 ids.sort_unstable();
                 ids.dedup();
                 Some(format!(
-                    "partials:{}",
+                    "partials:{instance_name}:{}",
                     ids.iter()
                         .map(ToString::to_string)
                         .collect::<Vec<_>>()
                         .join(",")
                 ))
             }
-            UserRequest::GetApiPartialsByIds { user_ids } => {
+            UserRequest::GetApiPartialsByIds {
+                user_ids,
+                instance_name,
+            } => {
                 let mut ids = user_ids.clone();
                 ids.sort_unstable();
                 ids.dedup();
-                Some(format!("api_partials:{}", ids.join(",")))
+                Some(format!("api_partials:{instance_name}:{}", ids.join(",")))
             }
             UserRequest::Invalidate { .. } => None,
         }
@@ -72,9 +78,11 @@ mod tests {
     fn coalesce_key_ignores_batch_id_order() {
         let forward = UserRequest::GetPartialsByIds {
             user_ids: vec![7, 42, 7],
+            instance_name: "Sidra".to_owned(),
         };
         let reversed = UserRequest::GetPartialsByIds {
             user_ids: vec![42, 7],
+            instance_name: "Sidra".to_owned(),
         };
         assert_eq!(
             UsersRouter::coalesce_key(&forward),
@@ -86,9 +94,11 @@ mod tests {
     fn coalesce_key_separates_batches_with_different_ids() {
         let left = UserRequest::GetApiPartialsByIds {
             user_ids: vec!["7".to_owned(), "42".to_owned()],
+            instance_name: "Sidra".to_owned(),
         };
         let right = UserRequest::GetApiPartialsByIds {
             user_ids: vec!["7".to_owned()],
+            instance_name: "Sidra".to_owned(),
         };
         assert_ne!(
             UsersRouter::coalesce_key(&left),

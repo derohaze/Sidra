@@ -3,6 +3,7 @@
 import {Routes} from '@app/app/Routes';
 import Accessibility from '@app/features/accessibility/state/Accessibility';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
+import Authentication from '@app/features/auth/state/Authentication';
 import GuildListState from '@app/features/guild/state/GuildList';
 
 function getFirstAvailableGuildId(): string | null {
@@ -16,6 +17,14 @@ function getFirstAvailableGuildId(): string | null {
 }
 
 export function getDirectMessagesFallbackPath(): string {
+	if (
+		RuntimeConfig.directMessagesDisabled &&
+		RuntimeConfig.friendsDisabled &&
+		RuntimeConfig.personalNotesEnabled &&
+		Authentication.currentUserId
+	) {
+		return Routes.dmChannel(Authentication.currentUserId);
+	}
 	const firstGuildId = getFirstAvailableGuildId();
 	if (firstGuildId) {
 		return Routes.guildChannel(firstGuildId);
@@ -23,7 +32,7 @@ export function getDirectMessagesFallbackPath(): string {
 	if (Accessibility.showFavorites) {
 		return Routes.FAVORITES;
 	}
-	if (!RuntimeConfig.singleCommunityEnabled) {
+	if (RuntimeConfig.discoveryAvailable) {
 		return Routes.DISCOVER;
 	}
 	return Routes.ME;

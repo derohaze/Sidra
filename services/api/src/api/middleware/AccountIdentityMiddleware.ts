@@ -2,6 +2,7 @@
 
 import type {HonoEnv} from '@app/api/types/HonoEnv';
 import {AccountIdentityModes, TagStyles} from '@sidra/constants/src/AccountIdentityConstants';
+import {EmailDeliveryOffError} from '@sidra/errors/src/domains/auth/EmailDeliveryOffError';
 import {EmailUnavailableOnInstanceError} from '@sidra/errors/src/domains/auth/EmailUnavailableOnInstanceError';
 import {UsernameSignInOnlyError} from '@sidra/errors/src/domains/auth/UsernameSignInOnlyError';
 import type {Context} from 'hono';
@@ -16,9 +17,27 @@ export const RequireEmailAccountIdentity = createMiddleware<HonoEnv>(async (ctx,
 	await next();
 });
 
+export const RequireEmailDelivery = createMiddleware<HonoEnv>(async (ctx, next) => {
+	if (!(await ctx.get('instanceConfigRepository').isEmailEnabled())) {
+		throw new EmailDeliveryOffError();
+	}
+	await next();
+});
+
 export const RequireUsernameAccountIdentity = createMiddleware<HonoEnv>(async (ctx, next) => {
 	const mode = await ctx.get('instanceConfigRepository').getAccountIdentityMode();
 	if (mode !== AccountIdentityModes.USERNAME) {
+		throw new UsernameSignInOnlyError();
+	}
+	await next();
+});
+
+export const RequireUsernameIdentityOrNoEmailDelivery = createMiddleware<HonoEnv>(async (ctx, next) => {
+	const repository = ctx.get('instanceConfigRepository');
+	if (
+		(await repository.getAccountIdentityMode()) !== AccountIdentityModes.USERNAME &&
+		(await repository.isEmailEnabled())
+	) {
 		throw new UsernameSignInOnlyError();
 	}
 	await next();

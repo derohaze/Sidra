@@ -30,6 +30,7 @@ const BTN_CLS: &str = "w-full inline-flex items-center justify-center rounded-md
 pub struct AccountTabOptions<'a> {
     pub admin_acls: &'a [String],
     pub account_identity: AccountIdentityMode,
+    pub reset_link_available: bool,
     pub password_reset_link: Option<&'a PasswordResetLinkResponse>,
 }
 
@@ -43,7 +44,7 @@ pub fn account_tab(
 ) -> Markup {
     let base = &config.base_path;
     let username_sign_in = options.account_identity.is_username();
-    let can_create_reset_link = username_sign_in
+    let can_create_reset_link = options.reset_link_available
         && acl::has_permission(options.admin_acls, acl::USER_CREATE_PASSWORD_RESET_LINK);
     let can_revoke_recovery_kit = username_sign_in
         && !user.bot
@@ -55,7 +56,8 @@ pub fn account_tab(
             }
             (edit_account_card(base, user, csrf_token, username_sign_in))
             (sessions_card(config, sessions))
-            (quick_actions_card(base, user, csrf_token, username_sign_in, can_revoke_recovery_kit))
+            (quick_actions_card(base, user, csrf_token, username_sign_in, can_revoke_recovery_kit,
+                !options.reset_link_available))
             (clear_fields_card(base, user, csrf_token))
             (user_status_card(base, user, csrf_token))
             (security_actions_card(base, user, csrf_token))
@@ -259,6 +261,7 @@ fn quick_actions_card(
     csrf_token: &str,
     username_sign_in: bool,
     can_revoke_recovery_kit: bool,
+    send_reset_email: bool,
 ) -> Markup {
     html! {
         (card_with_header("Quick Actions", html! {
@@ -267,7 +270,7 @@ fn quick_actions_card(
                     (action_form(base, &user.id, "verify_email", "account", None,
                         "Verify Email", csrf_token))
                 }
-                @if !username_sign_in {
+                @if send_reset_email {
                     (action_form(base, &user.id, "send_password_reset", "account", None,
                         "Send Password Reset", csrf_token))
                 }

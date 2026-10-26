@@ -77,7 +77,7 @@
 	},
 	"password_reset": {
 		"subject": "Nollaa {product_name}-salasanasi",
-		"body": "Hei {username},\n\nPyysit {product_name}-salasanan nollausta. Käytä alla olevaa linkkiä asettaaksesi uuden salasanan:\n\n{resetUrl}\n\nJos et pyytänyt tätä, voit jättää tämän sähköpostin turvallisesti huomiotta.\n\nTämä linkki on voimassa 1 tunnin.\n\n– {product_name}-tiimi"
+		"body": "Hei {username},\n\nPyysit {product_name}-salasanan nollausta. Käytä alla olevaa linkkiä asettaaksesi uuden salasanan:\n\n{resetUrl}\n\n{ipAddress, select, null {} other {IP-osoite: {ipAddress}\nSijainti: {location}}}\n\nJos et pyytänyt tätä, voit jättää tämän sähköpostin turvallisesti huomiotta.\n\nTämä linkki on voimassa 1 tunnin.\n\n– {product_name}-tiimi"
 	},
 	"report_received": {
 		"subject": "Vastaanotimme {product_name}-ilmoituksesi",

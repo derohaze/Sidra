@@ -488,6 +488,15 @@ fn close_card(
                         },
                     }))
                     (deletion_days_field("close-days", self_hosted))
+                    @if self_hosted {
+                        div class="space-y-2 rounded border border-red-300 bg-red-50 p-3" {
+                            (checkbox("delete_immediately", "true", "Delete the account immediately", false, true))
+                            p class=(FIELD_HELP_CLASS) { "This permanently deletes the account without a waiting period or email notice." }
+                            label for="delete-immediately-confirm" class=(FIELD_LABEL_CLASS) { "Type DELETE to confirm" }
+                            input type="text" id="delete-immediately-confirm" name="delete_immediately_confirm"
+                                autocomplete="off" spellcheck="false" class=(FIELD_INPUT_CLASS);
+                        }
+                    }
                     @if let Some(pending) = &user.pending_deletion_at {
                         input type="hidden" name="replace_pending_deletion_at" value=(pending);
                         p class=(FIELD_HELP_CLASS) { "This replaces the deletion already scheduled." }

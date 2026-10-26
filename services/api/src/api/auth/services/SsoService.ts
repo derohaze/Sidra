@@ -1,63 +1,63 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {createHash, randomBytes} from 'node:crypto';
-import type {ApiContext} from '@app/api/ApiContext';
-import {maybeAutoJoinInvite} from '@app/api/auth/AuthRegistration';
-import * as AuthSession from '@app/api/auth/AuthSession';
-import * as AuthUtility from '@app/api/auth/AuthUtility';
-import {assertEmailNotBlocklisted} from '@app/api/auth/EmailBlocklist';
-import {SsoIdentityRepository} from '@app/api/auth/services/SsoIdentityRepository';
+import { createHash, randomBytes } from "node:crypto";
+import type { ApiContext } from "@app/api/ApiContext";
+import { maybeAutoJoinInvite } from "@app/api/auth/AuthRegistration";
+import * as AuthSession from "@app/api/auth/AuthSession";
+import * as AuthUtility from "@app/api/auth/AuthUtility";
+import { assertEmailNotBlocklisted } from "@app/api/auth/EmailBlocklist";
+import { SsoIdentityRepository } from "@app/api/auth/services/SsoIdentityRepository";
 import {
 	parseTokenEndpointResponse,
 	sanitizeSsoRedirectTo,
 	tryDiscoverOidcProviderMetadata,
-} from '@app/api/auth/services/SsoUtils';
-import type {UserID} from '@app/api/BrandedTypes';
-import {EMPTY_USER_ROW, type UserRow} from '@app/api/database/types/UserTypes';
-import {emitActivity} from '@app/api/infrastructure/activity/ActivityEvents';
-import type {DiscriminatorService} from '@app/api/infrastructure/DiscriminatorService';
-import type {KVActivityTracker} from '@app/api/infrastructure/KVActivityTracker';
-import {usesUsernameSignIn} from '@app/api/instance/AccountIdentityModeCache';
+} from "@app/api/auth/services/SsoUtils";
+import type { UserID } from "@app/api/BrandedTypes";
+import { EMPTY_USER_ROW, type UserRow } from "@app/api/database/types/UserTypes";
+import { emitActivity } from "@app/api/infrastructure/activity/ActivityEvents";
+import type { DiscriminatorService } from "@app/api/infrastructure/DiscriminatorService";
+import type { KVActivityTracker } from "@app/api/infrastructure/KVActivityTracker";
+import { usesUsernameSignIn } from "@app/api/instance/AccountIdentityModeCache";
 import {
 	type InstanceConfigRepository,
 	type InstanceSsoConfig,
 	REGISTRATION_PENDING_APPROVAL_TRAIT,
-} from '@app/api/instance/InstanceConfigRepository';
-import type {SingleCommunityService} from '@app/api/instance/SingleCommunityService';
+} from "@app/api/instance/InstanceConfigRepository";
+import { canJoinSingleCommunity, type SingleCommunityService } from "@app/api/instance/SingleCommunityService";
 import {
 	deriveSsoRedirectUri,
 	getSsoRequestUrlPolicy,
 	isTestSsoProvider,
 	validateSsoPublicOutboundUrl,
-} from '@app/api/instance/SsoConfigValidation';
-import type {InviteService} from '@app/api/invite/InviteService';
-import {Logger} from '@app/api/Logger';
-import {profileSubstringBlocklistCache} from '@app/api/middleware/ProfileSubstringBlocklistCache';
-import type {RequestCache} from '@app/api/middleware/RequestCacheMiddleware';
-import type {User} from '@app/api/models/User';
-import {UserSettings} from '@app/api/models/UserSettings';
-import {deriveAvailableUsername, reserveUsername, type UsernameReservation} from '@app/api/user/UniqueUsernames';
-import {USERNAME_MODE_DISCRIMINATOR} from '@app/api/user/UserTag';
-import {EXTERNAL_RESPONSE_LIMITS} from '@app/api/utils/ExternalResponseLimits';
-import * as FetchUtils from '@app/api/utils/FetchUtils';
-import {isJsonRecord, parseJsonRecord, parseJsonWithGuard} from '@app/api/utils/JsonBoundaryUtils';
-import {randomBase64Url} from '@app/api/utils/SecretHash';
-import {generateRandomUsername} from '@app/api/utils/UsernameGenerator';
-import {deriveUsernameFromDisplayName} from '@app/api/utils/UsernameSuggestionUtils';
-import {AccountIdentityModes, TagStyles} from '@sidra/constants/src/AccountIdentityConstants';
-import {SSO_MOBILE_CALLBACK_URI, SSO_MOBILE_STATE_PREFIX} from '@sidra/constants/src/SsoConstants';
-import {ProfileFieldPrivacyFlags} from '@sidra/constants/src/UserConstants';
-import {ValidationErrorCodes} from '@sidra/constants/src/ValidationErrorCodes';
-import {RegistrationClosedError} from '@sidra/errors/src/domains/auth/RegistrationClosedError';
-import {RegistrationPendingApprovalError} from '@sidra/errors/src/domains/auth/RegistrationPendingApprovalError';
-import {SsoRequiredError} from '@sidra/errors/src/domains/auth/SsoRequiredError';
-import {ContentBlockedError} from '@sidra/errors/src/domains/content/ContentBlockedError';
-import {FeatureTemporarilyDisabledError} from '@sidra/errors/src/domains/core/FeatureTemporarilyDisabledError';
-import {InputValidationError} from '@sidra/errors/src/domains/core/InputValidationError';
-import type {LoggerInterface} from '@sidra/logger/src/LoggerInterface';
-import {EmailType} from '@sidra/schema/src/primitives/UserValidators';
-import {formatUrlForDiagnostics} from '@pkgs/http_client/src/HttpClientDiagnostics';
-import {ms, seconds} from 'itty-time';
+} from "@app/api/instance/SsoConfigValidation";
+import type { InviteService } from "@app/api/invite/InviteService";
+import { Logger } from "@app/api/Logger";
+import { profileSubstringBlocklistCache } from "@app/api/middleware/ProfileSubstringBlocklistCache";
+import type { RequestCache } from "@app/api/middleware/RequestCacheMiddleware";
+import type { User } from "@app/api/models/User";
+import { UserSettings } from "@app/api/models/UserSettings";
+import { deriveAvailableUsername, reserveUsername, type UsernameReservation } from "@app/api/user/UniqueUsernames";
+import { USERNAME_MODE_DISCRIMINATOR } from "@app/api/user/UserTag";
+import { EXTERNAL_RESPONSE_LIMITS } from "@app/api/utils/ExternalResponseLimits";
+import * as FetchUtils from "@app/api/utils/FetchUtils";
+import { isJsonRecord, parseJsonRecord, parseJsonWithGuard } from "@app/api/utils/JsonBoundaryUtils";
+import { randomBase64Url } from "@app/api/utils/SecretHash";
+import { generateRandomUsername } from "@app/api/utils/UsernameGenerator";
+import { deriveUsernameFromDisplayName } from "@app/api/utils/UsernameSuggestionUtils";
+import { AccountIdentityModes, TagStyles } from "@sidra/constants/src/AccountIdentityConstants";
+import { SSO_MOBILE_CALLBACK_URI, SSO_MOBILE_STATE_PREFIX } from "@sidra/constants/src/SsoConstants";
+import { ProfileFieldPrivacyFlags } from "@sidra/constants/src/UserConstants";
+import { ValidationErrorCodes } from "@sidra/constants/src/ValidationErrorCodes";
+import { RegistrationClosedError } from "@sidra/errors/src/domains/auth/RegistrationClosedError";
+import { RegistrationPendingApprovalError } from "@sidra/errors/src/domains/auth/RegistrationPendingApprovalError";
+import { SsoRequiredError, SsoRequiredReasons } from "@sidra/errors/src/domains/auth/SsoRequiredError";
+import { ContentBlockedError } from "@sidra/errors/src/domains/content/ContentBlockedError";
+import { FeatureTemporarilyDisabledError } from "@sidra/errors/src/domains/core/FeatureTemporarilyDisabledError";
+import { InputValidationError } from "@sidra/errors/src/domains/core/InputValidationError";
+import type { LoggerInterface } from "@sidra/logger/src/LoggerInterface";
+import { EmailType } from "@sidra/schema/src/primitives/UserValidators";
+import { formatUrlForDiagnostics } from "@pkgs/http_client/src/HttpClientDiagnostics";
+import { ms, seconds } from "itty-time";
 import {
 	type CryptoKey,
 	createLocalJWKSet,
@@ -68,7 +68,7 @@ import {
 	type JWSHeaderParameters,
 	type JWTPayload,
 	jwtVerify,
-} from 'jose';
+} from "jose";
 
 interface SsoStatePayload {
 	codeVerifier: string;
@@ -99,6 +99,7 @@ interface ResolvedSsoClaims {
 	emailVerified: boolean;
 	name?: string | null;
 	sub: string;
+	groups: Array<string> | null;
 }
 
 interface RemoteJwkSetResolver {
@@ -122,16 +123,16 @@ const NONCE_BYTE_LENGTH = 16;
 let ssoLogger: LoggerInterface | undefined;
 
 function getLogger(): LoggerInterface {
-	ssoLogger ??= Logger.child({logger: 'SsoService'});
+	ssoLogger ??= Logger.child({ logger: "SsoService" });
 	return ssoLogger;
 }
 
 function randomHexToken(byteLength: number): string {
-	return randomBytes(byteLength).toString('hex');
+	return randomBytes(byteLength).toString("hex");
 }
 
 function buildCodeChallenge(codeVerifier: string): string {
-	return createHash('sha256').update(codeVerifier).digest('base64url');
+	return createHash("sha256").update(codeVerifier).digest("base64url");
 }
 
 function buildStateCacheKey(state: string): string {
@@ -139,7 +140,7 @@ function buildStateCacheKey(state: string): string {
 }
 
 function buildDiscoveryCacheKey(issuer: string): string {
-	const key = createHash('sha256').update(issuer).digest('hex').slice(0, 32);
+	const key = createHash("sha256").update(issuer).digest("hex").slice(0, 32);
 	return `sso:oidc-discovery:${key}`;
 }
 
@@ -147,49 +148,49 @@ function isMobileSsoRedirectUri(requestedRedirectUri: string | undefined, defaul
 	const trimmed = requestedRedirectUri?.trim();
 	if (!trimmed || trimmed === defaultRedirectUri) return false;
 	if (trimmed === SSO_MOBILE_CALLBACK_URI) return true;
-	throw InputValidationError.fromCode('redirect_uri', ValidationErrorCodes.INVALID_URL_FORMAT);
+	throw InputValidationError.fromCode("redirect_uri", ValidationErrorCodes.INVALID_URL_FORMAT);
 }
 
 function coerceEmailVerified(value: unknown): boolean | undefined {
 	if (value === true || value === false) return value;
-	if (typeof value === 'string') {
+	if (typeof value === "string") {
 		const v = value.trim().toLowerCase();
-		if (v === 'true') return true;
-		if (v === 'false') return false;
+		if (v === "true") return true;
+		if (v === "false") return false;
 	}
 	return undefined;
 }
 
 function validateEmailAgainstAllowlist(email: string, domains: Array<string>): void {
 	if (!domains || domains.length === 0) return;
-	const domain = email.split('@')[1]?.toLowerCase() ?? '';
+	const domain = email.split("@")[1]?.toLowerCase() ?? "";
 	const allowed = domains.map((d) => d.toLowerCase().trim()).filter(Boolean);
 	if (!allowed.includes(domain)) {
-		throw InputValidationError.fromCode('email', ValidationErrorCodes.EMAIL_DOMAIN_NOT_ALLOWED_FOR_SSO);
+		throw InputValidationError.fromCode("email", ValidationErrorCodes.EMAIL_DOMAIN_NOT_ALLOWED_FOR_SSO);
 	}
 }
 
 function buildSsoProviderTrait(providerId: string): string {
-	const digest = createHash('sha256').update(providerId).digest('hex').slice(0, 32);
+	const digest = createHash("sha256").update(providerId).digest("hex").slice(0, 32);
 	return `sso_provider:${digest}`;
 }
 
 function buildSsoIdentityTrait(providerId: string, sub: string): string {
-	const digest = createHash('sha256').update(providerId).update('\0').update(sub).digest('hex');
+	const digest = createHash("sha256").update(providerId).update("\0").update(sub).digest("hex");
 	return `sso_identity:${digest}`;
 }
 
 function normalizeSsoEmail(rawEmail: string): string {
 	const email = rawEmail.trim().toLowerCase();
 	if (!EmailType.safeParse(email).success) {
-		throw InputValidationError.fromCode('email', ValidationErrorCodes.INVALID_EMAIL_ADDRESS);
+		throw InputValidationError.fromCode("email", ValidationErrorCodes.INVALID_EMAIL_ADDRESS);
 	}
 	return email;
 }
 
 function normalizeSsoSubject(rawSubject: string): string {
 	if (!rawSubject.trim() || rawSubject.length > 1024) {
-		throw InputValidationError.fromCode('sub', ValidationErrorCodes.INVALID_SSO_TOKEN);
+		throw InputValidationError.fromCode("sub", ValidationErrorCodes.INVALID_SSO_TOKEN);
 	}
 	return rawSubject;
 }
@@ -199,20 +200,38 @@ function readStringClaim(
 	key: string,
 ): string | undefined {
 	const value = record?.[key];
-	return typeof value === 'string' ? value : undefined;
+	return typeof value === "string" ? value : undefined;
 }
 
-function parseTestProviderClaims(rawPayload: string): ResolvedSsoClaims {
-	const parsed = rawPayload.trim().startsWith('{') ? parseJsonRecord(rawPayload) : null;
-	const rawEmail = parsed ? readStringClaim(parsed, 'email') : rawPayload;
+function readSsoGroupValues(
+	record: Record<string, unknown> | JWTPayload | null | undefined,
+	claimName: string,
+): Array<string> | null {
+	const value = record?.[claimName];
+	if (value === undefined || value === null) return null;
+	const candidates = Array.isArray(value) ? value : typeof value === "string" ? [value] : null;
+	if (candidates === null) return null;
+	const groups = new Set<string>();
+	for (const candidate of candidates) {
+		if (typeof candidate !== "string") continue;
+		const group = candidate.trim();
+		if (group.length > 0 && group.length <= 128) groups.add(group);
+		if (groups.size === 100) break;
+	}
+	return Array.from(groups);
+}
+
+function parseTestProviderClaims(rawPayload: string, groupsClaim: string): ResolvedSsoClaims {
+	const parsed = rawPayload.trim().startsWith("{") ? parseJsonRecord(rawPayload) : null;
+	const rawEmail = parsed ? readStringClaim(parsed, "email") : rawPayload;
 	if (!rawEmail) {
-		throw InputValidationError.fromCode('code', ValidationErrorCodes.SSO_TEST_CODE_MISSING_EMAIL);
+		throw InputValidationError.fromCode("code", ValidationErrorCodes.SSO_TEST_CODE_MISSING_EMAIL);
 	}
 	const email = normalizeSsoEmail(rawEmail);
-	const sub = normalizeSsoSubject(parsed ? (readStringClaim(parsed, 'sub') ?? email) : email);
-	const emailVerified = parsed ? (coerceEmailVerified(parsed['email_verified']) ?? true) : true;
-	const name = parsed ? (readStringClaim(parsed, 'name') ?? 'Test SSO User') : 'Test SSO User';
-	return {email, emailVerified, name, sub};
+	const sub = normalizeSsoSubject(parsed ? (readStringClaim(parsed, "sub") ?? email) : email);
+	const emailVerified = parsed ? (coerceEmailVerified(parsed["email_verified"]) ?? true) : true;
+	const name = parsed ? (readStringClaim(parsed, "name") ?? "Test SSO User") : "Test SSO User";
+	return { email, emailVerified, name, sub, groups: readSsoGroupValues(parsed, groupsClaim) };
 }
 
 function readMatchingEmailVerified(
@@ -223,7 +242,7 @@ function readMatchingEmailVerified(
 	if (!record || recordEmail !== expectedEmail) {
 		return undefined;
 	}
-	return coerceEmailVerified(record['email_verified']);
+	return coerceEmailVerified(record["email_verified"]);
 }
 
 function resolveEmailVerified({
@@ -251,14 +270,14 @@ function resolveEmailVerified({
 
 function isJsonWebKeySet(value: unknown): value is JSONWebKeySet {
 	if (!isJsonRecord(value)) return false;
-	const keys = value['keys'];
+	const keys = value["keys"];
 	return Array.isArray(keys) && keys.every(isJsonRecord);
 }
 
 export class SsoService {
-	private static readonly STATE_TTL_SECONDS = seconds('10 minutes');
-	private static readonly DISCOVERY_TTL_SECONDS = seconds('1 hour');
-	private static readonly JWKS_CACHE_TTL_MS = ms('1 hour');
+	private static readonly STATE_TTL_SECONDS = seconds("10 minutes");
+	private static readonly DISCOVERY_TTL_SECONDS = seconds("1 hour");
+	private static readonly JWKS_CACHE_TTL_MS = ms("1 hour");
 	private readonly jwksCache = new Map<string, JwksCacheEntry>();
 	private readonly ssoIdentityRepository = new SsoIdentityRepository();
 
@@ -287,14 +306,14 @@ export class SsoService {
 		return config.enabled && config.ready && config.enforced;
 	}
 
-	async startLogin({redirectTo, redirectUri}: {redirectTo?: string; redirectUri?: string} = {}): Promise<{
+	async startLogin({ redirectTo, redirectUri }: { redirectTo?: string; redirectUri?: string } = {}): Promise<{
 		authorization_url: string;
 		state: string;
 		redirect_uri: string;
 	}> {
 		const config = await this.requireReadyConfig();
 		const isMobile = isMobileSsoRedirectUri(redirectUri, config.redirectUri);
-		const state = `${isMobile ? SSO_MOBILE_STATE_PREFIX : ''}${randomHexToken(STATE_BYTE_LENGTH)}`;
+		const state = `${isMobile ? SSO_MOBILE_STATE_PREFIX : ""}${randomHexToken(STATE_BYTE_LENGTH)}`;
 		const codeVerifier = randomBase64Url(CODE_VERIFIER_BYTE_LENGTH);
 		const codeChallenge = buildCodeChallenge(codeVerifier);
 		const nonce = randomBase64Url(NONCE_BYTE_LENGTH);
@@ -305,34 +324,34 @@ export class SsoService {
 			redirectUri: config.redirectUri,
 			createdAt: Date.now(),
 		};
-		const {cache} = this.apiContext.services;
+		const { cache } = this.apiContext.services;
 		await cache.set(buildStateCacheKey(state), statePayload, SsoService.STATE_TTL_SECONDS);
 		const searchParams = new URLSearchParams({
-			response_type: 'code',
-			client_id: config.clientId ?? '',
+			response_type: "code",
+			client_id: config.clientId ?? "",
 			redirect_uri: config.redirectUri,
 			scope: config.scope,
 			state,
 			code_challenge: codeChallenge,
-			code_challenge_method: 'S256',
+			code_challenge_method: "S256",
 			nonce,
 		});
 		let authorizationUrlString: string;
 		try {
-			const authorizationUrl = new URL(config.authorizationUrl ?? '');
+			const authorizationUrl = new URL(config.authorizationUrl ?? "");
 			for (const [k, v] of searchParams.entries()) {
 				authorizationUrl.searchParams.set(k, v);
 			}
 			authorizationUrlString = authorizationUrl.toString();
 		} catch {
 			if (config.isTestProvider) {
-				const joiner = (config.authorizationUrl ?? '').includes('?') ? '&' : '?';
+				const joiner = (config.authorizationUrl ?? "").includes("?") ? "&" : "?";
 				authorizationUrlString = `${config.authorizationUrl}${joiner}${searchParams.toString()}`;
 			} else {
 				throw new FeatureTemporarilyDisabledError();
 			}
 		}
-		return {authorization_url: authorizationUrlString, state, redirect_uri: config.redirectUri};
+		return { authorization_url: authorizationUrlString, state, redirect_uri: config.redirectUri };
 	}
 
 	async completeLogin({
@@ -351,10 +370,10 @@ export class SsoService {
 		redirect_to: string;
 	}> {
 		const config = await this.requireReadyConfig();
-		const {cache} = this.apiContext.services;
+		const { cache } = this.apiContext.services;
 		const statePayload = await cache.getAndDelete<SsoStatePayload>(buildStateCacheKey(state));
 		if (!statePayload) {
-			throw InputValidationError.fromCode('state', ValidationErrorCodes.INVALID_OR_EXPIRED_SSO_STATE);
+			throw InputValidationError.fromCode("state", ValidationErrorCodes.INVALID_OR_EXPIRED_SSO_STATE);
 		}
 		const tokenResponse = await this.exchangeCode({
 			code,
@@ -364,11 +383,15 @@ export class SsoService {
 		});
 		const claims = await this.resolveClaims(tokenResponse, config, statePayload.nonce);
 		const user = await this.resolveUserFromClaims(claims, config, requestCache);
+		if (canJoinSingleCommunity(user)) {
+			await this.singleCommunityService.joinStockCommunity(user.id, requestCache);
+		}
+		await this.syncSsoGroupRoles(user, claims.groups, config, requestCache);
 		const [token] = await AuthSession.createAuthSession(this.apiContext, {
 			user,
 			origin: AuthSession.resolveSessionOrigin(this.apiContext, request),
 		});
-		return {token, user_id: user.id.toString(), redirect_to: statePayload.redirectTo ?? ''};
+		return { token, user_id: user.id.toString(), redirect_to: statePayload.redirectTo ?? "" };
 	}
 
 	private async resolveUserFromClaims(
@@ -377,42 +400,42 @@ export class SsoService {
 		requestCache: RequestCache,
 	): Promise<User> {
 		if (!claims.emailVerified) {
-			throw InputValidationError.fromCode('email_verified', ValidationErrorCodes.INVALID_SSO_TOKEN);
+			throw InputValidationError.fromCode("email_verified", ValidationErrorCodes.INVALID_SSO_TOKEN);
 		}
 		const emailLower = claims.email.toLowerCase();
 		getLogger().info(
-			usesUsernameSignIn() ? {has_sub: true} : {email: emailLower, has_sub: true},
-			'SSO login with sub claim',
+			usesUsernameSignIn() ? { has_sub: true } : { email: emailLower, has_sub: true },
+			"SSO login with sub claim",
 		);
 		const identityUserId = await this.ssoIdentityRepository.findUserId(config.providerId, claims.sub);
 		if (identityUserId) {
 			const user = await this.apiContext.services.users.findUnique(identityUserId);
 			if (!user) {
 				getLogger().error(
-					{user_id: identityUserId.toString()},
-					'SSO identity mapping points at a missing user; refusing reassignment',
+					{ user_id: identityUserId.toString() },
+					"SSO identity mapping points at a missing user; refusing reassignment",
 				);
-				throw InputValidationError.fromCode('sub', ValidationErrorCodes.SSO_IDENTITY_MISMATCH);
+				throw InputValidationError.fromCode("sub", ValidationErrorCodes.SSO_IDENTITY_MISMATCH);
 			}
 			return this.bindSsoIdentity(user, claims.sub, config);
 		}
-		const {users} = this.apiContext.services;
+		const { users } = this.apiContext.services;
 		const existingUser = await users.findByEmail(emailLower);
 		if (existingUser) {
 			return this.bindSsoIdentity(existingUser, claims.sub, config);
 		}
 		AuthUtility.assertNetworkAllowed(this.apiContext);
 		if (!config.autoProvision) {
-			throw new SsoRequiredError();
+			throw new SsoRequiredError(SsoRequiredReasons.NO_ACCOUNT);
 		}
 		const registrationConfig = await this.instanceConfigRepository.getRegistrationConfig();
-		if (registrationConfig.mode === 'closed') {
+		if (registrationConfig.mode === "closed") {
 			throw new RegistrationClosedError();
 		}
-		await assertEmailNotBlocklisted(emailLower, 'email');
-		const pendingApproval = registrationConfig.mode === 'approval';
+		await assertEmailNotBlocklisted(emailLower, "email");
+		const pendingApproval = registrationConfig.mode === "approval";
 		const autoJoinInviteCode = this.apiContext.services.config.instance.autoJoinInviteCode?.trim() || null;
-		const user = await this.provisionUserFromClaims(claims, config, {pendingApproval, autoJoinInviteCode});
+		const user = await this.provisionUserFromClaims(claims, config, { pendingApproval, autoJoinInviteCode });
 		if (pendingApproval) {
 			throw new RegistrationPendingApprovalError();
 		}
@@ -440,36 +463,82 @@ export class SsoService {
 			return;
 		}
 		getLogger().error(
-			{user_id: userId.toString(), owner_user_id: ownerId?.toString() ?? null},
-			'SSO identity is already linked to another account',
+			{ user_id: userId.toString(), owner_user_id: ownerId?.toString() ?? null },
+			"SSO identity is already linked to another account",
 		);
-		throw InputValidationError.fromCode('sub', ValidationErrorCodes.SSO_IDENTITY_MISMATCH);
+		throw InputValidationError.fromCode("sub", ValidationErrorCodes.SSO_IDENTITY_MISMATCH);
 	}
 
 	private async bindSsoIdentity(user: User, sub: string, config: ResolvedSsoConfig): Promise<User> {
 		const identityTrait = buildSsoIdentityTrait(config.providerId, sub);
 		const traits = user.traits;
-		const existingIdentities = Array.from(traits).filter((trait) => trait.startsWith('sso_identity:'));
+		const existingIdentities = Array.from(traits).filter((trait) => trait.startsWith("sso_identity:"));
 		if (existingIdentities.length > 0 && !traits.has(identityTrait)) {
-			getLogger().error({user_id: user.id.toString()}, 'SSO identity claim did not match linked account');
-			throw InputValidationError.fromCode('sub', ValidationErrorCodes.SSO_IDENTITY_MISMATCH);
+			getLogger().error({ user_id: user.id.toString() }, "SSO identity claim did not match linked account");
+			throw InputValidationError.fromCode("sub", ValidationErrorCodes.SSO_IDENTITY_MISMATCH);
 		}
 		await this.claimSsoIdentity(user.id, sub, config);
 		if (traits.has(identityTrait)) {
 			return user;
 		}
-		traits.add('sso');
+		traits.add("sso");
 		traits.add(`sso:${config.providerId}`);
 		traits.add(buildSsoProviderTrait(config.providerId));
 		traits.add(identityTrait);
-		const {users} = this.apiContext.services;
-		return users.patchUpsert(user.id, {traits}, user.toRow());
+		const { users } = this.apiContext.services;
+		return users.patchUpsert(user.id, { traits }, user.toRow());
+	}
+
+	private async syncSsoGroupRoles(
+		user: User,
+		groups: ReadonlyArray<string> | null,
+		config: ResolvedSsoConfig,
+		requestCache: RequestCache,
+	): Promise<void> {
+		if (groups === null) return;
+		const managedTraitPrefix = "sso_managed_role:";
+		const previouslyManaged = Array.from(user.traits)
+			.filter((trait) => trait.startsWith(managedTraitPrefix))
+			.map((trait) => trait.slice(managedTraitPrefix.length))
+			.filter((roleId) => /^\d{1,20}$/.test(roleId));
+		const managedRoleIds = new Set([
+			...previouslyManaged,
+			...config.groupRoleMappings.map((mapping) => mapping.role_id),
+		]);
+		if (managedRoleIds.size === 0) return;
+		const groupSet = new Set(groups);
+		const desiredRoleIds = new Set(
+			config.groupRoleMappings.filter((mapping) => groupSet.has(mapping.group)).map((mapping) => mapping.role_id),
+		);
+		try {
+			const guildId = await this.singleCommunityService.syncSsoRoleMappings({
+				userId: user.id,
+				managedRoleIds: Array.from(managedRoleIds),
+				desiredRoleIds: Array.from(desiredRoleIds),
+				requestCache,
+			});
+			if (guildId === null) return;
+		} catch (error) {
+			getLogger().warn({ user_id: user.id.toString(), error }, "Failed to synchronize SSO group roles");
+			return;
+		}
+		const nextTraits = new Set(Array.from(user.traits).filter((trait) => !trait.startsWith(managedTraitPrefix)));
+		for (const roleId of config.groupRoleMappings.map((mapping) => mapping.role_id)) {
+			nextTraits.add(`${managedTraitPrefix}${roleId}`);
+		}
+		if (nextTraits.size !== user.traits.size || Array.from(nextTraits).some((trait) => !user.traits.has(trait))) {
+			try {
+				await this.apiContext.services.users.patchUpsert(user.id, { traits: nextTraits }, user.toRow());
+			} catch (error) {
+				getLogger().warn({ user_id: user.id.toString(), error }, "Failed to persist SSO-managed role metadata");
+			}
+		}
 	}
 
 	private async allocateDiscriminator(username: string): Promise<number> {
-		const result = await this.discriminatorService.generateDiscriminator({username});
+		const result = await this.discriminatorService.generateDiscriminator({ username });
 		if (!result.available) {
-			throw InputValidationError.fromCode('username', ValidationErrorCodes.SSO_UNABLE_TO_ALLOCATE_DISCRIMINATOR);
+			throw InputValidationError.fromCode("username", ValidationErrorCodes.SSO_UNABLE_TO_ALLOCATE_DISCRIMINATOR);
 		}
 		return result.discriminator;
 	}
@@ -482,18 +551,18 @@ export class SsoService {
 			autoJoinInviteCode?: string | null;
 		},
 	): Promise<User> {
-		const {users, snowflake, cache} = this.apiContext.services;
+		const { users, snowflake, cache } = this.apiContext.services;
 		const accountIdentity = await this.instanceConfigRepository.getAccountIdentity();
 		const usernameMode = accountIdentity.mode === AccountIdentityModes.USERNAME;
 		const uniqueUsernames = accountIdentity.tagStyle === TagStyles.NONE;
 		const userId = (await snowflake.generate()) as UserID;
-		const baseName = claims.name?.trim() || claims.email.split('@')[0] || generateRandomUsername();
+		const baseName = claims.name?.trim() || claims.email.split("@")[0] || generateRandomUsername();
 		const derivedUsername = deriveUsernameFromDisplayName(baseName) ?? generateRandomUsername();
 		const username = uniqueUsernames ? await deriveAvailableUsername(users, derivedUsername) : derivedUsername;
 		const discriminator = uniqueUsernames ? USERNAME_MODE_DISCRIMINATOR : await this.allocateDiscriminator(username);
 		const now = new Date();
 		const traits = new Set<string>([
-			'sso',
+			"sso",
 			`sso:${config.providerId}`,
 			buildSsoProviderTrait(config.providerId),
 			buildSsoIdentityTrait(config.providerId, claims.sub),
@@ -503,8 +572,8 @@ export class SsoService {
 		}
 		const globalName = claims.name?.substring(0, 256) ?? username;
 		if (
-			profileSubstringBlocklistCache.containsBannedSubstring('username', username) ||
-			profileSubstringBlocklistCache.containsBannedSubstring('global_name', globalName)
+			profileSubstringBlocklistCache.containsBannedSubstring("username", username) ||
+			profileSubstringBlocklistCache.containsBannedSubstring("global_name", globalName)
 		) {
 			throw new ContentBlockedError();
 		}
@@ -535,7 +604,7 @@ export class SsoService {
 		let usernameReservation: UsernameReservation | null = null;
 		try {
 			if (uniqueUsernames) {
-				usernameReservation = await reserveUsername({users, cache}, username);
+				usernameReservation = await reserveUsername({ users, cache }, username);
 			}
 			if (options?.pendingApproval) {
 				await this.instanceConfigRepository.addPendingRegistration({
@@ -556,19 +625,19 @@ export class SsoService {
 			await users.upsertSettings(
 				UserSettings.getDefaultUserSettings({
 					userId,
-					locale: 'en-US',
+					locale: "en-US",
 					isAdult: true,
 				}),
 			);
 			void this.kvActivityTracker.updateActivity(user.id, now).catch((error: unknown) => {
-				getLogger().warn({error, userId: user.id}, 'Failed to update real-time user activity');
+				getLogger().warn({ error, userId: user.id }, "Failed to update real-time user activity");
 			});
 			await emitActivity(
-				'registration',
+				"registration",
 				user.id.toString(),
 				{
 					user_id: user.id.toString(),
-					method: 'oauth',
+					method: "oauth",
 					email: user.email,
 					username: user.username,
 					username_user_chosen: false,
@@ -586,15 +655,15 @@ export class SsoService {
 		} catch (error) {
 			if (!userCreated) {
 				await this.ssoIdentityRepository.releaseIdentity(config.providerId, claims.sub).catch((releaseError) => {
-					getLogger().error({releaseError}, 'Failed to release SSO identity after user provisioning failed');
+					getLogger().error({ releaseError }, "Failed to release SSO identity after user provisioning failed");
 				});
 				if (options?.pendingApproval && !createAttempted) {
 					await this.instanceConfigRepository
 						.removePendingRegistration(userId.toString())
 						.catch((removeError: unknown) => {
 							getLogger().error(
-								{userId: userId.toString(), removeError},
-								'Failed to withdraw the pending approval of an SSO user that was never created',
+								{ userId: userId.toString(), removeError },
+								"Failed to withdraw the pending approval of an SSO user that was never created",
 							);
 						});
 				}
@@ -616,16 +685,16 @@ export class SsoService {
 		if (config.isTestProvider) {
 			const rawEmail = tokenResponse.id_token || tokenResponse.access_token;
 			if (!rawEmail) {
-				throw InputValidationError.fromCode('code', ValidationErrorCodes.SSO_TEST_CODE_MISSING_EMAIL);
+				throw InputValidationError.fromCode("code", ValidationErrorCodes.SSO_TEST_CODE_MISSING_EMAIL);
 			}
-			const testClaims = parseTestProviderClaims(rawEmail);
+			const testClaims = parseTestProviderClaims(rawEmail, config.groupsClaim);
 			validateEmailAgainstAllowlist(testClaims.email, config.allowedEmailDomains);
 			return testClaims;
 		}
 		let claims: JWTPayload | null = null;
 		if (tokenResponse.id_token) {
 			if (!config.jwksUrl) {
-				getLogger().warn('SSO id_token returned but no JWKS URL is configured; ignoring id_token claims');
+				getLogger().warn("SSO id_token returned but no JWKS URL is configured; ignoring id_token claims");
 			} else {
 				claims = await this.verifyIdToken(tokenResponse.id_token, config, expectedNonce);
 			}
@@ -634,35 +703,35 @@ export class SsoService {
 		if (config.userInfoUrl && tokenResponse.access_token) {
 			userInfo = await this.fetchUserInfo(config.userInfoUrl, tokenResponse.access_token);
 		}
-		const idTokenSub = claims ? readStringClaim(claims, 'sub') : undefined;
-		const userInfoSub = userInfo ? readStringClaim(userInfo, 'sub') : undefined;
+		const idTokenSub = claims ? readStringClaim(claims, "sub") : undefined;
+		const userInfoSub = userInfo ? readStringClaim(userInfo, "sub") : undefined;
 		if (claims && userInfo) {
 			if (!idTokenSub || !userInfoSub || idTokenSub !== userInfoSub) {
-				getLogger().error('SSO sub mismatch between id_token and userinfo');
-				throw InputValidationError.fromCode('sub', ValidationErrorCodes.SSO_IDENTITY_MISMATCH);
+				getLogger().error("SSO sub mismatch between id_token and userinfo");
+				throw InputValidationError.fromCode("sub", ValidationErrorCodes.SSO_IDENTITY_MISMATCH);
 			}
 		}
 		if (!claims && !userInfo) {
-			throw InputValidationError.fromCode('sso', ValidationErrorCodes.SSO_MISCONFIGURED);
+			throw InputValidationError.fromCode("sso", ValidationErrorCodes.SSO_MISCONFIGURED);
 		}
 		const rawSub = idTokenSub ?? userInfoSub;
 		if (!rawSub) {
-			throw InputValidationError.fromCode('sub', ValidationErrorCodes.INVALID_SSO_TOKEN);
+			throw InputValidationError.fromCode("sub", ValidationErrorCodes.INVALID_SSO_TOKEN);
 		}
 		const sub = normalizeSsoSubject(rawSub);
-		const idTokenEmail = readStringClaim(claims, 'email');
-		const userInfoEmail = readStringClaim(userInfo, 'email');
+		const idTokenEmail = readStringClaim(claims, "email");
+		const userInfoEmail = readStringClaim(userInfo, "email");
 		const normalizedIdTokenEmail = idTokenEmail ? normalizeSsoEmail(idTokenEmail) : undefined;
 		const normalizedUserInfoEmail = userInfoEmail ? normalizeSsoEmail(userInfoEmail) : undefined;
 		if (normalizedIdTokenEmail && normalizedUserInfoEmail && normalizedIdTokenEmail !== normalizedUserInfoEmail) {
-			getLogger().error('SSO email mismatch between id_token and userinfo');
-			throw InputValidationError.fromCode('email', ValidationErrorCodes.SSO_IDENTITY_MISMATCH);
+			getLogger().error("SSO email mismatch between id_token and userinfo");
+			throw InputValidationError.fromCode("email", ValidationErrorCodes.SSO_IDENTITY_MISMATCH);
 		}
 		const email =
 			normalizedIdTokenEmail ??
 			normalizedUserInfoEmail ??
 			(() => {
-				throw InputValidationError.fromCode('email', ValidationErrorCodes.SSO_PROVIDER_DID_NOT_RETURN_EMAIL);
+				throw InputValidationError.fromCode("email", ValidationErrorCodes.SSO_PROVIDER_DID_NOT_RETURN_EMAIL);
 			})();
 		const primaryClaims = normalizedIdTokenEmail ? claims : userInfo;
 		const emailVerified = resolveEmailVerified({
@@ -673,11 +742,18 @@ export class SsoService {
 			email,
 		});
 		if (!emailVerified) {
-			throw InputValidationError.fromCode('email_verified', ValidationErrorCodes.INVALID_SSO_TOKEN);
+			throw InputValidationError.fromCode("email_verified", ValidationErrorCodes.INVALID_SSO_TOKEN);
 		}
-		const name = readStringClaim(primaryClaims, 'name') ?? null;
+		const name = readStringClaim(primaryClaims, "name") ?? null;
 		validateEmailAgainstAllowlist(email, config.allowedEmailDomains);
-		const resolvedClaims: ResolvedSsoClaims = {email, emailVerified, name, sub};
+		const groupSource = claims && Object.hasOwn(claims, config.groupsClaim) ? claims : userInfo;
+		const resolvedClaims: ResolvedSsoClaims = {
+			email,
+			emailVerified,
+			name,
+			sub,
+			groups: readSsoGroupValues(groupSource, config.groupsClaim),
+		};
 		return resolvedClaims;
 	}
 
@@ -685,30 +761,30 @@ export class SsoService {
 		try {
 			if (config.jwksUrl) {
 				const jwks = await this.getOrCreateJwks(config.jwksUrl);
-				const {payload} = await jwtVerify(idToken, jwks, {
+				const { payload } = await jwtVerify(idToken, jwks, {
 					issuer: config.issuerForVerification ?? undefined,
 					audience: config.clientId ?? undefined,
 					clockTolerance: 10,
 				});
-				const nonce = payload['nonce'];
+				const nonce = payload["nonce"];
 				if (nonce === undefined) {
-					getLogger().warn('SSO id_token missing required nonce claim');
-					throw new Error('nonce missing');
+					getLogger().warn("SSO id_token missing required nonce claim");
+					throw new Error("nonce missing");
 				}
-				if (typeof nonce !== 'string' || nonce.length === 0 || nonce !== expectedNonce) {
-					throw new Error('nonce mismatch');
+				if (typeof nonce !== "string" || nonce.length === 0 || nonce !== expectedNonce) {
+					throw new Error("nonce mismatch");
 				}
 				return payload;
 			}
 			return decodeJwt(idToken);
 		} catch (error) {
-			getLogger().error({error}, 'Failed to verify SSO id_token');
-			throw InputValidationError.fromCode('id_token', ValidationErrorCodes.INVALID_SSO_TOKEN);
+			getLogger().error({ error }, "Failed to verify SSO id_token");
+			throw InputValidationError.fromCode("id_token", ValidationErrorCodes.INVALID_SSO_TOKEN);
 		}
 	}
 
 	private async getOrCreateJwks(jwksUrl: string): Promise<RemoteJwkSetResolver> {
-		await this.assertPublicOutboundUrl(jwksUrl, 'jwks_url');
+		await this.assertPublicOutboundUrl(jwksUrl, "jwks_url");
 		const now = Date.now();
 		const cached = this.jwksCache.get(jwksUrl);
 		if (cached && now - cached.cachedAt < SsoService.JWKS_CACHE_TTL_MS) {
@@ -718,12 +794,12 @@ export class SsoService {
 			const response = await FetchUtils.sendRequest(
 				{
 					url: jwksUrl,
-					method: 'GET',
-					headers: {Accept: 'application/json'},
-					timeout: ms('5 seconds'),
-					serviceName: 'sso_jwks',
+					method: "GET",
+					headers: { Accept: "application/json" },
+					timeout: ms("5 seconds"),
+					serviceName: "sso_jwks",
 				},
-				{requestUrlPolicy: getSsoRequestUrlPolicy()},
+				{ requestUrlPolicy: getSsoRequestUrlPolicy() },
 			);
 			if (response.status < 200 || response.status >= 300) {
 				FetchUtils.discardResponseBody(response.stream, response.status);
@@ -733,11 +809,11 @@ export class SsoService {
 				maxBytes: EXTERNAL_RESPONSE_LIMITS.ssoJwksBytes,
 				headers: response.headers,
 				url: jwksUrl,
-				description: 'SSO JWKS response',
+				description: "SSO JWKS response",
 			});
 			const parsed = parseJsonWithGuard(rawBody, isJsonWebKeySet);
 			if (!parsed) {
-				throw new Error('SSO JWKS response was not a JSON Web Key Set');
+				throw new Error("SSO JWKS response was not a JSON Web Key Set");
 			}
 			return parsed;
 		};
@@ -751,7 +827,7 @@ export class SsoService {
 				currentJwks = await fetchJwks();
 				currentResolver = createLocalJWKSet(currentJwks);
 				fetchedAt = Date.now();
-				this.jwksCache.set(jwksUrl, {jwks, cachedAt: fetchedAt});
+				this.jwksCache.set(jwksUrl, { jwks, cachedAt: fetchedAt });
 			})().finally(() => {
 				pendingReload = null;
 			});
@@ -800,7 +876,7 @@ export class SsoService {
 				writable: false,
 			},
 		});
-		this.jwksCache.set(jwksUrl, {jwks, cachedAt: now});
+		this.jwksCache.set(jwksUrl, { jwks, cachedAt: now });
 		if (this.jwksCache.size > 10) {
 			for (const [url, entry] of this.jwksCache.entries()) {
 				if (now - entry.cachedAt >= SsoService.JWKS_CACHE_TTL_MS) {
@@ -815,34 +891,34 @@ export class SsoService {
 		const resp = await FetchUtils.sendRequest(
 			{
 				url: userInfoUrl,
-				method: 'GET',
+				method: "GET",
 				headers: {
 					Authorization: `Bearer ${accessToken}`,
-					Accept: 'application/json',
+					Accept: "application/json",
 				},
-				timeout: ms('15 seconds'),
-				serviceName: 'sso_user_info',
+				timeout: ms("15 seconds"),
+				serviceName: "sso_user_info",
 			},
-			{requestUrlPolicy: getSsoRequestUrlPolicy()},
+			{ requestUrlPolicy: getSsoRequestUrlPolicy() },
 		);
 		if (resp.status < 200 || resp.status >= 300) {
 			FetchUtils.discardResponseBody(resp.stream, resp.status);
-			throw InputValidationError.fromCode('access_token', ValidationErrorCodes.FAILED_TO_FETCH_SSO_USER_INFO);
+			throw InputValidationError.fromCode("access_token", ValidationErrorCodes.FAILED_TO_FETCH_SSO_USER_INFO);
 		}
 		try {
 			const rawBody = await FetchUtils.streamToStringWithLimit(resp.stream, {
 				maxBytes: EXTERNAL_RESPONSE_LIMITS.ssoUserInfoBytes,
 				headers: resp.headers,
 				url: userInfoUrl,
-				description: 'SSO user info response',
+				description: "SSO user info response",
 			});
 			const parsed = parseJsonRecord(rawBody);
 			if (!parsed) {
-				throw new Error('SSO user info response was not a JSON object');
+				throw new Error("SSO user info response was not a JSON object");
 			}
 			return parsed;
 		} catch {
-			throw InputValidationError.fromCode('access_token', ValidationErrorCodes.FAILED_TO_PARSE_SSO_USER_INFO);
+			throw InputValidationError.fromCode("access_token", ValidationErrorCodes.FAILED_TO_PARSE_SSO_USER_INFO);
 		}
 	}
 
@@ -861,52 +937,52 @@ export class SsoService {
 		access_token?: string;
 	}> {
 		if (config.isTestProvider) {
-			return {id_token: code};
+			return { id_token: code };
 		}
 		const body = new URLSearchParams({
-			grant_type: 'authorization_code',
+			grant_type: "authorization_code",
 			code,
 			redirect_uri: redirectUri,
-			client_id: config.clientId ?? '',
+			client_id: config.clientId ?? "",
 			code_verifier: codeVerifier,
 		});
 		if (config.clientSecret) {
-			body.set('client_secret', config.clientSecret);
+			body.set("client_secret", config.clientSecret);
 		}
 		const headers: Record<string, string> = {
-			Accept: 'application/json',
-			'Content-Type': 'application/x-www-form-urlencoded',
+			Accept: "application/json",
+			"Content-Type": "application/x-www-form-urlencoded",
 		};
 		const resp = await FetchUtils.sendRequest(
 			{
-				url: config.tokenUrl ?? '',
-				method: 'POST',
+				url: config.tokenUrl ?? "",
+				method: "POST",
 				headers,
 				body,
-				timeout: ms('15 seconds'),
-				serviceName: 'sso_token_exchange',
+				timeout: ms("15 seconds"),
+				serviceName: "sso_token_exchange",
 			},
-			{requestUrlPolicy: getSsoRequestUrlPolicy()},
+			{ requestUrlPolicy: getSsoRequestUrlPolicy() },
 		);
 		if (resp.status < 200 || resp.status >= 300) {
 			FetchUtils.discardResponseBody(resp.stream, resp.status);
-			throw InputValidationError.fromCode('code', ValidationErrorCodes.INVALID_SSO_AUTHORIZATION_CODE);
+			throw InputValidationError.fromCode("code", ValidationErrorCodes.INVALID_SSO_AUTHORIZATION_CODE);
 		}
 		const rawBody = await FetchUtils.streamToStringWithLimit(resp.stream, {
 			maxBytes: EXTERNAL_RESPONSE_LIMITS.ssoTokenBytes,
 			headers: resp.headers,
-			url: config.tokenUrl ?? '',
-			description: 'SSO token response',
+			url: config.tokenUrl ?? "",
+			description: "SSO token response",
 		});
-		return parseTokenEndpointResponse(resp.headers.get('content-type'), rawBody);
+		return parseTokenEndpointResponse(resp.headers.get("content-type"), rawBody);
 	}
 
 	private async getResolvedConfig(): Promise<ResolvedSsoConfig> {
-		const {config} = this.apiContext.services;
-		const stored = await this.instanceConfigRepository.getSsoConfig({includeSecret: true});
+		const { config } = this.apiContext.services;
+		const stored = await this.instanceConfigRepository.getSsoConfig({ includeSecret: true });
 		const redirectUri = deriveSsoRedirectUri(config.endpoints.webApp);
-		const scope = stored.scope?.trim() || 'openid email profile';
-		const providerId = stored.issuer || stored.authorizationUrl || 'sso';
+		const scope = stored.scope?.trim() || "openid email profile";
+		const providerId = stored.issuer || stored.authorizationUrl || "sso";
 		let authorizationUrl = stored.authorizationUrl;
 		let tokenUrl = stored.tokenUrl;
 		let userInfoUrl = stored.userInfoUrl;
@@ -921,11 +997,11 @@ export class SsoService {
 		);
 		const validatedIssuer =
 			stored.issuer && !isTestProvider
-				? await this.validateOptionalPublicOutboundUrl(stored.issuer, 'issuer')
+				? await this.validateOptionalPublicOutboundUrl(stored.issuer, "issuer")
 				: stored.issuer;
 		if (validatedIssuer) {
 			const cacheKey = buildDiscoveryCacheKey(validatedIssuer);
-			const {cache} = this.apiContext.services;
+			const { cache } = this.apiContext.services;
 			let discovered = await cache.get<{
 				issuer: string;
 				authorization_endpoint?: string;
@@ -946,10 +1022,10 @@ export class SsoService {
 			issuerForVerification = discovered?.issuer ?? validatedIssuer;
 		}
 		if (!isTestProvider) {
-			authorizationUrl = await this.validateOptionalPublicOutboundUrl(authorizationUrl, 'authorization_url');
-			tokenUrl = await this.validateOptionalPublicOutboundUrl(tokenUrl, 'token_url');
-			userInfoUrl = await this.validateOptionalPublicOutboundUrl(userInfoUrl, 'user_info_url');
-			jwksUrl = await this.validateOptionalPublicOutboundUrl(jwksUrl, 'jwks_url');
+			authorizationUrl = await this.validateOptionalPublicOutboundUrl(authorizationUrl, "authorization_url");
+			tokenUrl = await this.validateOptionalPublicOutboundUrl(tokenUrl, "token_url");
+			userInfoUrl = await this.validateOptionalPublicOutboundUrl(userInfoUrl, "user_info_url");
+			jwksUrl = await this.validateOptionalPublicOutboundUrl(jwksUrl, "jwks_url");
 		}
 		const canResolveClaims = isTestProvider || Boolean(jwksUrl) || Boolean(userInfoUrl);
 		const ready =
@@ -981,8 +1057,8 @@ export class SsoService {
 			return await this.assertPublicOutboundUrl(rawUrl, fieldName);
 		} catch (error) {
 			getLogger().warn(
-				{fieldName, rawUrl: formatUrlForDiagnostics(rawUrl), error},
-				'Ignoring SSO URL that failed outbound policy validation',
+				{ fieldName, rawUrl: formatUrlForDiagnostics(rawUrl), error },
+				"Ignoring SSO URL that failed outbound policy validation",
 			);
 			return null;
 		}
