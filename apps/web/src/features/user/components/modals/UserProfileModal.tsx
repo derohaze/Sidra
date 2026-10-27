@@ -798,7 +798,9 @@ export const UserProfileModal: UserProfileModalComponent = observer(
 				: borderProfile?.accent_color;
 		const borderColor = getUserAccentColor(displayUser, borderAccentColor);
 		// Sidra: the profile frame hugs the left profile card; the modal lets it spill out (see ProfileModalContent).
-		const profileFrame = showProfileSkeleton ? null : getProfileFrame(displayUser);
+		const profileFrame = showProfileSkeleton
+			? null
+			: getProfileFrame(displayUser, resolvedProfile.premiumType);
 		return (
 			<Modal.Root
 				size="medium"

@@ -15,6 +15,7 @@ import { formatDisplayValue, humanizeLabel, StructuredData } from "@/components/
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { adminApi } from "@/lib/admin-api";
+import { blocklistFieldValue } from "@/lib/admin-values";
 import { getAdminApiErrorMessage, useAdminApi, useAdminMutation } from "@/lib/use-admin-api";
 
 const listTypes = ["ip", "email", "phrase", "url", "url-domain", "file-sha", "avatar-hash", "profile-substring"] as const;
@@ -72,12 +73,6 @@ type BlocklistMetadata = {
 
 function asRecord(value: unknown): AdminRecord {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as AdminRecord) : {};
-}
-
-function blocklistFieldValue(field: string, value: string): unknown {
-  if (field === "match_subdomains") return value === "true";
-  if (field === "severity") return value === "" ? undefined : Number(value);
-  return value.trim() ? value.trim() : undefined;
 }
 
 function entryDetails(entry: AdminRecord) {
@@ -257,7 +252,10 @@ export function BlocklistWorkspace({ initialType = "ip" }: { initialType?: ListT
                 ) : (
                   <Field key={field} label={humanizeLabel(field)}>
                     <TextInput
-                      type={field === "severity" ? "number" : "text"}
+                      type={field === "severity" || field === "duration_hours" ? "number" : "text"}
+                      min={field === "severity" || field === "duration_hours" ? 0 : undefined}
+                      max={field === "severity" ? 3 : field === "duration_hours" ? 8760 : undefined}
+                      step={1}
                       value={fieldValues[field] ?? ""}
                       onChange={(event) =>
                         setFieldValues((current) => ({ ...current, [field]: event.target.value }))

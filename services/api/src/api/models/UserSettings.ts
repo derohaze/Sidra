@@ -5,7 +5,8 @@ import {Config} from '@app/api/Config';
 import type {UserSettingsRow} from '@app/api/database/types/UserTypes';
 import {UserCustomStatus} from '@app/api/models/UserCustomStatus';
 import {UserGuildFolder} from '@app/api/models/UserGuildFolder';
-import type {LocaleCode} from '@sidra/constants/src/Locales';
+import {Locales, type LocaleCode} from '@sidra/constants/src/Locales';
+import {getLocaleByCode} from '@sidra/i18n/src/locale/catalog/LocaleCatalog';
 import {
 	DEFAULT_GUILD_FOLDER_ICON,
 	FriendSourceFlags,
@@ -74,7 +75,7 @@ export class UserSettings {
 
 	constructor(row: UserSettingsRow) {
 		this.userId = row.user_id;
-		this.locale = row.locale;
+		this.locale = getLocaleByCode(row.locale) ?? Locales.EN_US;
 		this.theme = row.theme;
 		this.status = row.status;
 		this.statusResetsAt = row.status_resets_at ?? null;

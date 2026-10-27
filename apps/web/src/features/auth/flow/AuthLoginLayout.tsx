@@ -11,6 +11,7 @@ import {
 import * as AuthenticationCommands from '@app/features/auth/commands/AuthenticationCommands';
 import {AccountSelector} from '@app/features/auth/components/accounts/AccountSelector';
 import styles from '@app/features/auth/components/pages/LoginPage.module.css';
+import sharedStyles from '@app/features/auth/flow/AuthPageStyles.module.css';
 import {AuthRouterLink} from '@app/features/auth/flow/AuthRouterLink';
 import {
 	AuthSsoPanel,
@@ -46,7 +47,6 @@ import {
 } from '@app/features/auth/flow/BrowserLoginHandoffModal';
 import {AuthClientPermissionStep} from '@app/features/auth/flow/client_intro/AuthClientPermissionStep';
 import {AuthClientPreferencesStep} from '@app/features/auth/flow/client_intro/AuthClientPreferencesStep';
-import {AuthClientWelcomeStep} from '@app/features/auth/flow/client_intro/AuthClientWelcomeStep';
 import {useDesktopClientIntroFlow} from '@app/features/auth/flow/client_intro/useDesktopClientIntroFlow';
 import DesktopHandoffAccountSelector from '@app/features/auth/flow/DesktopHandoffAccountSelector';
 import {HandoffApprovalFlow} from '@app/features/auth/flow/HandoffApprovalFlow';
@@ -71,7 +71,7 @@ import {
 	type LoginSuccessPayload,
 	startSsoLogin,
 } from '@app/features/auth/state/AuthFlow';
-import {AuthCardVariant, AuthLayoutContentMode, useAuthLayoutContext} from '@app/features/auth/state/AuthLayoutContext';
+import {AuthCardVariant, AuthLayoutContentMode} from '@app/features/auth/state/AuthLayoutContext';
 import type {AuthRuntimeTarget} from '@app/features/auth/state/AuthRuntimeTarget';
 import {accountLoginIdentifierField, accountSignInIdentifier} from '@app/features/auth/utils/AccountSignInIdentifier';
 import {shouldOfferOldAppSignIn} from '@app/features/auth/utils/OldAppSignIn';
@@ -89,7 +89,7 @@ import {isDesktop, navigateToExternalURL} from '@app/features/ui/utils/NativeUti
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
-import {type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useState} from 'react';
+import {cloneElement, type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useState} from 'react';
 
 const SIGN_IN_FLOW_DESCRIPTOR = msg({
 	message: 'Sign-in flow',
@@ -142,15 +142,6 @@ interface SsoRedirectPathRequest {
 	readonly desktopHandoff: boolean;
 	readonly handoffLocationPath: string;
 	readonly redirectPath: string | null;
-}
-
-interface DesktopClientSetupRequest {
-	readonly desktopHandoff: boolean;
-	readonly forceCredentials: boolean;
-	readonly hasStoredAccounts: boolean;
-	readonly initialIdentifier: string | null;
-	readonly initialInstanceSelected: boolean;
-	readonly startWithAddAccount: boolean;
 }
 
 interface MethodSsoActionRequest {
@@ -230,35 +221,6 @@ function resolveSsoRedirectPath({
 	return redirectPath;
 }
 
-function resolveShouldUseDesktopClientSetup({
-	desktopHandoff,
-	forceCredentials,
-	hasStoredAccounts,
-	initialIdentifier,
-	initialInstanceSelected,
-	startWithAddAccount,
-}: DesktopClientSetupRequest): boolean {
-	if (!isDesktop()) {
-		return false;
-	}
-	if (desktopHandoff) {
-		return false;
-	}
-	if (forceCredentials) {
-		return false;
-	}
-	if (startWithAddAccount) {
-		return false;
-	}
-	if (hasInitialIdentifier(initialIdentifier)) {
-		return false;
-	}
-	if (initialInstanceSelected) {
-		return false;
-	}
-	return !hasStoredAccounts;
-}
-
 function resolveAccountInstance(account: Account): RuntimeConfigSnapshot | null {
 	if (account.instance == null) {
 		return null;
@@ -283,10 +245,7 @@ function resolveAuthCardVariant(step: AuthLoginStep): AuthCardVariant {
 	return AuthCardVariant.STANDARD;
 }
 
-function shouldUseFullscreenAuthPresentation(showClientWelcome: boolean, step: AuthLoginStep): boolean {
-	if (showClientWelcome) {
-		return true;
-	}
+function shouldUseFullscreenAuthPresentation(step: AuthLoginStep): boolean {
 	if (step === AuthLoginStep.ACCOUNT) {
 		return true;
 	}
@@ -361,7 +320,7 @@ function resolveAuthBackAction({
 			}
 			return handleBackFromBrowser;
 		case AuthLoginStep.CREDENTIALS:
-			return handleBackFromCredentials;
+			return isDesktop() ? accountListBackAction : handleBackFromCredentials;
 		case AuthLoginStep.IP_AUTHORIZATION:
 			return handleBackFromIpAuthorization;
 		case AuthLoginStep.METHOD:
@@ -400,7 +359,6 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 	initialIdentifier = null,
 }: AuthLoginLayoutProps) {
 	const {i18n} = useLingui();
-	const {setContentMode} = useAuthLayoutContext();
 	const location = useLocation();
 	const currentAccountKey = Accounts.currentAccountKey;
 	const accounts = switcherAccounts();
@@ -462,28 +420,18 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 		handoffLocationPath: `${location.pathname}${location.search}`,
 		redirectPath,
 	});
-	const shouldUseDesktopClientSetup = resolveShouldUseDesktopClientSetup({
-		desktopHandoff,
-		forceCredentials,
-		hasStoredAccounts,
-		initialIdentifier,
-		initialInstanceSelected,
-		startWithAddAccount,
-	});
 	const [passkeyLoginCapability, setPasskeyLoginCapability] = useState<PasskeyLoginCapability>(
 		resolveInitialPasskeyLoginCapability,
 	);
 	const {
-		showWelcome: showClientWelcome,
 		showPreferences: shouldShowClientPreferencesStep,
 		permission: clientPermission,
 		permissionIndex: clientPermissionIndex,
 		permissionCount: clientPermissionCount,
-		continueFromWelcome: continueFromClientWelcome,
 		completePreferences: completeClientPreferences,
 		advancePermission: advanceClientPermission,
 		skipPermission: skipClientPermission,
-	} = useDesktopClientIntroFlow(shouldUseDesktopClientSetup);
+	} = useDesktopClientIntroFlow(false);
 	const shouldShowInstanceStep = shouldShowInstanceSelector && !hasCompletedInstanceStep;
 	const handleLoginSuccess = useCallback(
 		async (payload: LoginSuccessPayload) => {
@@ -601,11 +549,6 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 		},
 		[continueFromInstance, runtimeTarget],
 	);
-	const handleContinueFromClientWelcome = useCallback(() => {
-		setSwitchError(null);
-		setContentMode(AuthLayoutContentMode.CARD);
-		continueFromClientWelcome();
-	}, [continueFromClientWelcome, setContentMode, setSwitchError]);
 	const handleContinueFromClientPreferences = useCallback(() => {
 		setSwitchError(null);
 		completeClientPreferences();
@@ -751,7 +694,7 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 			clientPermission,
 			shouldShowClientPreferencesStep,
 			shouldShowInstanceStep,
-			shouldShowMethodStep: !hasSelectedLoginMethod,
+			shouldShowMethodStep: !isDesktop() && !hasSelectedLoginMethod,
 			showAccountSelector,
 		});
 	}, [
@@ -818,7 +761,7 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 		notifyBackActionChange(backAction);
 		return () => notifyBackActionChange(null);
 	}, [backAction, onBackActionChange]);
-	const shouldUseFullscreenPresentation = shouldUseFullscreenAuthPresentation(showClientWelcome, authLoginStep);
+	const shouldUseFullscreenPresentation = shouldUseFullscreenAuthPresentation(authLoginStep);
 	useAuthPresentation(
 		shouldUseFullscreenPresentation
 			? {contentMode: AuthLayoutContentMode.FULL, variant: AuthCardVariant.STANDARD}
@@ -877,7 +820,7 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 		);
 	};
 	const renderCredentialFooterStart = (): ReactNode => {
-		if (suppressInlineBackButtons) {
+		if (suppressInlineBackButtons || isDesktop()) {
 			return null;
 		}
 		return (
@@ -912,6 +855,7 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 						</AuthRouterLink>,
 					);
 		return (
+			<>
 			<AuthLoginCredentialStepPanel
 				extraTopContent={extraTopContent}
 				showTitle={showTitle}
@@ -928,6 +872,8 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 				statusMessage={connectingMessage}
 				data-flx="auth.flow.auth-login-layout.auth-login-credential-step-panel"
 			/>
+			{isDesktop() && <div className={sharedStyles.bottomLink}>{cloneElement(registerLink, {className: sharedStyles.bottomLinkAnchor})}</div>}
+			</>
 		);
 	};
 	const renderAuthLoginStep = (): ReactNode => {
@@ -1042,14 +988,6 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 		}
 		return renderCredentialStep();
 	};
-	if (showClientWelcome) {
-		return (
-			<AuthClientWelcomeStep
-				onContinue={handleContinueFromClientWelcome}
-				data-flx="auth.flow.auth-login-layout.auth-client-welcome-step"
-			/>
-		);
-	}
 	return (
 		<SteppedCarousel
 			step={authLoginStep}

@@ -168,7 +168,7 @@ export function SelectInput(props: SelectInputProps) {
   return (
     <Select
       {...(controlled
-        ? { value: valueIsSelectable ? selectedValue : undefined }
+        ? { value: valueIsSelectable ? selectedValue : "" }
         : fallbackIsSelectable
           ? { defaultValue: fallbackValue }
           : {})}
@@ -284,6 +284,7 @@ export function ToggleGrid({
   columns = 2,
   maxHeight,
   emptyMessage = "No options are available.",
+  disabledOptions = [],
 }: {
   options: string[];
   values: string[];
@@ -292,8 +293,10 @@ export function ToggleGrid({
   columns?: 1 | 2 | 3;
   maxHeight?: string;
   emptyMessage?: string;
+  disabledOptions?: string[];
 }) {
   const selected = new Set(values);
+  const disabled = new Set(disabledOptions);
   return (
     <div
       className={cn(
@@ -312,6 +315,7 @@ export function ToggleGrid({
               active
                 ? "border-brand/25 bg-brand-soft/45"
                 : "border-transparent bg-card hover:border-border/80",
+              disabled.has(option) && "cursor-not-allowed opacity-60",
             )}
           >
             <span className="min-w-0 truncate text-[14px] font-medium leading-tight text-foreground">
@@ -325,6 +329,7 @@ export function ToggleGrid({
                 else next.delete(option);
                 onChange([...next]);
               }}
+              disabled={disabled.has(option)}
               aria-label={optionLabels?.[option] ?? humanizeLabel(option)}
             />
           </label>

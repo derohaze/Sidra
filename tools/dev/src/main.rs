@@ -77,6 +77,8 @@ struct DevArgs {
 
 #[derive(Debug, Args)]
 struct RustServicesArgs {
+    #[arg(long)]
+    include_dev_sidecars: bool,
     services: Vec<String>,
 }
 
@@ -239,9 +241,10 @@ async fn main() -> Result<()> {
             }
             std::process::exit(sidra_dev::dev::run_dev(&args.tasks, args.cloudflare_tunnel).await?)
         }
-        Command::RustServices(args) => {
-            std::process::exit(sidra_dev::rust_services::run_rust_services(&args.services).await?)
-        }
+        Command::RustServices(args) => std::process::exit(
+            sidra_dev::rust_services::run_rust_services(&args.services, args.include_dev_sidecars)
+                .await?,
+        ),
         Command::Infra(args) => run_infra(args.command)?,
         Command::Cassandra(args) => match args.command {
             CassandraCommand::Diff { output } => {
@@ -365,7 +368,10 @@ fn run_infra(command: InfraCommand) -> Result<()> {
         compose_file.display().to_string(),
     ];
     match command {
-        InfraCommand::Start => args.push("start".to_owned()),
+        InfraCommand::Start => {
+            args.push("up".to_owned());
+            args.push("-d".to_owned());
+        }
         InfraCommand::Stop => args.push("stop".to_owned()),
         InfraCommand::Status => {
             args.push("ps".to_owned());
@@ -423,8 +429,8 @@ fn compose_project_name() -> Result<String> {
         }
         return Ok(project);
     }
-    std::env::var("COMPOSE_PROJECT_NAME")
+    Ok(std::env::var("COMPOSE_PROJECT_NAME")
         .ok()
         .filter(|project| !project.trim().is_empty())
-        .context("COMPOSE_PROJECT_NAME must be set when managing dev infrastructure from the host")
+        .unwrap_or_else(|| "sidra-dev".to_owned()))
 }

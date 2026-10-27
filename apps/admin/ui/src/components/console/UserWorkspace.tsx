@@ -48,6 +48,7 @@ import {
   useAdminMutation,
 } from "@/lib/use-admin-api";
 import { cn } from "@/lib/utils";
+import { canTogglePremiumFlag, canToggleUserFlag } from "@/lib/admin-values";
 
 function splitIds(value = "") {
   return value
@@ -78,6 +79,7 @@ function ToggleFlagPanel({
   optionLabels,
   reload,
   icon,
+  canToggle = () => true,
 }: {
   title: string;
   description: string;
@@ -87,6 +89,7 @@ function ToggleFlagPanel({
   optionLabels?: Record<string, string>;
   reload: () => void;
   icon: typeof Flag;
+  canToggle: (flag: string, enabled: boolean) => boolean;
 }) {
   const initial = useMemo(() => {
     const set = flagSet(current);
@@ -103,6 +106,7 @@ function ToggleFlagPanel({
   const added = options.filter((value) => selected.has(value) && !initial.has(value));
   const removed = options.filter((value) => !selected.has(value) && initial.has(value));
   const changed = added.length + removed.length > 0;
+  const disabledOptions = options.filter((value) => !canToggle(value, initial.has(value)));
 
   async function save() {
     if (!changed) {
@@ -118,8 +122,8 @@ function ToggleFlagPanel({
         "PATCH",
         endpoint,
         {
-          add_flags: added.map((value) => Number(value)),
-          remove_flags: removed.map((value) => Number(value)),
+          add_flags: added,
+          remove_flags: removed,
         },
         auditReason,
       );
@@ -152,8 +156,14 @@ function ToggleFlagPanel({
         values={[...selected]}
         columns={3}
         maxHeight="19rem"
+        disabledOptions={disabledOptions}
         onChange={(next) => setSelected(new Set(next))}
       />
+      {disabledOptions.length ? (
+        <p className="mt-1.5 text-[13px] text-muted-foreground">
+          Some flags can only be changed through their moderation or purchase workflow.
+        </p>
+      ) : null}
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <label className="grid min-w-[180px] flex-1 gap-1">
           <span className="text-[13px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
@@ -769,6 +779,7 @@ export function UserWorkspace({
             optionLabels={USER_FLAG_LABELS}
             reload={reload}
             icon={Flag}
+            canToggle={(flag, enabled) => canToggleUserFlag(flag, enabled, Boolean(record.temp_banned_until))}
           />
           <ToggleFlagPanel
             title="Premium flags"
@@ -779,6 +790,7 @@ export function UserWorkspace({
             optionLabels={premiumFlagLabels}
             reload={reload}
             icon={Crown}
+            canToggle={canTogglePremiumFlag}
           />
         </TabsContent>
 

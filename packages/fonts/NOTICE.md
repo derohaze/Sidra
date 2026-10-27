@@ -19,7 +19,6 @@ were changed:
 | IBM Plex Mono | Sidra Mono |
 | IBM Plex Sans Arabic | Sidra Sans Arabic |
 | IBM Plex Sans Devanagari | Sidra Sans Devanagari |
-| IBM Plex Sans Hebrew | Sidra Sans Hebrew |
 | IBM Plex Sans Thai Looped | Sidra Sans Thai Looped |
 | IBM Plex Sans JP | Sidra Sans JP |
 | IBM Plex Sans KR | Sidra Sans KR |

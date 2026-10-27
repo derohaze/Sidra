@@ -22,7 +22,6 @@ const STATIC_I18N_LOCALES = [
 	'es-ES',
 	'fi',
 	'fr',
-	'he',
 	'hi',
 	'hr',
 	'hu',

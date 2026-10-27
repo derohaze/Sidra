@@ -20,6 +20,7 @@ pub async fn bootstrap(skip_install: bool) -> Result<()> {
                 ..RunOptions::default()
             },
         )?;
+        crate::dev::write_js_dependency_marker()?;
     }
     run_command(
         &["sh", "services/static/fetch-spellcheck-dictionaries.sh"],

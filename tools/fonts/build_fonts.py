@@ -214,7 +214,6 @@ SOURCES: dict[str, Source] = {
     "plex-mono": NpmSource("@ibm/plex-mono", "2.5.0"),
     "plex-sans-arabic": NpmSource("@ibm/plex-sans-arabic", "1.1.0"),
     "plex-sans-devanagari": NpmSource("@ibm/plex-sans-devanagari", "1.1.0"),
-    "plex-sans-hebrew": NpmSource("@ibm/plex-sans-hebrew", "1.1.0"),
     "plex-sans-thai-looped": NpmSource("@ibm/plex-sans-thai-looped", "1.1.0"),
     "plex-sans-jp": NpmSource("@ibm/plex-sans-jp", "3.0.0"),
     "plex-sans-sc": NpmSource("@ibm/plex-sans-sc", "1.1.0"),
@@ -296,17 +295,6 @@ FAMILIES: tuple[Family, ...] = (
         PLEX_GASP,
         "Sidra Sans Devanagari",
         "script-devanagari.css",
-    ),
-    Family(
-        "SidraSansHebrew",
-        "IBMPlexSansHebrew",
-        UPRIGHT_WEIGHTS,
-        "plex-sans-hebrew",
-        PLEX_WOFF2,
-        REBUILD,
-        PLEX_GASP,
-        "Sidra Sans Hebrew",
-        "script-hebrew.css",
     ),
     Family(
         "SidraSansThaiLooped",
@@ -395,7 +383,6 @@ LOCALE_FALLBACKS_COMMENT = ""
 
 SCRIPT_FAMILY_ORDER: tuple[str, ...] = (
     "Sidra Sans Arabic",
-    "Sidra Sans Hebrew",
     "Sidra Sans Devanagari",
     "Sidra Sans Thai Looped",
     "Sidra Sans SC",
@@ -418,7 +405,6 @@ LOCALE_FALLBACKS: tuple[tuple[tuple[str, ...], str, tuple[str, ...]], ...] = (
     (("zh-Hant-TW", "zh-TW"), "Sidra Sans TC", ("PingFang TC", "Microsoft JhengHei")),
     (("zh-HK", "zh-Hant-HK"), "Sidra Sans TC", ("PingFang HK", "Microsoft JhengHei")),
     (("ar",), "Sidra Sans Arabic", ("Segoe UI", "Geeza Pro", "Arabic Typesetting")),
-    (("he",), "Sidra Sans Hebrew", ("Segoe UI", "Arial Hebrew")),
     (("hi", "mr", "ne", "sa"), "Sidra Sans Devanagari", ("Nirmala UI", "Noto Sans Devanagari")),
     (("th",), "Sidra Sans Thai Looped", ("Leelawadee UI", "Thonburi")),
 )

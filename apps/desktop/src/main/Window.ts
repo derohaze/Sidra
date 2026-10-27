@@ -3,8 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-	DEFAULT_WINDOW_HEIGHT,
-	DEFAULT_WINDOW_WIDTH,
+	DEFAULT_WINDOW_HEIGHT_RATIO,
+	DEFAULT_WINDOW_WIDTH_RATIO,
 	DESKTOP_FIRST_CONTENT_PAINTED_CHANNEL,
 	MIN_WINDOW_HEIGHT,
 	MIN_WINDOW_WIDTH,
@@ -58,6 +58,7 @@ const THEME_WINDOW_BACKGROUND_COLORS: Readonly<Record<string, string>> = Object.
 	dark_legacy: '#191b20',
 });
 const DEFAULT_WINDOW_BACKGROUND_COLOR = '#1a181e';
+const MAIN_WINDOW_TITLE = 'Sidra';
 const TRANSPARENT_WINDOW_BACKGROUND_COLOR = '#00000000';
 const MEDIA_DEVICE_BLINK_FEATURES = 'EnumerateDevices,AudioOutputDevices';
 const ACTIVE_ALLOW_TRANSPARENCY_RENDERER_ARG = '--sidra-active-allow-transparency=1';
@@ -208,10 +209,16 @@ function findVisibleDisplay(displays: Array<Electron.Display>, bounds: Bounds): 
 	});
 }
 
+function getDefaultWindowSize(workAreaSize: {width: number; height: number}): {width: number; height: number} {
+	return {
+		width: Math.round(workAreaSize.width * DEFAULT_WINDOW_WIDTH_RATIO),
+		height: Math.round(workAreaSize.height * DEFAULT_WINDOW_HEIGHT_RATIO),
+	};
+}
+
 function getDefaultBoundsForDisplay(display: Electron.Display): Bounds {
 	const {workArea} = display;
-	const width = Math.min(DEFAULT_WINDOW_WIDTH, workArea.width);
-	const height = Math.min(DEFAULT_WINDOW_HEIGHT, workArea.height);
+	const {width, height} = getDefaultWindowSize(workArea);
 	return {
 		x: Math.round(workArea.x + (workArea.width - width) / 2),
 		y: Math.round(workArea.y + (workArea.height - height) / 2),
@@ -701,12 +708,12 @@ export function createWindow(options: CreateWindowOptions = {}): BrowserWindow {
 		logger.info('Create window phase completed', {phase, elapsedMs: Date.now() - startedAt});
 	};
 	const primaryDisplay = screen.getPrimaryDisplay();
-	const {width: screenWidth, height: screenHeight} = primaryDisplay.workAreaSize;
+	const defaultWindowSize = getDefaultWindowSize(primaryDisplay.workAreaSize);
 	const savedBounds = loadWindowBounds();
 	lastRestorableMainWindowMaximized = Boolean(savedBounds?.isMaximized);
 	logPhase('bounds');
-	const windowWidth = savedBounds?.width ?? Math.min(DEFAULT_WINDOW_WIDTH, screenWidth);
-	const windowHeight = savedBounds?.height ?? Math.min(DEFAULT_WINDOW_HEIGHT, screenHeight);
+	const windowWidth = savedBounds?.width ?? defaultWindowSize.width;
+	const windowHeight = savedBounds?.height ?? defaultWindowSize.height;
 	const isMac = process.platform === 'darwin';
 	const isLinux = process.platform === 'linux';
 	const desktopWindowBehavior = getDesktopWindowBehaviorSettings();
@@ -716,6 +723,7 @@ export function createWindow(options: CreateWindowOptions = {}): BrowserWindow {
 	initialUseNativeTitleBar = useNativeTitleBar;
 	initialAllowTransparency = allowTransparency;
 	const windowOptions: Electron.BrowserWindowConstructorOptions = {
+		title: MAIN_WINDOW_TITLE,
 		width: windowWidth,
 		height: windowHeight,
 		minWidth: MIN_WINDOW_WIDTH,
@@ -742,6 +750,11 @@ export function createWindow(options: CreateWindowOptions = {}): BrowserWindow {
 		windowOptions.center = true;
 	}
 	mainWindow = new BrowserWindow(windowOptions);
+	mainWindow.webContents.on('page-title-updated', (event) => {
+		event.preventDefault();
+		mainWindow?.setTitle(MAIN_WINDOW_TITLE);
+	});
+	mainWindow.setTitle(MAIN_WINDOW_TITLE);
 	signalMainWindowCreated(mainWindow);
 	mainWindowRendererGone = false;
 	installHtmlFullscreenChromeGuard(mainWindow);

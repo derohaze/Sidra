@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {welcomeTextForLocale} from '@app/features/app/components/setup/SetupWizardWelcomeRotation';
 import {
 	AuthShellHintKind,
 	type AuthShellPlaceholder,
@@ -13,7 +12,7 @@ import {AuthLayoutContentMode, useAuthLayoutContext} from '@app/features/auth/st
 import {useLocation} from '@app/features/platform/components/router/RouterReact';
 import {getRemScaleForDocument} from '@app/features/theme/layout/RemFromPx';
 import {isMobileExperienceEnabled} from '@app/features/ui/utils/MobileExperience';
-import * as LocaleUtils from '@app/features/user/utils/LocaleUtils';
+import {isDesktop} from '@app/features/ui/utils/NativeUtils';
 import type React from 'react';
 import {type JSX, useLayoutEffect, useState} from 'react';
 
@@ -50,7 +49,7 @@ export function AuthShellLoadingState(): JSX.Element {
 	const location = useLocation();
 	const {setContentMode} = useAuthLayoutContext();
 	const [model] = useState(() => resolveModel(location.pathname));
-	const full = model.placeholder?.kind === AuthShellHintKind.FULL;
+	const full = isDesktop() || model.placeholder?.kind === AuthShellHintKind.FULL;
 	useLayoutEffect(() => {
 		if (!full) {
 			return;
@@ -59,9 +58,6 @@ export function AuthShellLoadingState(): JSX.Element {
 		return () => setContentMode(AuthLayoutContentMode.CARD);
 	}, [full, setContentMode]);
 	const placeholder = model.placeholder;
-	if (placeholder == null) {
-		return <AuthLoadingState data-flx="auth.flow.auth-shell-loading-state.auth-loading-state" />;
-	}
 	const shimmerStyle = {'--skeleton-shimmer-delay': `${model.shimmerDelayMs}ms`} as React.CSSProperties;
 	if (full) {
 		return (
@@ -71,20 +67,17 @@ export function AuthShellLoadingState(): JSX.Element {
 				aria-busy="true"
 				data-flx="auth.flow.auth-shell-loading-state.full"
 			>
-				<div className="sidra-boot-auth-word" data-flx="auth.flow.auth-shell-loading-state.word">
-					<div className="sidra-boot-auth-wtext" data-flx="auth.flow.auth-shell-loading-state.word-text">
-						{welcomeTextForLocale(LocaleUtils.getCurrentOrDetectedLocale())}
-					</div>
-				</div>
-				<div className="sidra-boot-auth-foot" data-flx="auth.flow.auth-shell-loading-state.foot">
-					<div
-						className={`${BLOCK} sidra-boot-rm`}
-						style={{width: '10rem', height: '2.25rem'}}
-						data-flx="auth.flow.auth-shell-loading-state.foot-block"
-					/>
+				<div className="sidra-boot-loading-name">Sidra</div>
+				<div className="sidra-boot-loading-dots" aria-hidden="true">
+					<span />
+					<span />
+					<span />
 				</div>
 			</div>
 		);
+	}
+	if (placeholder == null) {
+		return <AuthLoadingState data-flx="auth.flow.auth-shell-loading-state.auth-loading-state" />;
 	}
 	const height = model.mobile
 		? remFromPx(placeholder.heightPx)

@@ -216,6 +216,10 @@ export const EMAIL_DESCRIPTOR = msg({
 	message: 'Email',
 	comment: 'Generic form-field label for an email address.',
 });
+export const ADD_EMAIL_DESCRIPTOR = msg({
+	message: 'Add email',
+	comment: 'Action label that prompts the user to add an email address to their account.',
+});
 export const PASSWORD_DESCRIPTOR = msg({
 	message: 'Password',
 	comment: 'Generic form-field label for a password.',

@@ -129,6 +129,17 @@ function $collectSlots(): Array<SlashSlotNode> {
 	return slots;
 }
 
+function $enclosingSlot(node: LexicalNode): SlashSlotNode | null {
+	let current: LexicalNode | null = node;
+	while (current != null) {
+		if ($isSlashSlotNode(current)) {
+			return current;
+		}
+		current = current.getParent();
+	}
+	return null;
+}
+
 function $isPointAtSlotBoundary(slot: SlashSlotNode, point: PointType, boundary: 'start' | 'end'): boolean {
 	const node = point.getNode();
 	if (point.type === 'element') {

@@ -8,7 +8,8 @@ const NETWORK_KEY = '__sidraDesktopDiscoveryAliasTestNetwork__';
 const network = {served: new Map(), fetched: [], anchored: []};
 globalThis[NETWORK_KEY] = network;
 
-installElectronStub();
+const app = {isPackaged: false};
+installElectronStub({app});
 installTestModuleStub(
 	'@electron/main/SelectedInstanceFetch',
 	`const network = globalThis[${JSON.stringify(NETWORK_KEY)}];
@@ -46,7 +47,9 @@ installTestModuleStub(
 	}`,
 );
 
-const {resolveDesktopRuntimePlan} = await import('@electron/main/DesktopRuntimeDiscovery');
+const {desktopRuntimeInitialInput, resolveDesktopRuntimePlan} = await import('@electron/main/DesktopRuntimeDiscovery');
+const {BUILD_CHANNEL} = await import('@electron/common/BuildChannel');
+const {CHANNEL_APP_URLS} = await import('@electron/common/Constants');
 const {DEPLOYED_OFFICIAL_DOCUMENT} = await import('@sidra/instance_bootstrap/src/__tests__/DiscoveryFixtures');
 
 function officialDocument(clientOrigin) {
@@ -112,5 +115,30 @@ describe('desktop discovery for an account stored on the migrated official domai
 		assert.equal(plan.endpoints.apiEndpoint, 'https://web.onsidra.com/api');
 		assert.equal(network.anchored.length, 1);
 		assert.equal(network.anchored[0].anchorOrigin, 'https://web.onsidra.com');
+	});
+});
+
+
+describe('desktop startup instance', () => {
+	test('uses the local instance for an unpackaged app and the channel instance for a packaged app', () => {
+		try {
+			app.isPackaged = false;
+			assert.equal(desktopRuntimeInitialInput(), `${CHANNEL_APP_URLS.development}/api`);
+			app.isPackaged = true;
+			assert.equal(desktopRuntimeInitialInput(), `${CHANNEL_APP_URLS[BUILD_CHANNEL]}/api`);
+		} finally {
+			app.isPackaged = false;
+		}
+	});
+	test('respects an explicit development endpoint', () => {
+		const defaultApp = process.defaultApp;
+		try {
+			process.defaultApp = true;
+			process.argv.push('--sidra-instance=http://127.0.0.1:9000/api');
+			assert.equal(desktopRuntimeInitialInput(), 'http://127.0.0.1:9000/api');
+		} finally {
+			process.argv.pop();
+			process.defaultApp = defaultApp;
+		}
 	});
 });

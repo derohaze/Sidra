@@ -86,7 +86,7 @@ export default defineConfig(({ command }) => ({
     emptyOutDir: true,
   },
   server: {
-    host: "localhost",
+    host: process.env.SIDRA_ADMIN_UI_HOST ?? "0.0.0.0",
     port: 5173,
     strictPort: true,
     proxy: {

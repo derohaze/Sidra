@@ -3,7 +3,7 @@
 
 :root {
 	--font-sans:
-		'Sidra Sans', 'Sidra Sans Arabic', 'Sidra Sans Hebrew', 'Sidra Sans Devanagari', 'Sidra Sans Thai Looped',
+		'Sidra Sans', 'Sidra Sans Arabic', 'Sidra Sans Devanagari', 'Sidra Sans Thai Looped',
 		'Sidra Sans SC', 'Sidra Sans TC', 'Sidra Sans JP', 'Sidra Sans KR', system-ui, -apple-system, BlinkMacSystemFont,
 		'Segoe UI', 'Roboto', sans-serif;
 }

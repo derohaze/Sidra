@@ -42,12 +42,18 @@ function ConfigNode({
   value,
   onChange,
   allowedKeys,
+  allowedKeysByPath,
+  resettableKeysByPath,
+  path = "",
   depth = 0,
 }: {
   label: string;
   value: unknown;
   onChange: (next: unknown) => void;
   allowedKeys?: string[];
+  allowedKeysByPath?: Record<string, string[]>;
+  resettableKeysByPath?: Record<string, string[]>;
+  path?: string;
   depth?: number;
 }) {
   const [newKey, setNewKey] = useState("");
@@ -220,10 +226,13 @@ function ConfigNode({
                 <ConfigNode
                   label={`Entry ${index + 1}`}
                   value={entry}
+                  path={path ? `${path}[]` : "[]"}
                   onChange={(next) =>
                     onChange(value.map((item, itemIndex) => (itemIndex === index ? next : item)))
                   }
                   depth={depth + 1}
+                  allowedKeysByPath={allowedKeysByPath}
+                  resettableKeysByPath={resettableKeysByPath}
                 />
               </div>
             ))}
@@ -238,7 +247,9 @@ function ConfigNode({
 
   if (isRecord(value)) {
     const keys = Object.keys(value);
-    const availableKeys = allowedKeys?.filter((key) => !(key in value)) ?? [];
+    const pathKeys = allowedKeysByPath?.[path] ?? (path === "" ? allowedKeys : undefined);
+    const visibleKeys = pathKeys ? keys.filter((key) => pathKeys.includes(key)) : keys;
+    const availableKeys = pathKeys?.filter((key) => !(key in value)) ?? [];
     return (
       <section
         className={cn(
@@ -291,29 +302,29 @@ function ConfigNode({
           ) : null}
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
-          {keys.map((key) => (
+          {visibleKeys.map((key) => (
             <div key={key} className="relative min-w-0">
               <ConfigNode
                 label={key}
                 value={value[key]}
+                path={path ? `${path}.${key}` : key}
                 onChange={(next) => onChange({ ...value, [key]: next })}
                 depth={depth + 1}
+                allowedKeysByPath={allowedKeysByPath}
+                resettableKeysByPath={resettableKeysByPath}
               />
-              {allowedKeys?.includes(key) ? (
+              {resettableKeysByPath?.[path]?.includes(key) ? (
                 <div className="mb-1 flex justify-end">
                   <Button
                     type="button"
                     size="xs"
                     variant="ghost"
-                    aria-label={`Remove ${humanizeLabel(key)}`}
+                    aria-label={`Reset ${humanizeLabel(key)} to default`}
                     className="h-6 px-1.5 text-[13px]"
-                    onClick={() => {
-                      const next = { ...value };
-                      delete next[key];
-                      onChange(next);
-                    }}
+                    disabled={value[key] === null}
+                    onClick={() => onChange({ ...value, [key]: null })}
                   >
-                    Remove
+                    Use default
                   </Button>
                 </div>
               ) : null}
@@ -334,10 +345,23 @@ export function ConfigurationEditor({
   value,
   onChange,
   allowedKeys,
+  allowedKeysByPath,
+  resettableKeysByPath,
 }: {
   value: unknown;
   onChange: (next: unknown) => void;
   allowedKeys?: string[];
+  allowedKeysByPath?: Record<string, string[]>;
+  resettableKeysByPath?: Record<string, string[]>;
 }) {
-  return <ConfigNode label="Configuration" value={value} onChange={onChange} allowedKeys={allowedKeys} />;
+  return (
+    <ConfigNode
+      label="Configuration"
+      value={value}
+      onChange={onChange}
+      allowedKeys={allowedKeys}
+      allowedKeysByPath={allowedKeysByPath}
+      resettableKeysByPath={resettableKeysByPath}
+    />
+  );
 }

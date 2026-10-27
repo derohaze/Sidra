@@ -2,5 +2,4 @@
 
 import '@sidra/fonts/css/script-arabic.css';
 import '@sidra/fonts/css/script-devanagari.css';
-import '@sidra/fonts/css/script-hebrew.css';
 import '@sidra/fonts/css/script-thai-looped.css';

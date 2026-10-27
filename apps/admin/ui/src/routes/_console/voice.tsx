@@ -147,10 +147,10 @@ function VoicePage() {
                 ...(values.required_guild_features !== undefined
                   ? { required_guild_features: splitFormList(values.required_guild_features) }
                   : {}),
-                ...(values.allowed_guild_ids
+                ...(values.allowed_guild_ids !== undefined
                   ? { allowed_guild_ids: splitFormList(values.allowed_guild_ids) }
                   : {}),
-                ...(values.allowed_user_ids
+                ...(values.allowed_user_ids !== undefined
                   ? { allowed_user_ids: splitFormList(values.allowed_user_ids) }
                   : {}),
               })}
@@ -258,18 +258,18 @@ function VoicePage() {
                 ...(values.api_secret ? { api_secret: values.api_secret } : {}),
                 ...(values.latitude ? { latitude: Number(values.latitude) } : {}),
                 ...(values.longitude ? { longitude: Number(values.longitude) } : {}),
-                ...(values.soft_connection_limit
-                  ? { soft_connection_limit: Number(values.soft_connection_limit) }
+                ...(values.soft_connection_limit !== undefined
+                  ? { soft_connection_limit: values.soft_connection_limit.trim() ? Number(values.soft_connection_limit) : null }
                   : {}),
                 ...(values.is_active !== undefined ? { is_active: values.is_active === "true" } : {}),
                 ...(values.vip_only !== undefined ? { vip_only: values.vip_only === "true" } : {}),
                 ...(values.required_guild_features !== undefined
                   ? { required_guild_features: splitFormList(values.required_guild_features) }
                   : {}),
-                ...(values.allowed_guild_ids
+                ...(values.allowed_guild_ids !== undefined
                   ? { allowed_guild_ids: splitFormList(values.allowed_guild_ids) }
                   : {}),
-                ...(values.allowed_user_ids
+                ...(values.allowed_user_ids !== undefined
                   ? { allowed_user_ids: splitFormList(values.allowed_user_ids) }
                   : {}),
               })}

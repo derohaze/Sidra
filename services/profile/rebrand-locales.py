@@ -25,7 +25,6 @@ VERIFY = {  # locale: (sentence, button)
     'es': ('Descarga el archivo de verificación y colócalo en tu carpeta <1>.well-known</1> para que podamos validar el dominio.', 'Descargar archivo de verificación'),
     'fi': ('Lataa vahvistustiedosto ja siirrä se <1>.well-known</1>-kansioosi, jotta voimme vahvistaa verkkotunnuksen.', 'Lataa vahvistustiedosto'),
     'fr': ('Téléchargez le fichier de vérification et placez-le dans votre dossier <1>.well-known</1> afin que nous puissions valider le domaine.', 'Télécharger le fichier de vérification'),
-    'he': ('הורד את קובץ האימות והנח אותו בתיקיית <1>.well-known</1> כדי שנוכל לאמת את הדומיין.', 'הורד את קובץ האימות'),
     'hi': ('डोमेन को वैलिडेट करने के लिए सत्यापन फ़ाइल डाउनलोड करें और इसे अपने <1>.well-known</1> फ़ोल्डर में रखें।', 'सत्यापन फ़ाइल डाउनलोड करें'),
     'hr': ('Preuzmite datoteku za provjeru i smjestite je u mapu <1>.well-known</1> kako bismo mogli potvrditi domenu.', 'Preuzmi datoteku za provjeru'),
     'hu': ('Töltsd le az ellenőrző fájlt, és helyezd el a <1>.well-known</1> mappádba, hogy érvényesíteni tudjuk a domaint.', 'Ellenőrző fájl letöltése'),

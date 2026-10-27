@@ -62,6 +62,11 @@ export class StripeGiftService {
 		Logger.debug({userId, giftCode: code, lockKey, appliedKey}, 'Starting gift code redemption');
 		const hasAppliedSentinel = await this.cacheService.get<boolean>(appliedKey);
 		if (hasAppliedSentinel) {
+			const giftCode = await this.userRepository.findGiftCode(code);
+			if (giftCode?.redeemedByUserId === userId) {
+				Logger.debug({userId, giftCode: code}, 'Gift code was already redeemed by this user');
+				return;
+			}
 			Logger.debug({userId, giftCode: code, appliedKey}, 'Gift redemption blocked by applied sentinel');
 			throw new GiftCodeAlreadyRedeemedError();
 		}
@@ -87,6 +92,10 @@ export class StripeGiftService {
 				'Loaded gift code for redemption',
 			);
 			if (giftCode.redeemedByUserId) {
+				if (giftCode.redeemedByUserId === userId) {
+					Logger.debug({userId, giftCode: code}, 'Gift code was already redeemed by this user');
+					return;
+				}
 				await this.cacheService.set(appliedKey, true, seconds('365 days'));
 				Logger.debug(
 					{

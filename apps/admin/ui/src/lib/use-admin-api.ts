@@ -3,37 +3,50 @@ import { useCallback, useEffect, useState } from "react";
 import { adminApi, AdminApiError } from "@/lib/admin-api";
 
 export function useAdminApi<T>(path: string, enabled = true) {
-  const [data, setData] = useState<T>();
-  const [error, setError] = useState<string>();
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState<{ path: string; data?: T; error?: string; loading: boolean }>(() => ({
+    path,
+    loading: enabled,
+  }));
   const [revision, setRevision] = useState(0);
 
   const reload = useCallback(() => setRevision((value) => value + 1), []);
 
   useEffect(() => {
     if (!enabled) {
-      setLoading(false);
+      setState({ path, loading: false });
       return;
     }
     const controller = new AbortController();
-    setLoading(true);
-    setError(undefined);
+    setState((current) => ({
+      path,
+      data: current.path === path ? current.data : undefined,
+      loading: true,
+    }));
 
     adminApi
       .get<T>(path, controller.signal)
-      .then(setData)
+      .then((data) => {
+        if (!controller.signal.aborted) setState({ path, data, loading: false });
+      })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
-        setError(cause instanceof Error ? cause.message : "The request failed.");
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        setState({
+          path,
+          error: cause instanceof Error ? cause.message : "The request failed.",
+          loading: false,
+        });
       });
 
     return () => controller.abort();
   }, [enabled, path, revision]);
 
-  return { data, error, loading, reload };
+  const isCurrentPath = state.path === path;
+  return {
+    data: isCurrentPath ? state.data : undefined,
+    error: isCurrentPath ? state.error : undefined,
+    loading: enabled && (!isCurrentPath || state.loading),
+    reload,
+  };
 }
 
 type AdminMutationMethod = "POST" | "PUT" | "PATCH" | "DELETE";

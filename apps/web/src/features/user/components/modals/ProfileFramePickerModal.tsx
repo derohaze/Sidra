@@ -11,11 +11,17 @@ import {ProfileFrameThumbnail} from '@app/features/user/components/profile_frame
 import {getProfileFrameDefinition, PROFILE_FRAMES} from '@app/features/user/components/profile_frames/registry';
 import type {User} from '@app/features/user/models/User';
 import ProfileFrameStore from '@app/features/user/state/ProfileFrameStore';
+import SidraBadgeStore from '@app/features/user/state/SidraBadgeStore';
 import * as AvatarUtils from '@app/features/user/utils/AvatarUtils';
-import {getOwnProfileFrameChoice, type ProfileFrameChoice} from '@app/features/user/utils/ProfileFrames';
+import {hasPremiumBadge} from '@app/features/user/utils/ProfileEffectIds';
+import {
+	getOwnProfileFrameChoice,
+	isPremiumProfileFrame,
+	type ProfileFrameChoice,
+} from '@app/features/user/utils/ProfileFrames';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
-import {ProhibitIcon} from '@phosphor-icons/react';
+import {LockSimpleIcon, ProhibitIcon} from '@phosphor-icons/react';
 import {clsx} from 'clsx';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
@@ -41,6 +47,10 @@ const PROFILE_FRAME_UPDATED_DESCRIPTOR = msg({
 	message: 'Profile frame updated',
 	comment: 'Success toast after saving the profile frame.',
 });
+const PREMIUM_FRAME_HINT_DESCRIPTOR = msg({
+	message: 'Premium profile frame',
+	comment: 'Shown when a user without premium selects a locked profile frame.',
+});
 
 const TILE_CARD_WIDTH = 112;
 
@@ -56,12 +66,16 @@ export const ProfileFramePickerModal: React.FC<ProfileFramePickerModalProps> = o
 	const saving = ProfileFrameStore.saving;
 	const avatarUrl = AvatarUtils.getUserAvatarURL({id: user.id, avatar: user.avatar}, false, 80);
 	const selectedDefinition = selected === 'none' ? null : getProfileFrameDefinition(selected);
+	const isPremiumUser = user.isPremium() || hasPremiumBadge(SidraBadgeStore.getBadges(user.id));
+	const isLocked = (choice: ProfileFrameChoice) => choice !== 'none' && isPremiumProfileFrame(choice) && !isPremiumUser;
+	const selectedLocked = isLocked(selected);
 
 	const handleApply = async () => {
 		if (selected === current) {
 			ModalCommands.pop();
 			return;
 		}
+		if (selectedLocked) return;
 		try {
 			await ProfileFrameStore.saveOwnChoice(selected);
 			ToastCommands.createToast({type: 'success', children: i18n._(PROFILE_FRAME_UPDATED_DESCRIPTOR)});
@@ -73,6 +87,7 @@ export const ProfileFramePickerModal: React.FC<ProfileFramePickerModalProps> = o
 
 	const renderTile = (choice: ProfileFrameChoice, name: string) => {
 		const isSelected = selected === choice;
+		const locked = isLocked(choice);
 		return (
 			<FocusRing key={choice} offset={-2} data-flx="user.profile-frame-picker.tile.focus-ring">
 				<button
@@ -84,7 +99,7 @@ export const ProfileFramePickerModal: React.FC<ProfileFramePickerModalProps> = o
 					onFocus={() => setHovered(choice)}
 					onBlur={() => setHovered((value) => (value === choice ? null : value))}
 					aria-pressed={isSelected}
-					aria-label={name}
+					aria-label={locked ? `${name}, ${i18n._(PREMIUM_FRAME_HINT_DESCRIPTOR)}` : name}
 					data-flx={`user.profile-frame-picker.tile.${choice}`}
 				>
 					<div className={styles.tileStage}>
@@ -105,6 +120,11 @@ export const ProfileFramePickerModal: React.FC<ProfileFramePickerModalProps> = o
 							)}
 						</div>
 					</div>
+					{locked && (
+						<span className={styles.tileLock} aria-hidden="true">
+							<LockSimpleIcon size={14} weight="bold" />
+						</span>
+					)}
 					<span className={styles.tileName}>{name}</span>
 				</button>
 			</FocusRing>
@@ -149,10 +169,14 @@ export const ProfileFramePickerModal: React.FC<ProfileFramePickerModalProps> = o
 								{selectedDefinition ? i18n._(selectedDefinition.name) : i18n._(NONE_DESCRIPTOR)}
 							</span>
 							<span className={styles.previewDescription}>
-								{selectedDefinition
-									? i18n._(selectedDefinition.description)
-									: i18n._(NO_FRAME_DESCRIPTION_DESCRIPTOR)}
+								{selectedDefinition ? i18n._(selectedDefinition.description) : i18n._(NO_FRAME_DESCRIPTION_DESCRIPTOR)}
 							</span>
+							{selectedLocked && (
+								<span className={styles.previewLocked} data-flx="user.profile-frame-picker.locked-note">
+									<LockSimpleIcon size={12} weight="bold" aria-hidden="true" />
+									{i18n._(PREMIUM_FRAME_HINT_DESCRIPTOR)}
+								</span>
+							)}
 						</div>
 					</div>
 				</div>
@@ -171,6 +195,7 @@ export const ProfileFramePickerModal: React.FC<ProfileFramePickerModalProps> = o
 					small
 					onClick={handleApply}
 					submitting={saving}
+					disabled={selectedLocked}
 					data-flx="user.profile-frame-picker.button.apply"
 				>
 					<Trans>Apply</Trans>

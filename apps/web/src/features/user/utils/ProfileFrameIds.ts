@@ -2,9 +2,32 @@
 
 /** Every profile frame id. Keep in sync with the allow-list in services/profile/service/server.ts (FRAME_IDS) and the registry in
  * features/user/components/profile_frames/registry.ts. */
-export const PROFILE_FRAME_IDS = ['starlit_sparkles', 'candle_drip', 'eclipse', 'rose_filigree', 'kitty_ears'] as const;
+export const PROFILE_FRAME_IDS = [
+	'starlit_sparkles',
+	'candle_drip',
+	'eclipse',
+	'rose_filigree',
+	'kitty_ears',
+	'seraph',
+	'moonwing',
+	'halo_light',
+	'feather_fall',
+	'stardust_veil',
+] as const;
 
 export type ProfileFrameId = (typeof PROFILE_FRAME_IDS)[number];
+export const PREMIUM_PROFILE_FRAME_IDS: ReadonlySet<ProfileFrameId> = new Set<ProfileFrameId>([
+	'seraph',
+	'moonwing',
+	'halo_light',
+	'feather_fall',
+	'stardust_veil',
+]);
+
+export function isPremiumProfileFrame(id: ProfileFrameId): boolean {
+	return PREMIUM_PROFILE_FRAME_IDS.has(id);
+}
+
 /** What can be stored for a user: a frame, or 'none' for an explicit "no frame". */
 export type ProfileFrameChoice = ProfileFrameId | 'none';
 

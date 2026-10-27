@@ -4,6 +4,11 @@
 	"scripts": {
 		"build": "node tools/dev/run-local-cargo.mjs run -p sidra-dev -- build",
 		"dev": "node tools/dev/run-local-cargo.mjs run -p sidra-dev -- dev",
+		"dev:admin": "pnpm dev admin admin-ui",
+		"dev:api": "pnpm dev api",
+		"dev:gateway": "pnpm dev gateway-single",
+		"dev:platform": "pnpm dev app app-proxy",
+		"dev:proxy": "pnpm dev proxy",
 		"dev:bootstrap": "node tools/dev/run-local-cargo.mjs run -p sidra-dev -- bootstrap",
 		"dev:cassandra:apply": "node tools/dev/run-local-cargo.mjs run -p sidra-dev -- cassandra apply",
 		"dev:cassandra:diff": "node tools/dev/run-local-cargo.mjs run -p sidra-dev -- cassandra diff",

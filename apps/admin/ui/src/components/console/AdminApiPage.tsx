@@ -46,6 +46,20 @@ export type AdminColumn = {
   mono?: boolean;
 };
 
+function pickConfigKeys(value: unknown, allowedKeys?: string[], allowedKeysByPath?: Record<string, string[]>, path = ""): unknown {
+  if (Array.isArray(value)) {
+    return value.map((entry) => pickConfigKeys(entry, allowedKeys, allowedKeysByPath, path ? `${path}[]` : "[]"));
+  }
+  if (!isRecord(value)) return value;
+  const keys = allowedKeysByPath?.[path] ?? (path === "" ? allowedKeys : undefined);
+  if (!keys) return value;
+  return Object.fromEntries(
+    keys
+      .filter((key) => key in value)
+      .map((key) => [key, pickConfigKeys(value[key], allowedKeys, allowedKeysByPath, path ? `${path}.${key}` : key)]),
+  );
+}
+
 export type AdminRowAction = {
   label: string;
   method: "POST" | "PUT" | "PATCH" | "DELETE";
@@ -284,8 +298,8 @@ export function AdminPageFrame({
 /* ------------------------------------------------------------------ */
 
 const COMMON_FILTER_OPTIONS: Record<string, string[]> = {
-  status: ["pending", "resolved", "dismissed", "queued", "running", "completed", "failed", "active", "suspended", "approved", "rejected"],
-  report_type: ["user", "guild", "webhook", "message"],
+	status: ["pending", "resolved"],
+	report_type: ["message", "user", "guild"],
   subject_type: ["user", "guild"],
   target_type: ["user", "guild", "channel", "message", "application", "admin_api_key"],
   access: ["read", "write"],
@@ -379,7 +393,14 @@ export function AdminApiTablePage({
   detailPath?: (record: AdminRecord) => string;
   rowLink?: AdminRowLink;
   rowActions?: AdminRowAction[];
-  pagination?: { pageSize: number; totalKey?: string; offsetParam?: string; cursorKey?: string };
+  pagination?: {
+    pageSize: number;
+    totalKey?: string;
+    offsetParam?: string;
+    cursorKey?: string;
+    nextCursorKey?: string;
+    nextCursorParams?: Record<string, string>;
+  };
   embedded?: boolean;
   filterOptions?: Record<string, string[]>;
   requiredFilters?: string[];
@@ -395,8 +416,8 @@ export function AdminApiTablePage({
   const missingRequired = requiredFilters?.filter((key) => !search[key]) ?? [];
   const blocked = missingRequired.length > 0;
   const [page, setPage] = useState(0);
-  const [cursor, setCursor] = useState<{ before?: string; after?: string }>({});
-  const [cursorHistory, setCursorHistory] = useState<Array<{ before?: string; after?: string }>>([]);
+  const [cursor, setCursor] = useState<{ before?: string; after?: string; api?: Record<string, string> }>({});
+  const [cursorHistory, setCursorHistory] = useState<Array<{ before?: string; after?: string; api?: Record<string, string> }>>([]);
   const searchUrl = useMemo(() => {
     const url = new URL(endpoint, window.location.origin);
     for (const [key, value] of Object.entries(search)) {
@@ -407,6 +428,8 @@ export function AdminApiTablePage({
       if (pagination.cursorKey) {
         if (cursor.before) url.searchParams.set("before", cursor.before);
         if (cursor.after) url.searchParams.set("after", cursor.after);
+      } else if (cursor.api) {
+        for (const [key, value] of Object.entries(cursor.api)) url.searchParams.set(key, value);
       } else {
         url.searchParams.set(pagination.offsetParam ?? "offset", String(page * pagination.pageSize));
       }
@@ -418,7 +441,18 @@ export function AdminApiTablePage({
   const records = extractRows(data, recordsKey);
   const cursorKey = pagination?.cursorKey;
   const lastCursor = cursorKey ? String(records.at(-1)?.[cursorKey] ?? "") : "";
-  const visibleColumns =
+  const nextApiCursor = (() => {
+    if (!pagination?.nextCursorParams || !isRecord(data)) return undefined;
+    const cursorValue = data[pagination.nextCursorKey ?? "next_cursor"];
+    if (!isRecord(cursorValue)) return undefined;
+    return Object.fromEntries(
+      Object.entries(pagination.nextCursorParams).flatMap(([field, parameter]) => {
+        const value = cursorValue[field];
+        return typeof value === "string" && value ? [[parameter, value]] : [];
+      }),
+    );
+  })();
+  const visibleColumns: AdminColumn[] =
     columns ?? Object.keys(records[0] ?? {}).slice(0, 5).map((key) => ({ key, label: humanizeLabel(key) }));
   const totalValue = isRecord(data) && pagination ? data[pagination.totalKey ?? "total"] : undefined;
   const total = typeof totalValue === "number" ? totalValue : records.length;
@@ -693,7 +727,7 @@ export function AdminApiTablePage({
           )}
           {activeFilterCount ? <span className="ml-1.5 text-muted-foreground/80">filtered</span> : null}
         </p>
-        {cursorKey ? (
+        {cursorKey || pagination?.nextCursorParams ? (
           <div className="flex items-center gap-1.5">
             <Button
               type="button"
@@ -713,10 +747,15 @@ export function AdminApiTablePage({
               size="sm"
               variant="outline"
               className="h-8"
-              disabled={loading || records.length < (pagination?.pageSize ?? 25) || !lastCursor}
+              disabled={
+                loading ||
+                (cursorKey
+                  ? records.length < (pagination?.pageSize ?? 25) || !lastCursor
+                  : !nextApiCursor || Object.keys(nextApiCursor).length !== Object.keys(pagination?.nextCursorParams ?? {}).length)
+              }
               onClick={() => {
                 setCursorHistory((history) => [...history, cursor]);
-                setCursor({ before: lastCursor });
+                setCursor(cursorKey ? { before: lastCursor } : { api: nextApiCursor });
               }}
             >
               Next
@@ -1275,6 +1314,8 @@ export function AdminJsonConfigPage({
   method,
   bodyKey,
   allowedKeys,
+  allowedKeysByPath,
+  resettableKeysByPath,
   embedded = false,
 }: {
   title: string;
@@ -1284,28 +1325,33 @@ export function AdminJsonConfigPage({
   method: "PATCH" | "PUT";
   bodyKey?: string;
   allowedKeys?: string[];
+  allowedKeysByPath?: Record<string, string[]>;
+  resettableKeysByPath?: Record<string, string[]>;
   embedded?: boolean;
 }) {
   const { data, error, loading, reload } = useAdminApi<unknown>(endpoint);
   const [draft, setDraft] = useState<unknown>();
   const { pending, run } = useAdminMutation();
 
-  useEffect(() => {
-    if (!data) return;
+  const savedDraft = useMemo(() => {
+    if (!data) return undefined;
     const config = isRecord(data) && recordKey && recordKey in data ? data[recordKey] : data;
-    const editable =
-      allowedKeys && isRecord(config)
-        ? Object.fromEntries(allowedKeys.filter((key) => key in config).map((key) => [key, config[key]]))
-        : config;
-    setDraft(editable);
-  }, [allowedKeys, data, recordKey]);
+    return pickConfigKeys(config, allowedKeys, allowedKeysByPath);
+  }, [allowedKeys, allowedKeysByPath, data, recordKey]);
+
+  useEffect(() => {
+    if (savedDraft !== undefined) setDraft(savedDraft);
+  }, [savedDraft]);
+
+  const hasChanges = JSON.stringify(draft) !== JSON.stringify(savedDraft);
 
   async function save() {
+    if (!hasChanges) {
+      toast.info("No changes to save.");
+      return;
+    }
     try {
-      const editable =
-        allowedKeys && isRecord(draft)
-          ? Object.fromEntries(allowedKeys.filter((key) => key in draft).map((key) => [key, draft[key]]))
-          : draft;
+      const editable = pickConfigKeys(draft, allowedKeys, allowedKeysByPath);
       const body = bodyKey ? { [bodyKey]: editable } : editable;
       await run(method, endpoint, body);
       toast.success(`${title} saved`);
@@ -1326,7 +1372,7 @@ export function AdminJsonConfigPage({
             <Button type="button" size="sm" variant="outline" onClick={reload} disabled={loading}>
               Reload
             </Button>
-            <Button onClick={() => void save()} disabled={pending || loading || !data}>
+            <Button onClick={() => void save()} disabled={pending || loading || !data || draft === undefined || !hasChanges}>
               {pending ? "Saving…" : "Save"}
             </Button>
           </>
@@ -1335,7 +1381,13 @@ export function AdminJsonConfigPage({
       >
         {loading && !data ? <TableSkeleton rows={6} columns={2} /> : null}
         {draft !== undefined ? (
-          <ConfigurationEditor value={draft} onChange={setDraft} allowedKeys={allowedKeys} />
+          <ConfigurationEditor
+            value={draft}
+            onChange={setDraft}
+            allowedKeys={allowedKeys}
+            allowedKeysByPath={allowedKeysByPath}
+            resettableKeysByPath={resettableKeysByPath}
+          />
         ) : null}
       </Panel>
     </>
@@ -1487,12 +1539,19 @@ export function AdminBillingConfigPage({ embedded = false }: { embedded?: boolea
   const { pending, run } = useAdminMutation();
   const config = isRecord(data) ? data : {};
   const billing = isRecord(config.billing) ? config.billing : {};
+  const savedDraft = useMemo(() => (data ? billingUpdateDraft(data) : undefined), [data]);
 
   useEffect(() => {
-    if (data) setDraft(billingUpdateDraft(data));
-  }, [data]);
+    if (savedDraft !== undefined) setDraft(savedDraft);
+  }, [savedDraft]);
+
+  const hasChanges = JSON.stringify(draft) !== JSON.stringify(savedDraft);
 
   async function save() {
+    if (!hasChanges) {
+      toast.info("No changes to save.");
+      return;
+    }
     try {
       await run("PATCH", "/instance/config", billingUpdatePayload(draft));
       toast.success("Premium and billing settings saved");
@@ -1514,7 +1573,7 @@ export function AdminBillingConfigPage({ embedded = false }: { embedded?: boolea
             <Button type="button" size="sm" variant="outline" onClick={reload} disabled={loading}>
               Reload
             </Button>
-            <Button onClick={() => void save()} disabled={pending || loading || !data}>
+            <Button onClick={() => void save()} disabled={pending || loading || !data || draft === undefined || !hasChanges}>
               {pending ? "Saving…" : "Save billing settings"}
             </Button>
           </>

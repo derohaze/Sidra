@@ -19,7 +19,7 @@ services:
       SIDRA_GATEWAY_ENDPOINT: "ws://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/gateway"
       SIDRA_MEDIA_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/media"
       SIDRA_STATIC_CDN_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}"
-      SIDRA_ADMIN_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/admin"
+      SIDRA_ADMIN_ENDPOINT: "http://localhost:${SIDRA_DEV_ADMIN_PORT:-3020}"
       SIDRA_MEDIA_PROXY_PUBLIC_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/media"
       SIDRA_S3_PUBLIC_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}"
       SIDRA_LIVEKIT_URL: "ws://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/livekit"
@@ -27,8 +27,8 @@ services:
       SIDRA_MEDIA_PROXY_UPLOAD_RELAY_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/media"
       SIDRA_GATEWAY_MEDIA_PROXY_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/media"
       SIDRA_GATEWAY_STATIC_CDN_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}"
-      SIDRA_ADMIN_OAUTH_REDIRECT_URI: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/admin/oauth2_callback"
-      SIDRA_PASSKEY_ADDITIONAL_ALLOWED_ORIGINS: "http://localhost,http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}"
+      SIDRA_ADMIN_OAUTH_REDIRECT_URI: "http://localhost:${SIDRA_DEV_ADMIN_PORT:-3020}/oauth2_callback"
+      SIDRA_PASSKEY_ADDITIONAL_ALLOWED_ORIGINS: "http://localhost,http://localhost:${SIDRA_DEV_PROXY_PORT:-8088},http://localhost:${SIDRA_DEV_ADMIN_PORT:-3020},http://localhost:${SIDRA_DEV_ADMIN_UI_PORT:-5173}"
     volumes:
       - ..:/workspaces/sidra:cached
       # Keep PNPM's virtual store in Sidra's local dev state on a Linux volume.
@@ -45,6 +45,7 @@ services:
       - "127.0.0.1:${SIDRA_DEV_MEDIA_PROXY_PORT:-8082}:8082"
       - "127.0.0.1:${SIDRA_DEV_APP_PROXY_PORT:-8773}:8773"
       - "127.0.0.1:${SIDRA_DEV_ADMIN_PORT:-3020}:3020"
+      - "127.0.0.1:${SIDRA_DEV_ADMIN_UI_PORT:-5173}:5173"
       - "127.0.0.1:${SIDRA_DEV_SEAWEEDFS_S3_PORT:-3900}:8333"
     depends_on:
       postgres:
@@ -75,6 +76,7 @@ services:
       DATA_DIR: /data
       SIDRA_API_URL: http://workspace:8080
       SIDRA_ORIGIN: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}"
+      SIDRA_CLIENT_ORIGINS: "http://localhost:${SIDRA_DEV_RSPACK_PORT:-3000},http://127.0.0.1:${SIDRA_DEV_RSPACK_PORT:-3000}"
       SIDRA_FRAME_ASSET_DIR: /frames
       SIDRA_EFFECT_ASSET_DIR: /effects
     volumes:

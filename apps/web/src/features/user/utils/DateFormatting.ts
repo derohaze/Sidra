@@ -9,6 +9,7 @@ import {
 	getFormattedDateTime as getFormattedDateTimeBase,
 	getFormattedDateTimeWithSeconds as getFormattedDateTimeWithSecondsBase,
 	getFormattedFullDate as getFormattedFullDateBase,
+	getFormattedLongDate as getFormattedLongDateBase,
 	getFormattedShortDate as getFormattedShortDateBase,
 	getFormattedTime as getFormattedTimeBase,
 	getRelativeDateString as getRelativeDateStringBase,
@@ -87,6 +88,10 @@ export function getFormattedCompactDateTime(timestamp: number | Date | string): 
 export function getFormattedFullDate(timestamp: number | Date | string): string {
 	const locale = getCurrentLocale();
 	return getFormattedFullDateBase(timestamp, locale);
+}
+
+export function getFormattedLongDate(timestamp: number | Date | string): string {
+	return getFormattedLongDateBase(timestamp, getCurrentLocale());
 }
 
 export function getFormattedDateTimeWithSeconds(timestamp: number | Date | string): string {

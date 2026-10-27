@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {BUILD_CHANNEL} from '@electron/common/BuildChannel';
+import {CHANNEL_APP_URLS} from '@electron/common/Constants';
 import {getLaunchInstanceEndpointOverride} from '@electron/common/DesktopConfig';
 import {errorMessage} from '@electron/common/ErrorMessage';
 import {createChildLogger} from '@electron/common/Logger';
@@ -27,6 +29,7 @@ import {
 } from '@sidra/instance_bootstrap/src/Discovery';
 import {InstanceEndpointKind, normalizeInstanceEndpoint} from '@sidra/instance_bootstrap/src/EndpointNormalization';
 import {officialClientApiEndpointForAlias} from '@sidra/instance_bootstrap/src/OfficialInstance';
+import {app} from 'electron';
 
 const log = createChildLogger('DesktopRuntimeDiscovery');
 
@@ -174,7 +177,10 @@ export async function restoreRememberedRuntimePlan(instanceKey: string): Promise
 }
 
 export function desktopRuntimeInitialInput(): string | null {
-	return getLaunchInstanceEndpointOverride();
+	const override = getLaunchInstanceEndpointOverride();
+	if (override !== null) return override;
+	const channel = app.isPackaged ? BUILD_CHANNEL : 'development';
+	return `${CHANNEL_APP_URLS[channel]}/api`;
 }
 
 async function fetchRuntimePlan(

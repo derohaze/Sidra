@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import { AdminPageFrame } from "@/components/console/AdminApiPage";
 import { confirmAction } from "@/components/console/confirm";
-import { Field, TextInput } from "@/components/console/controls";
+import { Field, SelectInput, TextInput } from "@/components/console/controls";
 import {
   Avatar,
   EmptyState,
@@ -56,10 +56,11 @@ function MessagesPage() {
   const [attachmentId, setAttachmentId] = useState("");
   const [filename, setFilename] = useState("");
   const [auditReason, setAuditReason] = useState("");
+  const [deletionBasis, setDeletionBasis] = useState<"housekeeping" | "holder_request">("housekeeping");
   const [channelId, setChannelId] = useState(initialSearch.channelId);
   const [requestUrl, setRequestUrl] = useState(initialSearch.requestUrl);
   const data = useAdminApi<MessageSearchResponse>(requestUrl, Boolean(requestUrl));
-  const { pending, run } = useAdminMutation();
+  const { pending } = useAdminMutation();
   const messages = data.data?.messages ?? data.data?.message_responses ?? [];
 
   function search(event: FormEvent<HTMLFormElement>) {
@@ -89,28 +90,10 @@ function MessagesPage() {
     try {
       await adminApi.delete(
         `/channels/${encodeURIComponent(message.channel_id || channelId)}/messages/${encodeURIComponent(message.id)}`,
-        undefined,
+        { basis: { type: deletionBasis } },
         auditReason,
       );
       toast.success("Message deleted");
-      data.reload();
-    } catch (error) {
-      toast.error(getAdminApiErrorMessage(error));
-    }
-  }
-
-  async function purgeChannel() {
-    if (!channelId) return;
-    const confirmed = await confirmAction({
-      title: "Delete channel messages",
-      description: `Every message in channel ${channelId} will be deleted. This cannot be undone.`,
-      confirmLabel: "Delete messages",
-      tone: "danger",
-    });
-    if (!confirmed) return;
-    try {
-      await run("DELETE", `/channels/${encodeURIComponent(channelId)}`, undefined, auditReason);
-      toast.success("Channel message deletion requested");
       data.reload();
     } catch (error) {
       toast.error(getAdminApiErrorMessage(error));
@@ -121,18 +104,6 @@ function MessagesPage() {
     <AdminPageFrame
       title="Messages"
       description="Look up messages by channel, text, ID or attachment and remove content with an audit trail."
-      actions={
-        channelId ? (
-          <Button
-            variant="destructive"
-            size="sm"
-            disabled={pending}
-            onClick={() => void purgeChannel()}
-          >
-            <Trash2 className="h-3 w-3" /> Delete channel messages
-          </Button>
-        ) : null
-      }
     >
       <Panel title="Search messages" subtitle="A channel ID is required for every lookup." icon={Search} padded>
         <form className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" onSubmit={search}>
@@ -178,6 +149,15 @@ function MessagesPage() {
               onChange={(event) => setAuditReason(event.target.value)}
               placeholder="Applied to deletes"
             />
+          </Field>
+          <Field label="Basis for individual message deletion">
+            <SelectInput
+              value={deletionBasis}
+              onChange={(event) => setDeletionBasis(event.target.value as typeof deletionBasis)}
+            >
+              <option value="housekeeping">Housekeeping</option>
+              <option value="holder_request">Holder request</option>
+            </SelectInput>
           </Field>
           <div className="flex items-end gap-2 sm:col-span-2 xl:col-span-2">
             <Button type="submit" disabled={data.loading}>

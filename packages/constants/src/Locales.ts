@@ -15,7 +15,6 @@ export const Locales = {
 	ES_419: 'es-419',
 	FI: 'fi',
 	FR: 'fr',
-	HE: 'he',
 	HI: 'hi',
 	HR: 'hr',
 	HU: 'hu',

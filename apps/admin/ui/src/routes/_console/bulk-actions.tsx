@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { AdminActionForm, AdminPageFrame } from "@/components/console/AdminApiPage";
-import { GUILD_FEATURE_OPTIONS, USER_FLAG_LABELS, USER_FLAG_VALUES } from "@/components/console/admin-options";
+import { GUILD_FEATURE_OPTIONS, USER_FLAG_LABELS, USER_FLAGS_ADDABLE, USER_FLAGS_BULK_REMOVABLE } from "@/components/console/admin-options";
 import { ENFORCEMENT_REASON_OPTIONS } from "@/components/console/moderation-form";
 
 export const Route = createFileRoute("/_console/bulk-actions")({ component: BulkActionsPage });
@@ -47,8 +47,8 @@ function BulkActionsPage() {
 					{ name: "days_until_deletion", label: "Days until deletion", type: "number", required: true, visibleWhen: { field: "task", value: "schedule_user_deletion" } },
 					{ name: "user_ids", label: "User IDs", type: "textarea", required: true, placeholder: "Enter one ID per line or separate IDs with commas", visibleWhen: { field: "task", value: "delete_user_messages" } },
 					{ name: "guild_ids", label: "Guild IDs", type: "textarea", required: true, placeholder: "Enter one ID per line or separate IDs with commas", visibleWhen: { field: "task", value: "update_guild_features" } },
-                    { name: "add_flags", label: "Add account flags", type: "checkboxes", options: USER_FLAG_VALUES, optionLabels: USER_FLAG_LABELS, visibleWhen: { field: "task", value: "update_user_flags" } },
-                    { name: "remove_flags", label: "Remove account flags", type: "checkboxes", options: USER_FLAG_VALUES, optionLabels: USER_FLAG_LABELS, visibleWhen: { field: "task", value: "update_user_flags" } },
+                    { name: "add_flags", label: "Add account flags", type: "checkboxes", options: USER_FLAGS_ADDABLE, optionLabels: USER_FLAG_LABELS, visibleWhen: { field: "task", value: "update_user_flags" } },
+                    { name: "remove_flags", label: "Remove account flags", type: "checkboxes", options: USER_FLAGS_BULK_REMOVABLE, optionLabels: USER_FLAG_LABELS, visibleWhen: { field: "task", value: "update_user_flags" } },
                     { name: "add_features", label: "Add guild features", type: "checkboxes", options: GUILD_FEATURE_OPTIONS, visibleWhen: { field: "task", value: "update_guild_features" } },
                     { name: "remove_features", label: "Remove guild features", type: "checkboxes", options: GUILD_FEATURE_OPTIONS, visibleWhen: { field: "task", value: "update_guild_features" } },
 					{ name: "basis_type", label: "Reason for deletion", type: "select", options: ["housekeeping", "holder_request", "enforcement"], required: true, visibleWhen: { field: "task", value: "schedule_user_deletion" } },

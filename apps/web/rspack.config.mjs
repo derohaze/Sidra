@@ -105,6 +105,11 @@ function isAcceptedCssOrderConflict(warning) {
 	if (!message.includes('Conflicting order between')) {
 		return false;
 	}
+	// This stylesheet uses only local CSS Module selectors, so its relative
+	// extraction order cannot change the cascade of the other module styles.
+	if (isDevelopment && message.includes('StreamSettingsMenuContent.module.css')) {
+		return true;
+	}
 	return ACCEPTED_CSS_ORDER_CONFLICTS.some(([first, second]) => {
 		const firstPath = `./src/features/${first}.module.css`;
 		const secondPath = `./src/features/${second}.module.css`;
@@ -427,6 +432,7 @@ export default () => {
 	const publicPath = isProduction ? productionPublicPath : developmentPublicPath;
 	return {
 		mode,
+		cache: isDevelopment ? {type: 'persistent'} : undefined,
 		entry: isDesktopRenderer
 			? {main: path.join(SRC_DIR, 'index.tsx')}
 			: {
@@ -444,7 +450,7 @@ export default () => {
 			cssChunkFilename: isProduction ? 'assets/[contenthash:16].css' : devCssName,
 			assetModuleFilename: isProduction ? 'assets/[contenthash:16][ext]' : 'assets/[name].[hash][ext]',
 			webAssemblyModuleFilename: isProduction ? 'assets/[contenthash:16].wasm' : 'assets/[name].[hash].wasm',
-			clean: true,
+			clean: isProduction,
 		},
 		devtool: 'source-map',
 		target: ['web', 'browserslist'],

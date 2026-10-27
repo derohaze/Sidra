@@ -12,7 +12,6 @@ import EMAIL_I18N_ES_419_MESSAGES from '@pkgs/email/src/email_i18n/weblate/local
 import EMAIL_I18N_ES_ES_MESSAGES from '@pkgs/email/src/email_i18n/weblate/locales/es-ES.json' with {type: 'json'};
 import EMAIL_I18N_FI_MESSAGES from '@pkgs/email/src/email_i18n/weblate/locales/fi.json' with {type: 'json'};
 import EMAIL_I18N_FR_MESSAGES from '@pkgs/email/src/email_i18n/weblate/locales/fr.json' with {type: 'json'};
-import EMAIL_I18N_HE_MESSAGES from '@pkgs/email/src/email_i18n/weblate/locales/he.json' with {type: 'json'};
 import EMAIL_I18N_HI_MESSAGES from '@pkgs/email/src/email_i18n/weblate/locales/hi.json' with {type: 'json'};
 import EMAIL_I18N_HR_MESSAGES from '@pkgs/email/src/email_i18n/weblate/locales/hr.json' with {type: 'json'};
 import EMAIL_I18N_HU_MESSAGES from '@pkgs/email/src/email_i18n/weblate/locales/hu.json' with {type: 'json'};
@@ -47,7 +46,6 @@ export const EMAIL_I18N_LOCALE_MESSAGES = {
 	'es-ES': EMAIL_I18N_ES_ES_MESSAGES,
 	fi: EMAIL_I18N_FI_MESSAGES,
 	fr: EMAIL_I18N_FR_MESSAGES,
-	he: EMAIL_I18N_HE_MESSAGES,
 	hi: EMAIL_I18N_HI_MESSAGES,
 	hr: EMAIL_I18N_HR_MESSAGES,
 	hu: EMAIL_I18N_HU_MESSAGES,

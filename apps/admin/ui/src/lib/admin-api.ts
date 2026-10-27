@@ -62,7 +62,10 @@ export async function adminApiRequest<T>(path: string, options: AdminRequestOpti
   }
 
   if (options.auditReason?.trim()) {
-    headers.set("x-audit-log-reason", options.auditReason.trim());
+    const encodedReason = new TextEncoder().encode(options.auditReason.trim());
+    let headerValue = "";
+    for (const byte of encodedReason) headerValue += String.fromCharCode(byte);
+    headers.set("x-audit-log-reason", headerValue);
   }
 
   if (method !== "GET") {

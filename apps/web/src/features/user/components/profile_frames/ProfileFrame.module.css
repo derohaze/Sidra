@@ -28,6 +28,17 @@
 	-webkit-user-drag: none;
 }
 
+.video.video {
+	position: absolute;
+	display: block;
+	max-width: none;
+	object-fit: cover;
+	pointer-events: none;
+	user-select: none;
+	-webkit-user-drag: none;
+	background: transparent;
+}
+
 .mirrored {
 	transform: scaleX(-1);
 }
@@ -40,6 +51,7 @@
 	pointer-events: none;
 }
 
+/* Blend the frame as a whole so its black video background stays transparent outside the card's isolated content. */
 .screen {
 	mix-blend-mode: screen;
 }
@@ -149,6 +161,8 @@
 	overflow: visible !important;
 }
 
-.framePad > :global([data-flx='user.profile.profile-card.profile-card-layout.profile-card']) {
+.framePad
+	> :global([data-flx='user.profile.profile-card.profile-card-layout.frame-stage'])
+	> :global([data-flx='user.profile.profile-card.profile-card-layout.profile-card']) {
 	box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.24);
 }

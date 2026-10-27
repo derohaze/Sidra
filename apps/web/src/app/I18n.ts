@@ -42,7 +42,6 @@ const loaders: Record<LocaleCode, LocaleLoader> = {
 	'es-419': () => import('@app/features/i18n/locales/es-419/messages.mjs'),
 	fi: () => import('@app/features/i18n/locales/fi/messages.mjs'),
 	fr: () => import('@app/features/i18n/locales/fr/messages.mjs'),
-	he: () => import('@app/features/i18n/locales/he/messages.mjs'),
 	hi: () => import('@app/features/i18n/locales/hi/messages.mjs'),
 	hr: () => import('@app/features/i18n/locales/hr/messages.mjs'),
 	hu: () => import('@app/features/i18n/locales/hu/messages.mjs'),

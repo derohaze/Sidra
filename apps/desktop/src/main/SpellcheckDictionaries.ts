@@ -123,13 +123,6 @@ export const DICTIONARY_SOURCES = {
 		affBytes: 1159910,
 		dicBytes: 8636406,
 	},
-	'dictionary-he': {
-		version: '2.0.0',
-		affSha256: 'e115a0a5014d17a8e904f9d4a67d7992039b396c5fa031eb036a13bf63dfb037',
-		dicSha256: '9bd95042a927e13ab422231e355caa8a7018456e7c49b889f2e6c62ddb5a0552',
-		affBytes: 78883,
-		dicBytes: 5688111,
-	},
 	'dictionary-hr': {
 		version: '2.0.0',
 		affSha256: '230a7f0ca65159ecf8f3eea4afd79f7436415e83129b1d6b2424892074d8194d',
@@ -296,7 +289,6 @@ export const BUNDLED_DICTIONARIES: ReadonlyArray<SpellcheckDictionaryCatalogEntr
 	{tag: 'fo', package: 'dictionary-fo', displayName: 'Faroese', nativeName: 'Føroyskt'},
 	{tag: 'fr', package: 'dictionary-fr', displayName: 'French', nativeName: 'Français'},
 	{tag: 'gl', package: 'dictionary-gl', displayName: 'Galician', nativeName: 'Galego'},
-	{tag: 'he', package: 'dictionary-he', displayName: 'Hebrew', nativeName: 'עברית'},
 	{tag: 'hr', package: 'dictionary-hr', displayName: 'Croatian', nativeName: 'Hrvatski'},
 	{tag: 'hu', package: 'dictionary-hu', displayName: 'Hungarian', nativeName: 'Magyar'},
 	{tag: 'is', package: 'dictionary-is', displayName: 'Icelandic', nativeName: 'Íslenska'},
