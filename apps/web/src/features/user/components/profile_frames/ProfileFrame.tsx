@@ -2,6 +2,7 @@
 
 import Accessibility from '@app/features/accessibility/state/Accessibility';
 import styles from '@app/features/user/components/profile_frames/ProfileFrame.module.css';
+import {ProfileFrameVideo} from '@app/features/user/components/profile_frames/ProfileFrameVideo';
 import {
 	getProfileFrameDefinition,
 	getProfileFrameSpill,
@@ -87,6 +88,7 @@ export const ProfileFrame: React.FC<ProfileFrameProps> = observer(({frame, still
 	const definition = getProfileFrameDefinition(frame);
 	const ready = size != null && size.width > 0 && size.height > 0;
 	const {Overlay} = definition;
+	const video = definition.video;
 	let shiftTop = 0;
 	let shiftBottom = 0;
 	if (ready && contain) {
@@ -97,12 +99,27 @@ export const ProfileFrame: React.FC<ProfileFrameProps> = observer(({frame, still
 	return (
 		<div
 			ref={rootRef}
-			className={clsx(styles.root, className)}
+			className={clsx(styles.root, video && styles.screen, className)}
 			aria-hidden="true"
 			data-profile-frame={frame}
 			data-still={reducedMotion ? '' : undefined}
 			data-flx="user.profile-frame"
 		>
+			{ready && video && (
+				<ProfileFrameVideo
+					frame={frame}
+					width={size.width}
+					height={size.height}
+					spillTop={contain ? 0 : spillTop}
+					spillBottom={contain ? 0 : spillBottom}
+					spillSides={contain ? 0 : video.spillSides * size.width}
+					innerTop={contain ? 0 : video.innerTop * size.width}
+					innerBottom={contain ? 0 : video.innerBottom * size.width}
+					innerSides={contain ? 0 : video.innerSides * size.width}
+					position={video.position}
+					still={reducedMotion}
+				/>
+			)}
 			{ready &&
 				definition.pieces.map((piece) => {
 					const u = size.width;

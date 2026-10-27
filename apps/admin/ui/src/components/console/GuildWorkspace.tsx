@@ -259,18 +259,24 @@ export function GuildWorkspace({
               fields={[
                 { name: "name", label: "Name" },
                 { name: "nsfw", label: "Adult content", type: "switch" },
-                { name: "content_warning_level", label: "Content warning level" },
+                {
+                  name: "content_warning_level",
+                  label: "Content warning level",
+                  type: "select",
+                  options: ["0", "1"],
+                  optionLabels: { "0": "Inherit", "1": "Show a content warning" },
+                },
                 { name: "content_warning_text", label: "Content warning text" },
                 { name: "audit_reason", label: "Audit reason" },
               ]}
               buildBody={(values) => ({
                 ...(values.name ? { name: values.name } : {}),
                 ...(values.nsfw !== undefined ? { nsfw: values.nsfw === "true" } : {}),
-                ...(values.content_warning_level
-                  ? { content_warning_level: values.content_warning_level }
+                ...(values.content_warning_level !== undefined
+                  ? { content_warning_level: Number(values.content_warning_level) }
                   : {}),
-                ...(values.content_warning_text
-                  ? { content_warning_text: values.content_warning_text }
+                ...(values.content_warning_text !== undefined
+                  ? { content_warning_text: values.content_warning_text || null }
                   : {}),
               })}
             />

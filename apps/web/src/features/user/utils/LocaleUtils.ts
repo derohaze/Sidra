@@ -57,10 +57,6 @@ const FRENCH_DESCRIPTOR = msg({
 	message: 'French',
 	comment: 'Short label in the language and locale names. Keep it concise.',
 });
-const HEBREW_DESCRIPTOR = msg({
-	message: 'Hebrew',
-	comment: 'Short label in the language and locale names. Keep it concise.',
-});
 const HINDI_DESCRIPTOR = msg({
 	message: 'Hindi',
 	comment: 'Short label in the language and locale names. Keep it concise.',
@@ -168,7 +164,6 @@ const SUPPORTED_LOCALES: Array<LocaleInfo> = [
 	{code: 'es-419', name: SPANISH_LATIN_AMERICA_DESCRIPTOR, nativeName: 'Español (Latinoamérica)', flag: '🌎'},
 	{code: 'fi', name: FINNISH_DESCRIPTOR, nativeName: 'Suomi', flag: '🇫🇮'},
 	{code: 'fr', name: FRENCH_DESCRIPTOR, nativeName: 'Français', flag: '🇫🇷'},
-	{code: 'he', name: HEBREW_DESCRIPTOR, nativeName: 'עברית', flag: '🇮🇱'},
 	{code: 'hi', name: HINDI_DESCRIPTOR, nativeName: 'हिन्दी', flag: '🇮🇳'},
 	{code: 'hr', name: CROATIAN_DESCRIPTOR, nativeName: 'Hrvatski', flag: '🇭🇷'},
 	{code: 'hu', name: HUNGARIAN_DESCRIPTOR, nativeName: 'Magyar', flag: '🇭🇺'},

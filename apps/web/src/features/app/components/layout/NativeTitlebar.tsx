@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {NativeWindowControls} from '@app/features/app/components/layout/NativeWindowControls';
-import {SidraWordmark} from '@app/features/ui/components/icons/SidraWordmark';
 import {getElectronAPI, type NativePlatform} from '@app/features/ui/utils/NativeUtils';
+import {useWindowTitleLabel} from '@app/features/app/components/layout/WindowTitleStrip';
 import {NATIVE_TITLEBAR_CLASS} from '@sidra/desktop_ipc/src/NativeTitlebarShell';
 import type React from 'react';
 import {useLayoutEffect} from 'react';
@@ -15,6 +15,7 @@ interface NativeTitlebarProps {
 
 export const NativeTitlebar: React.FC<NativeTitlebarProps> = ({platform}) => {
 	const isMacOS = platform === 'macos';
+	const titleLabel = useWindowTitleLabel();
 	useLayoutEffect(() => {
 		const startupTitlebar = document.getElementById(STARTUP_NATIVE_TITLEBAR_ID);
 		if (startupTitlebar != null) {
@@ -28,7 +29,7 @@ export const NativeTitlebar: React.FC<NativeTitlebarProps> = ({platform}) => {
 	};
 	const brand = (
 		<div className={NATIVE_TITLEBAR_CLASS.left} data-flx="app.native-titlebar.left">
-			<SidraWordmark className={NATIVE_TITLEBAR_CLASS.wordmark} data-flx="app.native-titlebar.wordmark" />
+			<span className={NATIVE_TITLEBAR_CLASS.wordmark} data-flx="app.native-titlebar.wordmark">Sidra</span>
 		</div>
 	);
 	return (
@@ -44,11 +45,17 @@ export const NativeTitlebar: React.FC<NativeTitlebarProps> = ({platform}) => {
 				<>
 					<div className={NATIVE_TITLEBAR_CLASS.spacer} data-flx="app.native-titlebar.spacer" />
 					{brand}
+					<div className={NATIVE_TITLEBAR_CLASS.center} data-flx="app.native-titlebar.center">
+						<span className={NATIVE_TITLEBAR_CLASS.label} data-flx="app.native-titlebar.label">{titleLabel}</span>
+					</div>
 				</>
 			) : (
 				<>
 					{brand}
 					<div className={NATIVE_TITLEBAR_CLASS.spacer} data-flx="app.native-titlebar.spacer" />
+					<div className={NATIVE_TITLEBAR_CLASS.center} data-flx="app.native-titlebar.center">
+						<span className={NATIVE_TITLEBAR_CLASS.label} data-flx="app.native-titlebar.label">{titleLabel}</span>
+					</div>
 					<NativeWindowControls data-flx="app.native-titlebar.controls" />
 				</>
 			)}

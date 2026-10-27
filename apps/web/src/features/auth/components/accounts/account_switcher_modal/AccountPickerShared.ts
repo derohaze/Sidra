@@ -30,6 +30,10 @@ export const SIGN_IN_AGAIN_DESCRIPTOR = msg({
 	message: 'Sign in again',
 	comment: 'Action shown for a saved account whose session has expired.',
 });
+export const USE_ANOTHER_ACCOUNT_DESCRIPTOR = msg({
+	message: 'Use another account',
+	comment: 'Button under the saved account list that opens a sign-in form for an account that is not in the list.',
+});
 export const SIGN_OUT_EXPIRED_ACCOUNTS_DESCRIPTOR = msg({
 	message: 'Sign out expired accounts',
 	comment: 'Action that removes every saved account whose session has expired.',

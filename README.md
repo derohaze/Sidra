@@ -7,6 +7,48 @@
 
 # Sidra
 
+## التشغيل المحلي للتطوير
+
+على Windows ثبّت Node.js وpnpm وDocker Desktop. يشغّل الأمر Docker Desktop إذا لم يكن المحرك يعمل بالفعل. من جذر المشروع:
+
+```powershell
+pnpm dev
+```
+
+الأمر يشغّل حاويات بيئة التطوير والبنية، ثم الـAPI والخدمات والـgateway والـproxy وواجهة المنصة وخدمة الأدمن وواجهة React. ينتظر جاهزية الخدمات، يطبع روابطها، ثم يفتح تطبيق Sidra Desktop على Windows. الاعتماديات تُجهّز عند الحاجة وتُعاد الاستفادة منها في التشغيلات التالية؛ أول تشغيل قد يستغرق وقتاً لبناء صورة بيئة التطوير وبناء الخدمات. أبقِ الطرفية مفتوحة وأوقف عمليات التطوير بـ`Ctrl+C`. بيانات PostgreSQL وNATS والبحث محفوظة في Docker volumes.
+
+| الخدمة | العنوان المحلي الافتراضي |
+| --- | --- |
+| المنصة عبر الـproxy | http://localhost:8088 |
+| واجهة الأدمن React | http://localhost:5173 |
+| خدمة الأدمن والجلسات | http://localhost:3020 |
+| API مباشرة | http://localhost:8080 |
+| واجهة المنصة التطويرية | http://localhost:3000 |
+| gateway | http://localhost:8771 |
+| media proxy | http://localhost:8082 |
+| app proxy | http://localhost:8773 |
+| Mailpit لمعاينة البريد | http://localhost:8088/devmail/ |
+| PostgreSQL / Valkey / NATS | 5432 / 16379 / 4222 |
+| Meilisearch / LiveKit / تخزين S3 المحلي | 7700 / 7880 / 3900 |
+
+استخدم `localhost` للأدمن حتى تتشارك الواجهة وخدمة الجلسات ملفات الارتباط. المنصة هي الصفحة الرئيسية على 8088؛ لا يتطلب التشغيل صفحة landing.
+
+يمكن تشغيل مكونات بعينها في طرفيات منفصلة، بشرط تشغيل اعتمادياتها أولاً وتجنّب تشغيل نسختين على المنفذ نفسه:
+
+```powershell
+pnpm dev:infra:start    # إنشاء وتشغيل خدمات البنية
+pnpm dev:infra:status   # حالة خدمات البنية
+pnpm dev:infra:stop     # إيقاف خدمات البنية دون حذف البيانات
+pnpm dev:services       # خدمات Rust
+pnpm dev:api            # API فقط
+pnpm dev:gateway        # gateway واحد
+pnpm dev:proxy          # الـproxy العام
+pnpm dev:platform       # واجهة المنصة وapp proxy
+pnpm dev:admin          # خدمة الأدمن وواجهة React
+pnpm dev worker         # العامل الخلفي
+pnpm dev media push     # خدمة الوسائط والإشعارات
+```
+
 ## الخريطة التقنية
 
 ```mermaid

@@ -16,7 +16,6 @@ export default {
 		'es-419',
 		'fi',
 		'fr',
-		'he',
 		'hi',
 		'hr',
 		'hu',

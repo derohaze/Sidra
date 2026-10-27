@@ -8,22 +8,22 @@ import {
 	RoseOverlay,
 	StarlitOverlay,
 } from '@app/features/user/components/profile_frames/overlays';
-import {sidraServiceBaseUrl} from '@app/features/user/utils/SidraService';
 import {PROFILE_FRAME_IDS, type ProfileFrameId} from '@app/features/user/utils/ProfileFrameIds';
+import {sidraServiceBaseUrl} from '@app/features/user/utils/SidraService';
 import type {MessageDescriptor} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 
 /**
  * Every Sidra profile frame. A frame is illustrated artwork hugging the card's outline: a rich band along the top
- * that rises above the card, optional trims, and a piece along the bottom edge. Artwork lives in
- * services/profile/frames/<id>/<piece>.webp and is served by the sidecar at /sidra/frame-assets/<id>/<piece>.webp.
+ * that rises above the card, optional trims, and a piece along the bottom edge. Still artwork lives in
+ * services/profile/frames/<id>/<piece>.webp; animated video frames reuse loop assets in services/profile/effects.
  *
  * To add one:
  *  1. add its id to PROFILE_FRAME_IDS (features/user/utils/ProfileFrameIds.ts) and to FRAME_IDS in
  *     services/profile/service/server.ts (or the SIDRA_FRAME_IDS env var of the sidra-svc container);
- *  2. put its pieces in services/profile/frames/<id>/ (transparent WebP, ~1280px wide for bands) and describe where each sits
- *     below, in card widths (see FramePiece);
- *  3. optionally add a small animated overlay (overlays.tsx). The picker tiles render it automatically.
+ *  2. put still pieces in services/profile/frames/<id>/ (transparent WebP, ~1280px wide for bands) and describe their
+ *     placement below, in card widths (see FramePiece), or configure a video asset;
+ *  3. optionally add a small animated SVG overlay (overlays.tsx). The picker tiles render it automatically.
  */
 
 /** Bump when artwork changes so browsers fetch the new files. */
@@ -41,13 +41,33 @@ export interface FramePiece {
 	h: number;
 }
 
+export interface ProfileFrameVideoDefinition {
+	position: string;
+	spillTop: number;
+	spillBottom: number;
+	spillSides: number;
+	innerTop: number;
+	innerBottom: number;
+	innerSides: number;
+}
+
 export interface ProfileFrameDefinition {
 	id: ProfileFrameId;
 	name: MessageDescriptor;
 	description: MessageDescriptor;
 	pieces: ReadonlyArray<FramePiece>;
 	Overlay?: FrameOverlay;
+	video?: ProfileFrameVideoDefinition;
 }
+
+const VIDEO_FRAME_SPILL = {
+	spillTop: 0.22,
+	spillBottom: 0.06,
+	spillSides: 0.045,
+	innerTop: 0.12,
+	innerBottom: 0.04,
+	innerSides: 0.1,
+} as const;
 
 const DEFINITIONS: Record<ProfileFrameId, Omit<ProfileFrameDefinition, 'id'>> = {
 	starlit_sparkles: {
@@ -75,7 +95,10 @@ const DEFINITIONS: Record<ProfileFrameId, Omit<ProfileFrameDefinition, 'id'>> = 
 		Overlay: CandleOverlay,
 	},
 	eclipse: {
-		name: msg({message: 'Blazing Sun', comment: 'Name of a profile frame: a bright sun breaking through amber smoke clouds.'}),
+		name: msg({
+			message: 'Blazing Sun',
+			comment: 'Name of a profile frame: a bright sun breaking through amber smoke clouds.',
+		}),
 		description: msg({
 			message: 'A blazing sun breaks through billowing amber smoke.',
 			comment: 'Short description of the Eclipse profile frame.',
@@ -111,6 +134,51 @@ const DEFINITIONS: Record<ProfileFrameId, Omit<ProfileFrameDefinition, 'id'>> = 
 		],
 		Overlay: KittyOverlay,
 	},
+	seraph: {
+		name: msg({message: 'Seraph', comment: 'Name of a premium profile frame with luminous angel wings and a halo.'}),
+		description: msg({
+			message: 'Luminous feathered wings and a halo rise above your card and sweep down the edges.',
+			comment: 'Short description of the Seraph profile frame.',
+		}),
+		pieces: [],
+		video: {...VIDEO_FRAME_SPILL, position: '50% 20%'},
+	},
+	moonwing: {
+		name: msg({message: 'Moonwing', comment: 'Name of a premium profile frame with silver butterflies.'}),
+		description: msg({
+			message: 'Pale silver butterflies flutter above and along the edges of your card.',
+			comment: 'Short description of the Moonwing profile frame.',
+		}),
+		pieces: [],
+		video: {...VIDEO_FRAME_SPILL, position: '50% 30%'},
+	},
+	halo_light: {
+		name: msg({message: 'Halo Light', comment: 'Name of a premium profile frame with a golden halo.'}),
+		description: msg({
+			message: 'A golden halo pours soft rays over the top and edges of your card.',
+			comment: 'Short description of the Halo Light profile frame.',
+		}),
+		pieces: [],
+		video: {...VIDEO_FRAME_SPILL, position: '50% 10%'},
+	},
+	feather_fall: {
+		name: msg({message: 'Feather Fall', comment: 'Name of a premium profile frame with drifting white feathers.'}),
+		description: msg({
+			message: 'White feathers drift around the top and sides of your card, catching the light.',
+			comment: 'Short description of the Feather Fall profile frame.',
+		}),
+		pieces: [],
+		video: {...VIDEO_FRAME_SPILL, position: '50% 30%'},
+	},
+	stardust_veil: {
+		name: msg({message: 'Stardust Veil', comment: 'Name of a premium profile frame with silver sparkles.'}),
+		description: msg({
+			message: 'A fine veil of silver stardust frames your card and twinkles.',
+			comment: 'Short description of the Stardust Veil profile frame.',
+		}),
+		pieces: [],
+		video: {...VIDEO_FRAME_SPILL, position: '50% 40%'},
+	},
 };
 
 export const PROFILE_FRAMES: ReadonlyArray<ProfileFrameDefinition> = PROFILE_FRAME_IDS.map((id) => ({
@@ -124,6 +192,12 @@ export function getProfileFrameDefinition(id: ProfileFrameId): ProfileFrameDefin
 
 export function profileFrameAssetUrl(id: ProfileFrameId, piece: string): string {
 	return `${sidraServiceBaseUrl()}/frame-assets/${id}/${piece}.webp?v=${ASSET_VERSION}`;
+}
+
+const VIDEO_ASSET_VERSION = 1;
+
+export function profileFrameVideoAssetUrl(id: ProfileFrameId, file: 'loop.webm' | 'loop.mp4' | 'poster.webp'): string {
+	return `${sidraServiceBaseUrl()}/effect-assets/${id}/${file}?v=${VIDEO_ASSET_VERSION}`;
 }
 
 /** Room overlays (twinkles) may take beyond the artwork, in card widths. */
@@ -143,6 +217,11 @@ export function getProfileFrameSpill(
 	for (const piece of DEFINITIONS[id].pieces) {
 		if (piece.anchor === 'top') top = Math.max(top, -piece.y);
 		else bottom = Math.max(bottom, piece.y + piece.h);
+	}
+	const video = DEFINITIONS[id].video;
+	if (video) {
+		top = Math.max(top, video.spillTop);
+		bottom = Math.max(bottom, video.spillBottom);
 	}
 	return {
 		top: Math.ceil((top + OVERLAY_MARGIN) * cardWidth),

@@ -831,7 +831,7 @@ function createStoredInstancePolicySchema() {
 			direct_messages_disabled: InstancePolicyUpdateSchema.shape.direct_messages_disabled.default(false),
 			friends_disabled: InstancePolicyUpdateSchema.shape.friends_disabled.nullable().default(null),
 			direct_messages_locked: z.boolean().default(false),
-			personal_notes_enabled: z.boolean().default(!Config.instance.selfHosted),
+			personal_notes_enabled: z.boolean().default(true),
 			premium_mode: InstancePolicyUpdateSchema.shape.premium_mode.default(
 				Config.instance.selfHosted ? "mirror" : "everyone",
 			),

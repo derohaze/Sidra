@@ -159,6 +159,21 @@
 	z-index: 2;
 }
 
+.tileLock {
+	position: absolute;
+	top: 0.3125rem;
+	right: 0.3125rem;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.25rem;
+	height: 1.25rem;
+	border-radius: 50%;
+	background-color: color-mix(in srgb, var(--background-primary) 78%, transparent);
+	color: var(--text-primary);
+	pointer-events: none;
+}
+
 .previewColumn {
 	flex: 0 0 auto;
 	width: 19.5rem;
@@ -194,6 +209,17 @@
 .previewDescription {
 	font-size: 0.75rem;
 	color: var(--text-primary-muted);
+}
+
+.previewLocked {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.25rem;
+	margin-top: 0.25rem;
+	font-size: 0.75rem;
+	font-weight: 500;
+	color: var(--text-secondary);
 }
 
 @media (max-width: 760px) {

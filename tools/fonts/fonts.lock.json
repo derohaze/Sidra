@@ -64,12 +64,6 @@
 			"version": "1.1.0",
 			"sha256": "9254327ce690b6f63a5bb605225479b5c4050b5bb413b922ebbc255913e62ee8"
 		},
-		"plex-sans-hebrew": {
-			"type": "npm",
-			"package": "@ibm/plex-sans-hebrew",
-			"version": "1.1.0",
-			"sha256": "24e908ea7d251be77a09c0773e0579dcc7327ff7f758b69df9f08cb0ae9f1054"
-		},
 		"plex-sans-thai-looped": {
 			"type": "npm",
 			"package": "@ibm/plex-sans-thai-looped",
@@ -1555,253 +1549,6 @@
 				}
 			}
 		},
-		"SidraSansHebrew": {
-			"mode": "rebuild",
-			"source": "plex-sans-hebrew",
-			"srcSubdir": "fonts/complete/woff2",
-			"cssFamily": "Sidra Sans Hebrew",
-			"stylesheet": "css/script-hebrew.css",
-			"latinCore": false,
-			"gasp": {
-				"8": 10,
-				"65535": 15
-			},
-			"codepoints": 437,
-			"faces": {
-				"Thin": {
-					"sourceFile": "IBMPlexSansHebrew-Thin.woff2",
-					"sourceSha256": "73af9cdaa806275ba468b0664d36ac4666419c261df6f5941157265699718d1a",
-					"hinting": {
-						"fpgm": 371,
-						"prep": 538,
-						"cvt ": 66
-					},
-					"metrics": {
-						"head.unitsPerEm": 1000,
-						"head.macStyle": 0,
-						"hhea.ascender": 1025,
-						"hhea.descender": -275,
-						"hhea.lineGap": 0,
-						"hhea.caretSlopeRise": 1,
-						"hhea.caretSlopeRun": 0,
-						"OS/2.sTypoAscender": 780,
-						"OS/2.sTypoDescender": -220,
-						"OS/2.sTypoLineGap": 300,
-						"OS/2.usWinAscent": 1025,
-						"OS/2.usWinDescent": 275,
-						"OS/2.sxHeight": 506,
-						"OS/2.sCapHeight": 698,
-						"OS/2.usWeightClass": 100,
-						"OS/2.fsSelection": 256
-					},
-					"files": 1,
-					"codepoints": 437
-				},
-				"ExtraLight": {
-					"sourceFile": "IBMPlexSansHebrew-ExtraLight.woff2",
-					"sourceSha256": "5444654543f46af83839e6ea2d586a3b2974b5f8ae236a3d258dde22d5c0dd2f",
-					"hinting": {
-						"fpgm": 371,
-						"prep": 514,
-						"cvt ": 66
-					},
-					"metrics": {
-						"head.unitsPerEm": 1000,
-						"head.macStyle": 0,
-						"hhea.ascender": 1025,
-						"hhea.descender": -275,
-						"hhea.lineGap": 0,
-						"hhea.caretSlopeRise": 1,
-						"hhea.caretSlopeRun": 0,
-						"OS/2.sTypoAscender": 780,
-						"OS/2.sTypoDescender": -220,
-						"OS/2.sTypoLineGap": 300,
-						"OS/2.usWinAscent": 1025,
-						"OS/2.usWinDescent": 275,
-						"OS/2.sxHeight": 508,
-						"OS/2.sCapHeight": 698,
-						"OS/2.usWeightClass": 200,
-						"OS/2.fsSelection": 256
-					},
-					"files": 1,
-					"codepoints": 437
-				},
-				"Light": {
-					"sourceFile": "IBMPlexSansHebrew-Light.woff2",
-					"sourceSha256": "91d7261a9821a82104f63c66422f3c91a0067745b8253bb51914685a3726aa18",
-					"hinting": {
-						"fpgm": 371,
-						"prep": 514,
-						"cvt ": 66
-					},
-					"metrics": {
-						"head.unitsPerEm": 1000,
-						"head.macStyle": 0,
-						"hhea.ascender": 1025,
-						"hhea.descender": -275,
-						"hhea.lineGap": 0,
-						"hhea.caretSlopeRise": 1,
-						"hhea.caretSlopeRun": 0,
-						"OS/2.sTypoAscender": 780,
-						"OS/2.sTypoDescender": -220,
-						"OS/2.sTypoLineGap": 300,
-						"OS/2.usWinAscent": 1025,
-						"OS/2.usWinDescent": 275,
-						"OS/2.sxHeight": 512,
-						"OS/2.sCapHeight": 698,
-						"OS/2.usWeightClass": 300,
-						"OS/2.fsSelection": 256
-					},
-					"files": 1,
-					"codepoints": 437
-				},
-				"Regular": {
-					"sourceFile": "IBMPlexSansHebrew-Regular.woff2",
-					"sourceSha256": "9e56b8035b123978d479e50c6fcccaebc462888dc49902d8572f7869210a077e",
-					"hinting": {
-						"fpgm": 371,
-						"prep": 434,
-						"cvt ": 70
-					},
-					"metrics": {
-						"head.unitsPerEm": 1000,
-						"head.macStyle": 0,
-						"hhea.ascender": 1025,
-						"hhea.descender": -275,
-						"hhea.lineGap": 0,
-						"hhea.caretSlopeRise": 1,
-						"hhea.caretSlopeRun": 0,
-						"OS/2.sTypoAscender": 780,
-						"OS/2.sTypoDescender": -220,
-						"OS/2.sTypoLineGap": 300,
-						"OS/2.usWinAscent": 1025,
-						"OS/2.usWinDescent": 275,
-						"OS/2.sxHeight": 516,
-						"OS/2.sCapHeight": 698,
-						"OS/2.usWeightClass": 400,
-						"OS/2.fsSelection": 320
-					},
-					"files": 1,
-					"codepoints": 437
-				},
-				"Text": {
-					"sourceFile": "IBMPlexSansHebrew-Text.woff2",
-					"sourceSha256": "dd655589f1ba0cf128c19b9c8c28e8bbc1f75e795b18faa2fb89073b825e7bf6",
-					"hinting": {
-						"fpgm": 371,
-						"prep": 474,
-						"cvt ": 66
-					},
-					"metrics": {
-						"head.unitsPerEm": 1000,
-						"head.macStyle": 0,
-						"hhea.ascender": 1025,
-						"hhea.descender": -275,
-						"hhea.lineGap": 0,
-						"hhea.caretSlopeRise": 1,
-						"hhea.caretSlopeRun": 0,
-						"OS/2.sTypoAscender": 780,
-						"OS/2.sTypoDescender": -220,
-						"OS/2.sTypoLineGap": 300,
-						"OS/2.usWinAscent": 1025,
-						"OS/2.usWinDescent": 275,
-						"OS/2.sxHeight": 518,
-						"OS/2.sCapHeight": 698,
-						"OS/2.usWeightClass": 450,
-						"OS/2.fsSelection": 256
-					},
-					"files": 1,
-					"codepoints": 437
-				},
-				"Medium": {
-					"sourceFile": "IBMPlexSansHebrew-Medium.woff2",
-					"sourceSha256": "91911819babe8f811aea1c531401443c7886fd473bef02282880693600dd58f5",
-					"hinting": {
-						"fpgm": 371,
-						"prep": 482,
-						"cvt ": 66
-					},
-					"metrics": {
-						"head.unitsPerEm": 1000,
-						"head.macStyle": 0,
-						"hhea.ascender": 1025,
-						"hhea.descender": -275,
-						"hhea.lineGap": 0,
-						"hhea.caretSlopeRise": 1,
-						"hhea.caretSlopeRun": 0,
-						"OS/2.sTypoAscender": 780,
-						"OS/2.sTypoDescender": -220,
-						"OS/2.sTypoLineGap": 300,
-						"OS/2.usWinAscent": 1025,
-						"OS/2.usWinDescent": 275,
-						"OS/2.sxHeight": 520,
-						"OS/2.sCapHeight": 698,
-						"OS/2.usWeightClass": 500,
-						"OS/2.fsSelection": 256
-					},
-					"files": 1,
-					"codepoints": 437
-				},
-				"SemiBold": {
-					"sourceFile": "IBMPlexSansHebrew-SemiBold.woff2",
-					"sourceSha256": "22792f09b91eeac408bce0df1aea7849a103e993a9ee31c707b8b9b6396dddf4",
-					"hinting": {
-						"fpgm": 371,
-						"prep": 508,
-						"cvt ": 68
-					},
-					"metrics": {
-						"head.unitsPerEm": 1000,
-						"head.macStyle": 0,
-						"hhea.ascender": 1025,
-						"hhea.descender": -275,
-						"hhea.lineGap": 0,
-						"hhea.caretSlopeRise": 1,
-						"hhea.caretSlopeRun": 0,
-						"OS/2.sTypoAscender": 780,
-						"OS/2.sTypoDescender": -220,
-						"OS/2.sTypoLineGap": 300,
-						"OS/2.usWinAscent": 1025,
-						"OS/2.usWinDescent": 275,
-						"OS/2.sxHeight": 522,
-						"OS/2.sCapHeight": 698,
-						"OS/2.usWeightClass": 600,
-						"OS/2.fsSelection": 256
-					},
-					"files": 1,
-					"codepoints": 437
-				},
-				"Bold": {
-					"sourceFile": "IBMPlexSansHebrew-Bold.woff2",
-					"sourceSha256": "4a2181ea6604ad78e1e46806b8f83a31c072d2495d8b274ea41fdad212727cd4",
-					"hinting": {
-						"fpgm": 371,
-						"prep": 532,
-						"cvt ": 68
-					},
-					"metrics": {
-						"head.unitsPerEm": 1000,
-						"head.macStyle": 1,
-						"hhea.ascender": 1025,
-						"hhea.descender": -275,
-						"hhea.lineGap": 0,
-						"hhea.caretSlopeRise": 1,
-						"hhea.caretSlopeRun": 0,
-						"OS/2.sTypoAscender": 780,
-						"OS/2.sTypoDescender": -220,
-						"OS/2.sTypoLineGap": 300,
-						"OS/2.usWinAscent": 1025,
-						"OS/2.usWinDescent": 275,
-						"OS/2.sxHeight": 525,
-						"OS/2.sCapHeight": 698,
-						"OS/2.usWeightClass": 700,
-						"OS/2.fsSelection": 288
-					},
-					"files": 1,
-					"codepoints": 437
-				}
-			}
-		},
 		"SidraSansThaiLooped": {
 			"mode": "rebuild",
 			"source": "plex-sans-thai-looped",
@@ -3236,8 +2983,8 @@
 	},
 	"stylesheets": {
 		"css/locale-fallbacks.css": {
-			"sha256": "4935ffd8edf398ab38238676f5211ea4bdc6265913b2745dd0e8c53b45d07701",
-			"bytes": 3052
+			"sha256": "70eec2b679962651eebe37825f0de03c2579bb2ddf3d28d0e0a8902fc29701e2",
+			"bytes": 2584
 		},
 		"css/script-arabic.css": {
 			"sha256": "78bfcd994ac49cd8c053f0c632e1eea8811984936d571fc40e7ccc337de07c02",
@@ -3246,10 +2993,6 @@
 		"css/script-devanagari.css": {
 			"sha256": "89f03e14c9b55d12e3b44fc1887a8dafafb344d5f5e609aab2d471625c4da7c9",
 			"bytes": 8878
-		},
-		"css/script-hebrew.css": {
-			"sha256": "c8b5772a31b2660855ba5984334a5e68f78c700359a5cf3c06c9eb4f422776ec",
-			"bytes": 9382
 		},
 		"css/script-jp.css": {
 			"sha256": "33029c4f9d40af216804004ab42e8c5d78377e3d5fb075283bea9813ee371be1",
@@ -3280,12 +3023,12 @@
 			"bytes": 2975
 		},
 		"css/variables.css": {
-			"sha256": "2898d96248034516a1b99a72bee710235141e40314be20d7957ac69f75ef1d7a",
-			"bytes": 476
+			"sha256": "aa8455683f46ebb54b5779f102663ce4480f13a16bc849271d6f1a41fc6822ce",
+			"bytes": 455
 		},
 		"manifest.json": {
-			"sha256": "334019297f2dce24eef7bf6f7d679a0eb40ed5b7fe491a21513753dbd7a57457",
-			"bytes": 1199356
+			"sha256": "902c28a77c6455f9186dea548d74054b2f5d147a89654f3afaa3308ce7f32bd0",
+			"bytes": 1190248
 		}
 	},
 	"files": {
@@ -3480,38 +3223,6 @@
 		"files/SidraSansDevanagari/SidraSansDevanagari-Bold.woff2": {
 			"sha256": "ffc2d59471d268f7889f52d9b50d72abebe3d0f8282dd767b179d21a4af3c3de",
 			"bytes": 100616
-		},
-		"files/SidraSansHebrew/SidraSansHebrew-Thin.woff2": {
-			"sha256": "71735aa358e5266c85c5e73d06382111afba29e2c45cd243a2e758db30f80568",
-			"bytes": 34204
-		},
-		"files/SidraSansHebrew/SidraSansHebrew-ExtraLight.woff2": {
-			"sha256": "e27de7376cbe23f01c1bfacf606b3bc4bf95007a0dc6c376ed28e087dc47360e",
-			"bytes": 35516
-		},
-		"files/SidraSansHebrew/SidraSansHebrew-Light.woff2": {
-			"sha256": "0e96b272cd49eeaa2785818316301f79ed0249fb2df1e61bb81b2f0aec3d46ed",
-			"bytes": 34988
-		},
-		"files/SidraSansHebrew/SidraSansHebrew-Regular.woff2": {
-			"sha256": "53eddeb8a13bb0ae33ce81eaea3877c660b1bc2b433fe279c74f9b3c33fe9a2b",
-			"bytes": 33184
-		},
-		"files/SidraSansHebrew/SidraSansHebrew-Text.woff2": {
-			"sha256": "0cdf1ffc476d27b5e5f1e40d646f7e9e270bfcfd91391929144d9edb14413738",
-			"bytes": 34564
-		},
-		"files/SidraSansHebrew/SidraSansHebrew-Medium.woff2": {
-			"sha256": "de08ecbc2d77f831b2d6c20946cfe2943b54db40839931dba77e0ea9e5976062",
-			"bytes": 34724
-		},
-		"files/SidraSansHebrew/SidraSansHebrew-SemiBold.woff2": {
-			"sha256": "b0ed33e5b31bb9e2ec40ba15b8ad4bb85cc86355bcec3988ba657f5a3e17fcce",
-			"bytes": 35052
-		},
-		"files/SidraSansHebrew/SidraSansHebrew-Bold.woff2": {
-			"sha256": "44d7c10b88928fd09e427ca08fe8afab08e2b3502aa8be5a4e24b285f172d3a1",
-			"bytes": 33632
 		},
 		"files/SidraSansThaiLooped/SidraSansThaiLooped-Thin.woff2": {
 			"sha256": "2cef8e113dd4ef15b462ee66e74fd24f4de5d7a7b103e38d58bd3300429d6795",

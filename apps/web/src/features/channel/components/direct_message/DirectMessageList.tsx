@@ -362,7 +362,7 @@ export const DMList = observer(() => {
 						className={styles.mobileScrollerContent}
 						data-flx="channel.direct-message.dm-list.mobile-scroller-content"
 					>
-						{currentUserId && (
+						{personalNotesVisible && (
 							<FocusRing offset={-2} data-flx="channel.direct-message.dm-list.focus-ring--3">
 								<LongPressable
 									onLongPress={() => setPersonalNotesSheetOpen(true)}
@@ -556,7 +556,7 @@ export const DMList = observer(() => {
 							<MentionBadge mentionCount={pendingCount} data-flx="channel.direct-message.dm-list.mention-badge" />
 						</div>
 					</ClickableItem>
-					{currentUserId && (
+					{personalNotesVisible && (
 						<ClickableItem
 							isSelected={shouldHighlightPersonalNotes}
 							onClick={navigateTo(personalNotesPath)}

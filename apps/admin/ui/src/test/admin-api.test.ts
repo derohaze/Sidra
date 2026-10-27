@@ -41,6 +41,20 @@ describe("admin API client", () => {
     expect(headers.get("x-audit-log-reason")).toBe("reviewed request");
   });
 
+  it("preserves non-Latin audit reasons through the HTTP header", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ success: true }), { headers: { "content-type": "application/json" } }),
+    );
+    const reason = "مراجعة طلب إداري";
+
+    await adminApi.patch("/users/123/flags", { add_flags: ["8"] }, reason);
+
+    const [, init] = fetch.mock.calls[0];
+    const header = new Headers(init?.headers).get("x-audit-log-reason") ?? "";
+    const bytes = Uint8Array.from(header, (character) => character.charCodeAt(0));
+    expect(new TextDecoder().decode(bytes)).toBe(reason);
+  });
+
   it("rejects writes when the page has no CSRF token", async () => {
     runtimeConfig.csrfToken = "";
     const fetch = vi.spyOn(globalThis, "fetch");

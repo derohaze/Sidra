@@ -44,7 +44,7 @@ import KeyboardMode from '@app/features/ui/state/KeyboardMode';
 import LayerManager, {LayerType} from '@app/features/ui/state/LayerManager';
 import {getNextTabIndex, getTabNavigationDirection} from '@app/features/ui/tabs/TabKeyboardNavigation';
 import {isMobileExperienceEnabled} from '@app/features/ui/utils/MobileExperience';
-import {isOfficialInstanceHost, OFFICIAL_INSTANCE_DISPLAY_NAME} from '@fluxer/instance_bootstrap/src/OfficialInstance';
+import {isOfficialInstanceHost, OFFICIAL_INSTANCE_NAME} from '@sidra/instance_bootstrap/src/OfficialInstance';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {
@@ -84,7 +84,7 @@ function getAccountInstanceLabel(account: Account): AccountInstanceLabel | null 
 		return null;
 	}
 	if (isOfficialInstanceHost(instanceKey)) {
-		return {label: OFFICIAL_INSTANCE_DISPLAY_NAME, isOfficial: true, iconUrl: null};
+		return {label: OFFICIAL_INSTANCE_NAME, isOfficial: true, iconUrl: null};
 	}
 	return {label: host, isOfficial: false, iconUrl: resolveInstanceBrandIconUrl(account.instance)};
 }

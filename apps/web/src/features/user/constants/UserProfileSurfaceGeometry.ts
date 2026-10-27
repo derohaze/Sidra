@@ -57,6 +57,11 @@ export const PROFILE_MODAL_BANNER_AVATAR_CUTOUT = {
 	cy: PROFILE_MODAL_GEOMETRY.bannerViewBoxHeightPx,
 	r: 0,
 } as const;
+
+export function getBannerCutoutCx(cutout: {cx: number; viewBoxWidthPx: number}, direction: 'ltr' | 'rtl'): number {
+	return direction === 'rtl' ? cutout.viewBoxWidthPx - cutout.cx : cutout.cx;
+}
+
 export const PROFILE_POPOUT_GEOMETRY_STYLE: CssLengthVariables = {
 	'--profile-popout-content-width': remFromPx(PROFILE_POPOUT_GEOMETRY.contentWidthPx),
 	'--profile-popout-content-height': remFromPx(PROFILE_POPOUT_GEOMETRY.contentHeightPx),

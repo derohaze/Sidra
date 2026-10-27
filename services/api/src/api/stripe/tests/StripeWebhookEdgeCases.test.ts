@@ -150,6 +150,18 @@ describe('Stripe Webhook Edge Cases', () => {
 				})
 				.execute();
 			await createBuilder(harness, receiver1.token).post('/gifts/ONCECODE/redeem').expect(204).execute();
+			const receiverAfterFirstRedeem = await createBuilder<{
+				premium_until: string | null;
+			}>(harness, receiver1.token)
+				.get('/users/@me')
+				.execute();
+			await createBuilder(harness, receiver1.token).post('/gifts/ONCECODE/redeem').expect(204).execute();
+			const receiverAfterRepeatRedeem = await createBuilder<{
+				premium_until: string | null;
+			}>(harness, receiver1.token)
+				.get('/users/@me')
+				.execute();
+			expect(receiverAfterRepeatRedeem.premium_until).toBe(receiverAfterFirstRedeem.premium_until);
 			await createBuilder(harness, receiver2.token)
 				.post('/gifts/ONCECODE/redeem')
 				.expect(400, APIErrorCodes.GIFT_CODE_ALREADY_REDEEMED)

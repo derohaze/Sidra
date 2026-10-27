@@ -472,7 +472,6 @@ const ISO6393_TO_DICTIONARY_BASE: Record<string, string> = {
 	fas: 'fa',
 	fra: 'fr',
 	glg: 'gl',
-	heb: 'he',
 	hrv: 'hr',
 	hun: 'hu',
 	isl: 'is',

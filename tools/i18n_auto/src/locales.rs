@@ -12,7 +12,6 @@ pub const LOCALE_DISPLAY_NAMES: &[(&str, &str)] = &[
     ("es-ES", "Spanish (Spain)"),
     ("fi", "Finnish"),
     ("fr", "French"),
-    ("he", "Hebrew"),
     ("hi", "Hindi"),
     ("hr", "Croatian"),
     ("hu", "Hungarian"),

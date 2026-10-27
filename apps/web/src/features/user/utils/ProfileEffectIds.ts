@@ -69,8 +69,8 @@ export function isProfileEffectId(value: unknown): value is ProfileEffectId {
 
 class ProfileEffectPreferences {
 	/**
-	 * Legacy per-device opt-out from before choices were stored server-side. If it is off, the first time we learn
-	 * that nothing is stored for the current user we save 'none' for them and turn it back on (see ProfileEffectStore).
+	 * Legacy per-device opt-out from before choices were stored server-side. ProfileEffectStore clears it when the
+	 * account's stored choice is first loaded, without copying a device preference to the shared account choice.
 	 */
 	showOwnProfileEffect = true;
 
@@ -85,4 +85,3 @@ class ProfileEffectPreferences {
 }
 
 export const ProfileEffectPrefs = new ProfileEffectPreferences();
-

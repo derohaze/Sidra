@@ -267,7 +267,7 @@ export const UserProfilePopout: React.FC<UserProfilePopoutProps> = observer(
 						className={styles.profilePopoutCard}
 						style={PROFILE_POPOUT_GEOMETRY_STYLE}
 						effect={isWebhook ? null : getProfileEffect(user)}
-						frame={isWebhook ? null : getProfileFrame(user)}
+						frame={isWebhook ? null : getProfileFrame(user, profile?.premiumType)}
 						data-flx="user.user-profile-popout.profile-card-layout"
 					>
 						<ProfileCardBanner

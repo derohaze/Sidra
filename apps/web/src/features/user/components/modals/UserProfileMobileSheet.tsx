@@ -499,7 +499,7 @@ const UserProfileMobileSheetContent: React.FC<UserProfileMobileSheetContentProps
 										radius={16}
 										data-flx="user.user-profile-mobile-sheet.user-profile-mobile-sheet-content.profile-effect"
 									/>
-									<ProfileFrame frame={getProfileFrame(user)} contain />
+									<ProfileFrame frame={getProfileFrame(user, profile.premiumType)} contain />
 									<div
 										ref={bannerHoverRef}
 										className={styles.bannerContainer}

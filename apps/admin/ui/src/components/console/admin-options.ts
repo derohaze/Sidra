@@ -26,6 +26,13 @@ export const USER_FLAG_LABELS: Record<string, string> = {
 	"1152921504606846976": "Adult age verified", "4611686018427387904": "Limit exempt",
 };
 
+export const USER_FLAGS_ADDABLE = USER_FLAG_VALUES.filter(
+	(value) => !["64", "17179869184", "274877906944", "281474976710656"].includes(value),
+);
+export const USER_FLAGS_BULK_REMOVABLE = USER_FLAG_VALUES.filter(
+	(value) => !["64", "17179869184", "274877906944", "281474976710656"].includes(value),
+);
+
 export const PREMIUM_FLAG_OPTIONS = [
 	["1", "Premium discriminator"],
 	["2", "Hide premium badge"],

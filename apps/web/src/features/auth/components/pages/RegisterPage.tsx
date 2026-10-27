@@ -21,7 +21,6 @@ import {setPathQueryParams} from '@app/features/messaging/utils/MessagingUrlUtil
 import type {PermissionKind} from '@app/features/permissions/system/utils/NativePermissions';
 import {useLocation} from '@app/features/platform/components/router/RouterReact';
 import {SteppedCarousel} from '@app/features/ui/stepped_carousel/SteppedCarousel';
-import {isDesktop} from '@app/features/ui/utils/NativeUtils';
 import {useSidraDocumentTitle} from '@app/features/window/hooks/useSidraDocumentTitle';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -74,7 +73,7 @@ const RegisterPageContent = observer(function RegisterPageContent({runtimeSnapsh
 		redirect_to: safeRedirect,
 		[AUTH_LOGIN_METHOD_QUERY_PARAM.name]: AUTH_LOGIN_METHOD_QUERY_PARAM.value,
 	});
-	const clientIntro = useDesktopClientIntroFlow(isDesktop(), {skipWelcome: true});
+	const clientIntro = useDesktopClientIntroFlow(false);
 	const registerStep = selectRegisterPageStep(clientIntro.showPreferences, clientIntro.permission);
 	const usernameSignIn = usesUsernameSignIn(runtimeSnapshot.features);
 	if (isSsoEnforcedForSnapshot(runtimeSnapshot)) {

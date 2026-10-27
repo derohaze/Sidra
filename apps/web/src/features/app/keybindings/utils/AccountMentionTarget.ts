@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type {AccountEngineAccountActivity} from '@fluxer/desktop_ipc/src/AccountEngineContract';
-import {compare as compareSnowflakes} from '@fluxer/snowflake/src/SnowflakeUtils';
+import type {AccountEngineAccountActivity} from '@sidra/desktop_ipc/src/AccountEngineContract';
+import {compare as compareSnowflakes} from '@sidra/snowflake/src/SnowflakeUtils';
 
 interface OtherAccountMentionTarget {
 	readonly accountKey: string;

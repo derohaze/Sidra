@@ -555,7 +555,7 @@ function readLocalCustomThemeCssSyncAcrossDevices(): boolean {
 	}
 }
 
-function normalizeCustomThemeCss(css: string | null | undefined): string | null {
+export function normalizeCustomThemeCss(css: string | null | undefined): string | null {
 	if (typeof css !== 'string') {
 		return null;
 	}

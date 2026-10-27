@@ -6,18 +6,27 @@ import styles from '@app/features/app/components/layout/GuildLayout.module.css';
 import {GuildSidebar} from '@app/features/app/components/layout/GuildSidebar';
 import {NativeDragRegion} from '@app/features/app/components/layout/NativeDragRegion';
 import {FavoritesWelcomeSection} from '@app/features/expressions/components/FavoritesWelcomeSection';
+import {FAVORITES_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import Favorites from '@app/features/messaging/state/Favorites';
 import Navigation from '@app/features/navigation/state/Navigation';
 import SelectedChannel from '@app/features/navigation/state/SelectedChannel';
-import {useParams} from '@app/features/platform/components/router/RouterReact';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
+import {useParams} from '@app/features/platform/components/router/RouterReact';
+import {useSidraDocumentTitle} from '@app/features/window/hooks/useSidraDocumentTitle';
+import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useEffect} from 'react';
 
+const FavoritesRootTitle = () => {
+	const {i18n} = useLingui();
+	useSidraDocumentTitle(i18n._(FAVORITES_DESCRIPTOR));
+	return null;
+};
+
 export const FavoritesLayout = observer(({children}: {children: React.ReactNode}) => {
-	const mobileLayout = MobileLayout;
 	const {channelId} = useParams() as {channelId?: string};
+	const mobileLayout = MobileLayout;
 	const hasAccessibleChannels = Favorites.getFirstAccessibleChannel() !== undefined;
 	const showWelcomeScreen = !channelId && !hasAccessibleChannels;
 	useEffect(() => {
@@ -35,6 +44,7 @@ export const FavoritesLayout = observer(({children}: {children: React.ReactNode}
 	if (showWelcomeScreen && !mobileLayout.enabled) {
 		return (
 			<div className={styles.guildLayoutContainer} data-flx="app.favorites-layout.guild-layout-container">
+				<FavoritesRootTitle />
 				<div className={styles.guildLayoutContent} data-flx="app.favorites-layout.guild-layout-content">
 					<GuildSidebar
 						header={<FavoritesGuildHeader data-flx="app.favorites-layout.favorites-guild-header" />}
@@ -57,6 +67,7 @@ export const FavoritesLayout = observer(({children}: {children: React.ReactNode}
 			if (showWelcomeScreen) {
 				return (
 					<div className={styles.guildLayoutContainer} data-flx="app.favorites-layout.guild-layout-container--2">
+						<FavoritesRootTitle />
 						<div
 							className={styles.guildMainContentWithTopDragRegion}
 							data-flx="app.favorites-layout.guild-main-content--2"
@@ -72,7 +83,12 @@ export const FavoritesLayout = observer(({children}: {children: React.ReactNode}
 			}
 			return (
 				<GuildSidebar
-					header={<FavoritesGuildHeader data-flx="app.favorites-layout.favorites-guild-header--2" />}
+					header={
+						<>
+							<FavoritesRootTitle />
+							<FavoritesGuildHeader data-flx="app.favorites-layout.favorites-guild-header--2" />
+						</>
+					}
 					content={<FavoritesChannelListContent data-flx="app.favorites-layout.favorites-channel-list-content--2" />}
 					data-flx="app.favorites-layout.guild-sidebar--2"
 				/>
@@ -88,6 +104,7 @@ export const FavoritesLayout = observer(({children}: {children: React.ReactNode}
 	}
 	return (
 		<div className={styles.guildLayoutContainer} data-flx="app.favorites-layout.guild-layout-container--4">
+			{!channelId && <FavoritesRootTitle />}
 			<div className={styles.guildLayoutContent} data-flx="app.favorites-layout.guild-layout-content--2">
 				<GuildSidebar
 					header={<FavoritesGuildHeader data-flx="app.favorites-layout.favorites-guild-header--3" />}

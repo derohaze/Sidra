@@ -2,7 +2,7 @@
 
 import AppStorage from '@app/features/platform/state/PersistentStorage';
 import {Logger} from '@app/features/platform/utils/AppLogger';
-import {makeAutoObservable} from 'mobx';
+import {makeAutoObservable, runInAction} from 'mobx';
 
 export const UNREAD_BADGE_CUSTOMIZATION_STORAGE_KEY = 'AdvancedSettings:unreadBadgeCustomizationEnabled';
 const KEEP_ATTACHMENTS_ON_EMPTY_MESSAGE_EDIT_STORAGE_KEY = 'AdvancedSettings:keepAttachmentsOnEmptyMessageEdit';
@@ -40,27 +40,27 @@ class AdvancedSettings {
 			return;
 		}
 		AppStorage.subscribe(
-			() => {
+			() => runInAction(() => {
 				this.unreadBadgeCustomizationEnabled = readStoredBoolean(UNREAD_BADGE_CUSTOMIZATION_STORAGE_KEY);
-			},
+			}),
 			{key: UNREAD_BADGE_CUSTOMIZATION_STORAGE_KEY, source: 'external'},
 		);
 		AppStorage.subscribe(
-			() => {
+			() => runInAction(() => {
 				this.keepAttachmentsOnEmptyMessageEdit = readStoredBoolean(KEEP_ATTACHMENTS_ON_EMPTY_MESSAGE_EDIT_STORAGE_KEY);
-			},
+			}),
 			{key: KEEP_ATTACHMENTS_ON_EMPTY_MESSAGE_EDIT_STORAGE_KEY, source: 'external'},
 		);
 		AppStorage.subscribe(
-			() => {
+			() => runInAction(() => {
 				this.expressionCloneShortcutsEnabled = readStoredBoolean(EXPRESSION_CLONE_SHORTCUTS_STORAGE_KEY);
-			},
+			}),
 			{key: EXPRESSION_CLONE_SHORTCUTS_STORAGE_KEY, source: 'external'},
 		);
 		AppStorage.subscribe(
-			() => {
+			() => runInAction(() => {
 				this.hideBlockedMessages = readStoredBoolean(HIDE_BLOCKED_MESSAGES_STORAGE_KEY);
-			},
+			}),
 			{key: HIDE_BLOCKED_MESSAGES_STORAGE_KEY, source: 'external'},
 		);
 	}

@@ -17,7 +17,6 @@ export const LocaleSchema = withOpenApiType(
 			['es-419', 'ES_419', 'Spanish (Latin America)'],
 			['fi', 'FI', 'Finnish'],
 			['fr', 'FR', 'French'],
-			['he', 'HE', 'Hebrew'],
 			['hi', 'HI', 'Hindi'],
 			['hr', 'HR', 'Croatian'],
 			['hu', 'HU', 'Hungarian'],

@@ -114,9 +114,7 @@ class ProfileEffectStore {
 	private migrateLegacyOptOut(result: Record<string, unknown> | null, ids: ReadonlyArray<string>): void {
 		const me = Authentication.currentUserId;
 		if (!me || result == null || !ids.includes(me) || ProfileEffectPrefs.showOwnProfileEffect) return;
-		if (result[me] == null) {
-			void this.saveOwnChoice('none').catch(() => {});
-		}
+		// The old opt-out was stored per device; don't turn it into a shared account-wide choice.
 		ProfileEffectPrefs.setShowOwnProfileEffect(true);
 	}
 

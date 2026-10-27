@@ -56,7 +56,6 @@ export const DiscoverySupportedLanguages: ReadonlyArray<{
 	{code: 'es-419', name: 'Spanish (Latin America)', nativeName: 'Español (Latinoamérica)'},
 	{code: 'fi', name: 'Finnish', nativeName: 'Suomi'},
 	{code: 'fr', name: 'French', nativeName: 'Français'},
-	{code: 'he', name: 'Hebrew', nativeName: 'עברית'},
 	{code: 'hi', name: 'Hindi', nativeName: 'हिन्दी'},
 	{code: 'hr', name: 'Croatian', nativeName: 'Hrvatski'},
 	{code: 'hu', name: 'Hungarian', nativeName: 'Magyar'},

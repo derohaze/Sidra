@@ -99,7 +99,7 @@ function openAccountSecuritySettings(): void {
 	);
 }
 
-function openBouncedEmailChange(): void {
+export function openBouncedEmailChange(): void {
 	ModalCommands.push(
 		modal(() => <BouncedEmailChangeModal data-flx="auth.verify-email-action.bounced-email-change-modal" />),
 	);

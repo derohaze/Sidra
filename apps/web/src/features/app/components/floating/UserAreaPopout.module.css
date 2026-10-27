@@ -169,6 +169,7 @@
 	width: 17.5rem;
 	margin-left: 1rem;
 	filter: none;
+	direction: ltr;
 }
 
 .expiryPopup {
@@ -178,6 +179,7 @@
 	width: 13.75rem;
 	margin-left: 0.375rem;
 	filter: none;
+	direction: ltr;
 }
 
 .statusMenuRow {
@@ -189,6 +191,7 @@
 	display: grid;
 	grid-template-columns: 1.125rem 1fr auto;
 	align-items: flex-start;
+	direction: ltr;
 }
 
 .statusMenuIcon {
@@ -206,6 +209,7 @@
 	flex-direction: column;
 	flex: 1;
 	min-width: 0;
+	text-align: left;
 }
 
 .statusMenuLabel {
@@ -233,6 +237,7 @@
 
 .expiryItem {
 	composes: item from '@app/features/ui/action_menu/ContextMenu.module.css';
+	text-align: left;
 }
 
 .expiryLabel {

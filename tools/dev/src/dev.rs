@@ -30,19 +30,20 @@ pub struct DevTask {
 }
 
 const DEFAULT_TASKS: &[&str] = &[
-    "proxy",
     "services",
     "media",
-    "push",
     "admin",
+    "admin-ui",
     "api",
+    "push",
     "gateway-single",
     "worker",
     "app",
     "app-proxy",
+    "proxy",
 ];
 
-const JS_DEPENDENCY_TASKS: &[&str] = &["api", "worker", "app", "admin"];
+const JS_DEPENDENCY_TASKS: &[&str] = &["api", "worker", "app", "admin", "admin-ui"];
 const OBJECT_STORE_TASKS: &[&str] = &["api", "worker", "media"];
 const CLOUDFLARE_TUNNEL_TASK: &str = "cloudflare-tunnel";
 const OBJECT_STORE_STARTUP_REPAIR_TIMEOUT_SECS: u64 = 60;
@@ -103,6 +104,7 @@ pub async fn run_dev(task_names: &[String], cloudflare_tunnel: bool) -> Result<i
     let object_store_monitor_interval = object_store_monitor_interval();
     let mut next_object_store_check = Instant::now() + object_store_monitor_interval;
     let selected_for_readiness = selected.clone();
+    let full_stack = task_names_are_default(&selected_for_readiness);
     for name in selected {
         if name == CLOUDFLARE_TUNNEL_TASK {
             match await_or_shutdown(
@@ -123,7 +125,11 @@ pub async fn run_dev(task_names: &[String], cloudflare_tunnel: bool) -> Result<i
                 }
             }
         }
-        let process = match start_task(tasks.get(name.as_str()).expect("validated task")) {
+        let mut task = tasks.get(name.as_str()).expect("validated task").clone();
+        if full_stack && name == "services" {
+            task.args.push("--include-dev-sidecars".to_owned());
+        }
+        let process = match start_task(&task) {
             Ok(process) => process,
             Err(error) => {
                 crate::gateway::stop_processes(&mut processes);
@@ -132,7 +138,7 @@ pub async fn run_dev(task_names: &[String], cloudflare_tunnel: bool) -> Result<i
         };
         processes.push(process);
         task_names.push(name.clone());
-        task_specs.push(tasks.get(name.as_str()).expect("validated task").clone());
+        task_specs.push(task);
         task_restarts.push(VecDeque::new());
         if name == "services" {
             match await_or_shutdown(&mut shutdown, wait_for_rust_services(&mut processes)).await {
@@ -182,6 +188,40 @@ pub async fn run_dev(task_names: &[String], cloudflare_tunnel: bool) -> Result<i
             }
         }
     }
+    if full_stack {
+        println!("Waiting for the platform, API, gateway, media, and admin to become ready...");
+        let readiness = async {
+            wait_for_cloudflare_tunnel_routes(&mut processes, &selected_for_readiness).await?;
+            wait_http_for_dev_tasks(
+                &mut processes,
+                "admin UI",
+                "http://127.0.0.1:5173/@vite/client",
+                300,
+            )
+            .await
+        };
+        match await_or_shutdown(&mut shutdown, readiness).await {
+            AwaitOutcome::Completed(Ok(())) => {
+                println!("\nSidra web services are ready:");
+                println!("  Platform:      http://localhost:8088");
+                println!("  Admin UI:      http://localhost:5173");
+                println!("  Admin backend: http://localhost:3020");
+                println!("  API:           http://localhost:8080");
+                println!("  Gateway:       http://localhost:8771");
+                println!("  Media:         http://localhost:8082");
+                println!("  Desktop:       opens on Windows after host readiness checks");
+            }
+            AwaitOutcome::Completed(Err(error)) => {
+                crate::gateway::stop_processes(&mut processes);
+                return Err(error);
+            }
+            AwaitOutcome::Shutdown(signal) => {
+                println!("Received {signal}; stopping dev tasks...");
+                crate::gateway::stop_processes(&mut processes);
+                return Ok(0);
+            }
+        }
+    }
     loop {
         if let Err(error) =
             restart_exited_tasks(&mut processes, &task_names, &task_specs, &mut task_restarts)
@@ -213,6 +253,12 @@ pub async fn run_dev(task_names: &[String], cloudflare_tunnel: bool) -> Result<i
             _ = sleep(Duration::from_millis(500)) => {}
         }
     }
+}
+
+fn task_names_are_default(selected: &[String]) -> bool {
+    DEFAULT_TASKS
+        .iter()
+        .all(|name| selected.iter().any(|task| task == name))
 }
 
 fn configure_gateway_proxy_ports(
@@ -570,6 +616,18 @@ pub fn task_table() -> Result<BTreeMap<&'static str, DevTask>> {
         ],
     });
     insert(DevTask {
+        name: "admin-ui",
+        args: strings(&["pnpm", "--filter", "sidra_admin", "dev:ui"]),
+        cwd: ROOT.clone(),
+        env: vec![
+            ("SIDRA_ADMIN_UI_HOST".to_owned(), Some(ANY_HOST.to_owned())),
+            (
+                "SIDRA_ADMIN_UI_TARGET".to_owned(),
+                Some(format!("http://{LOOPBACK_HOST}:{ADMIN_PORT}")),
+            ),
+        ],
+    });
+    insert(DevTask {
         name: "desktop",
         args: tool_args(&self_tool, &["desktop", "run"]),
         cwd: DESKTOP_DIR.clone(),
@@ -678,10 +736,19 @@ fn js_dependencies_are_current() -> Result<bool> {
             return Err(error).with_context(|| format!("failed to read {}", marker_path.display()));
         }
     };
-    Ok(installed_hash.trim() == pnpm_install_fingerprint()?)
+    let fingerprint = pnpm_install_fingerprint()?;
+    if installed_hash.trim() == fingerprint {
+        return Ok(true);
+    }
+    if installed_hash.trim() == legacy_pnpm_install_fingerprint()? {
+        fs::write(&marker_path, fingerprint)
+            .with_context(|| format!("failed to update {}", marker_path.display()))?;
+        return Ok(true);
+    }
+    Ok(false)
 }
 
-fn write_js_dependency_marker() -> Result<()> {
+pub(crate) fn write_js_dependency_marker() -> Result<()> {
     fs::create_dir_all(DEV_STATE_DIR.as_path())
         .with_context(|| format!("failed to create {}", DEV_STATE_DIR.display()))?;
     let marker_path = DEV_STATE_DIR.join("pnpm-install.sha256");
@@ -691,6 +758,22 @@ fn write_js_dependency_marker() -> Result<()> {
 
 fn pnpm_install_fingerprint() -> Result<String> {
     let mut hasher = Sha256::new();
+    let package_path = ROOT.join("package.json");
+    let package = fs::read(&package_path)
+        .with_context(|| format!("failed to read {}", package_path.display()))?;
+    hasher.update(dependency_manifest_fingerprint_input(&package)?);
+    for relative_path in ["pnpm-workspace.yaml", "pnpm-lock.yaml"] {
+        let path = ROOT.join(relative_path);
+        let contents =
+            fs::read(&path).with_context(|| format!("failed to read {}", path.display()))?;
+        hasher.update(relative_path.as_bytes());
+        hasher.update(contents);
+    }
+    Ok(hex::encode(hasher.finalize()))
+}
+
+fn legacy_pnpm_install_fingerprint() -> Result<String> {
+    let mut hasher = Sha256::new();
     for relative_path in ["package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml"] {
         let path = ROOT.join(relative_path);
         let contents =
@@ -699,6 +782,24 @@ fn pnpm_install_fingerprint() -> Result<String> {
         hasher.update(contents);
     }
     Ok(hex::encode(hasher.finalize()))
+}
+
+fn dependency_manifest_fingerprint_input(package: &[u8]) -> Result<Vec<u8>> {
+    let manifest: serde_json::Value =
+        serde_json::from_slice(package).context("failed to parse root package.json")?;
+    let fields = [
+        "dependencies",
+        "devDependencies",
+        "optionalDependencies",
+        "peerDependencies",
+        "packageManager",
+        "pnpm",
+    ];
+    let relevant: BTreeMap<_, _> = fields
+        .into_iter()
+        .filter_map(|field| manifest.get(field).map(|value| (field, value)))
+        .collect();
+    Ok(serde_json::to_vec(&relevant)?)
 }
 
 fn selected_needs_js_dependency_preflight(selected: &[String]) -> bool {
@@ -857,6 +958,13 @@ async fn wait_for_cloudflare_tunnel_routes(
         .await?;
     }
     if has_task("app") && has_task("app-proxy") {
+        wait_http_for_dev_tasks(
+            processes,
+            "platform dev server",
+            &format!("http://{LOOPBACK_HOST}:{APP_PORT}/assets/main.js"),
+            timeout,
+        )
+        .await?;
         wait_http_for_dev_tasks(processes, "dev proxy app", &format!("{base_url}/"), timeout)
             .await?;
     }
@@ -976,20 +1084,36 @@ mod tests {
     use super::*;
 
     #[test]
+    fn dependency_fingerprint_ignores_scripts_but_tracks_dependencies() {
+        let original = br#"{"scripts":{"dev":"one"},"devDependencies":{"vite":"1"}}"#;
+        let changed_script = br#"{"scripts":{"dev":"two"},"devDependencies":{"vite":"1"}}"#;
+        let changed_dependency = br#"{"scripts":{"dev":"one"},"devDependencies":{"vite":"2"}}"#;
+        assert_eq!(
+            dependency_manifest_fingerprint_input(original).unwrap(),
+            dependency_manifest_fingerprint_input(changed_script).unwrap()
+        );
+        assert_ne!(
+            dependency_manifest_fingerprint_input(original).unwrap(),
+            dependency_manifest_fingerprint_input(changed_dependency).unwrap()
+        );
+    }
+
+    #[test]
     fn default_tasks_use_lightweight_gateway() {
         assert_eq!(
             DEFAULT_TASKS,
             &[
-                "proxy",
                 "services",
                 "media",
-                "push",
                 "admin",
+                "admin-ui",
                 "api",
+                "push",
                 "gateway-single",
                 "worker",
                 "app",
-                "app-proxy"
+                "app-proxy",
+                "proxy"
             ]
         );
     }

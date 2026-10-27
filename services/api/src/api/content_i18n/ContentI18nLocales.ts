@@ -12,7 +12,6 @@ import CONTENT_I18N_ES_419_MESSAGES from '@app/api/content_i18n/weblate/locales/
 import CONTENT_I18N_ES_ES_MESSAGES from '@app/api/content_i18n/weblate/locales/es-ES.json' with {type: 'json'};
 import CONTENT_I18N_FI_MESSAGES from '@app/api/content_i18n/weblate/locales/fi.json' with {type: 'json'};
 import CONTENT_I18N_FR_MESSAGES from '@app/api/content_i18n/weblate/locales/fr.json' with {type: 'json'};
-import CONTENT_I18N_HE_MESSAGES from '@app/api/content_i18n/weblate/locales/he.json' with {type: 'json'};
 import CONTENT_I18N_HI_MESSAGES from '@app/api/content_i18n/weblate/locales/hi.json' with {type: 'json'};
 import CONTENT_I18N_HR_MESSAGES from '@app/api/content_i18n/weblate/locales/hr.json' with {type: 'json'};
 import CONTENT_I18N_HU_MESSAGES from '@app/api/content_i18n/weblate/locales/hu.json' with {type: 'json'};
@@ -47,7 +46,6 @@ export const CONTENT_I18N_LOCALE_MESSAGES = {
 	'es-ES': CONTENT_I18N_ES_ES_MESSAGES,
 	fi: CONTENT_I18N_FI_MESSAGES,
 	fr: CONTENT_I18N_FR_MESSAGES,
-	he: CONTENT_I18N_HE_MESSAGES,
 	hi: CONTENT_I18N_HI_MESSAGES,
 	hr: CONTENT_I18N_HR_MESSAGES,
 	hu: CONTENT_I18N_HU_MESSAGES,

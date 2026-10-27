@@ -18,7 +18,6 @@ import {GenericChannelItem} from '@app/features/app/components/layout/GenericCha
 import {DragItemType} from '@app/features/app/components/layout/types/DndTypes';
 import {getChannelUnreadState} from '@app/features/app/components/layout/utils/ChannelUnreadState';
 import {GroupDMAvatar} from '@app/features/app/components/shared/GroupDMAvatar';
-import {GuildChannelListSkeleton} from '@app/features/app/components/skeleton/GuildSidebarSkeleton';
 import {useChannelHoverPreload} from '@app/features/app/hooks/useChannelHoverPreload';
 import {useMergeRefs} from '@app/features/app/hooks/useMergeRefs';
 import * as LinkChannelCommands from '@app/features/channel/commands/LinkChannelCommands';
@@ -46,6 +45,7 @@ import * as ContextMenuCommands from '@app/features/ui/commands/ContextMenuComma
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import {MentionBadge} from '@app/features/ui/components/MentionBadge';
+import {Button} from '@app/features/ui/button/Button';
 import {Scroller, type ScrollerHandle} from '@app/features/ui/components/Scroller';
 import {StatusAwareAvatar} from '@app/features/ui/components/StatusAwareAvatar';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
@@ -77,6 +77,14 @@ const DIRECT_MESSAGE_ABBREVIATION_DESCRIPTOR = msg({
 const EMPTY_FAVORITES_DESCRIPTOR = msg({
 	message: 'Empty favorites',
 	comment: 'Short label in the app layout favorites channel list content.',
+});
+const NO_FAVORITES_YET_DESCRIPTOR = msg({
+	message: 'No favorites yet',
+	comment: 'Heading shown in the favorites list when the user has not added any channels.',
+});
+const ADD_FAVORITES_HINT_DESCRIPTOR = msg({
+	message: 'Add a channel here or star one to save it.',
+	comment: 'Help text shown in the empty favorites list.',
 });
 type ChannelDragItem = {
 	type: typeof DragItemType.FAVORITES_CHANNEL;
@@ -703,6 +711,11 @@ export const FavoritesChannelListContent = observer(() => {
 			/>
 		));
 	}, []);
+	const handleAddChannel = useCallback(() => {
+		ModalCommands.push(
+			modal(() => <AddFavoriteChannelModal data-flx="app.favorites-channel-list-content.empty-add-favorite-channel-modal" />),
+		);
+	}, []);
 	if (!hasVisibleChannels && categories.length === 0) {
 		return (
 			<Scroller
@@ -717,11 +730,15 @@ export const FavoritesChannelListContent = observer(() => {
 					aria-label={i18n._(EMPTY_FAVORITES_DESCRIPTOR)}
 					data-flx="app.favorites-channel-list-content.region.context-menu"
 				>
-					<GuildChannelListSkeleton
-						channelList={null}
-						detachedBannerAspectRatio={null}
-						data-flx="app.favorites-channel-list-content.guild-channel-list-skeleton"
-					/>
+					<div className={favoritesChannelListStyles.emptyState} data-flx="app.favorites-channel-list-content.empty-state">
+						<div className={favoritesChannelListStyles.emptyStateTitle}>{i18n._(NO_FAVORITES_YET_DESCRIPTOR)}</div>
+						<div className={favoritesChannelListStyles.emptyStateDescription}>
+							{i18n._(ADD_FAVORITES_HINT_DESCRIPTOR)}
+						</div>
+						<Button variant="secondary" onClick={handleAddChannel}>
+							{i18n._(ADD_CHANNEL_DESCRIPTOR)}
+						</Button>
+					</div>
 					<div className={styles.bottomSpacer} data-flx="app.favorites-channel-list-content.bottom-spacer.empty" />
 				</div>
 			</Scroller>

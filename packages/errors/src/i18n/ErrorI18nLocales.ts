@@ -12,7 +12,6 @@ import ERROR_I18N_ES_419_MESSAGES from '@sidra/errors/src/i18n/weblate/locales/e
 import ERROR_I18N_ES_ES_MESSAGES from '@sidra/errors/src/i18n/weblate/locales/es-ES.json' with {type: 'json'};
 import ERROR_I18N_FI_MESSAGES from '@sidra/errors/src/i18n/weblate/locales/fi.json' with {type: 'json'};
 import ERROR_I18N_FR_MESSAGES from '@sidra/errors/src/i18n/weblate/locales/fr.json' with {type: 'json'};
-import ERROR_I18N_HE_MESSAGES from '@sidra/errors/src/i18n/weblate/locales/he.json' with {type: 'json'};
 import ERROR_I18N_HI_MESSAGES from '@sidra/errors/src/i18n/weblate/locales/hi.json' with {type: 'json'};
 import ERROR_I18N_HR_MESSAGES from '@sidra/errors/src/i18n/weblate/locales/hr.json' with {type: 'json'};
 import ERROR_I18N_HU_MESSAGES from '@sidra/errors/src/i18n/weblate/locales/hu.json' with {type: 'json'};
@@ -47,7 +46,6 @@ export const ERROR_I18N_LOCALE_MESSAGES = {
 	'es-ES': ERROR_I18N_ES_ES_MESSAGES,
 	fi: ERROR_I18N_FI_MESSAGES,
 	fr: ERROR_I18N_FR_MESSAGES,
-	he: ERROR_I18N_HE_MESSAGES,
 	hi: ERROR_I18N_HI_MESSAGES,
 	hr: ERROR_I18N_HR_MESSAGES,
 	hu: ERROR_I18N_HU_MESSAGES,

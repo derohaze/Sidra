@@ -157,6 +157,21 @@ afterEach(async () => {
 	vi.useRealTimers();
 });
 
+test.each(['/login', '/register'])('desktop auth startup shows the Sidra loader on %s', (path) => {
+	const previousElectron = Object.getOwnPropertyDescriptor(window, 'electron');
+	Object.defineProperty(window, 'electron', {value: {}, configurable: true});
+	try {
+		const shell = runBootScript(null, path, {signedIn: false});
+		expect(shell?.querySelector('.sidra-boot-loading-name')).not.toBeNull();
+		expect(shell?.querySelector('.sidra-boot-auth-card')).toBeNull();
+		expect(shell?.querySelector('.sidra-boot-loading-name')?.textContent).toBe('Sidra');
+		expect(shell?.textContent).not.toContain('Welcome');
+	} finally {
+		if (previousElectron) Object.defineProperty(window, 'electron', previousElectron);
+		else Reflect.deleteProperty(window, 'electron');
+	}
+});
+
 test('a document script that never loads drops the boot shell because nothing else can mount the app', () => {
 	setViewportWidth(1400);
 

@@ -33,7 +33,10 @@ impl SupervisedService {
     }
 }
 
-pub async fn run_rust_services(service_names: &[String]) -> Result<i32> {
+pub async fn run_rust_services(
+    service_names: &[String],
+    include_dev_sidecars: bool,
+) -> Result<i32> {
     let selected = select_services(service_names)?;
     let mut shutdown = ShutdownSignal::new()?;
     cleanup_orphaned_service_processes(&selected).await?;
@@ -42,7 +45,7 @@ pub async fn run_rust_services(service_names: &[String]) -> Result<i32> {
         return Ok(0);
     }
     wait_for_service_ports_available(&selected)?;
-    match build_services(&selected, &mut shutdown).await? {
+    match build_services(&selected, include_dev_sidecars, &mut shutdown).await? {
         AwaitOutcome::Completed(_) => {}
         AwaitOutcome::Shutdown(signal) => {
             println!("Received {signal}; stopping Rust service startup...");
@@ -174,6 +177,7 @@ pub fn select_services(service_names: &[String]) -> Result<Vec<RustServiceSpec>>
 
 async fn build_services(
     services: &[RustServiceSpec],
+    include_dev_sidecars: bool,
     shutdown: &mut ShutdownSignal,
 ) -> Result<AwaitOutcome<std::process::Output>> {
     let mut packages = Vec::new();
@@ -181,6 +185,18 @@ async fn build_services(
     for spec in services {
         if seen.insert(spec.package) {
             packages.extend(["-p".to_owned(), spec.package.to_owned()]);
+        }
+    }
+    if include_dev_sidecars {
+        for package in [
+            "sidra-media-proxy",
+            "sidra-push",
+            "sidra_admin",
+            "sidra_app_proxy",
+        ] {
+            if seen.insert(package) {
+                packages.extend(["-p".to_owned(), package.to_owned()]);
+            }
         }
     }
     let mut args = vec!["cargo".to_owned(), "build".to_owned()];

@@ -5,7 +5,7 @@ import {PRODUCT_NAME} from '@app/features/app/config/I18nDisplayConstants';
 import {useEffect, useState} from 'react';
 
 // Sidra: the empty strip above the app (like Discord's title bar), labelled with the current server or page.
-function labelFromDocumentTitle(title: string): string {
+export function labelFromDocumentTitle(title: string): string {
 	const parts = title
 		.replace(/^\(\d+\)\s*/, '')
 		.split(' | ')
@@ -16,7 +16,7 @@ function labelFromDocumentTitle(title: string): string {
 	return parts[0] ?? PRODUCT_NAME;
 }
 
-export function WindowTitleStrip() {
+export function useWindowTitleLabel() {
 	const [label, setLabel] = useState(() => labelFromDocumentTitle(document.title));
 	useEffect(() => {
 		const update = () => setLabel(labelFromDocumentTitle(document.title));
@@ -27,6 +27,11 @@ export function WindowTitleStrip() {
 		observer.observe(titleElement, {childList: true, characterData: true, subtree: true});
 		return () => observer.disconnect();
 	}, []);
+	return label;
+}
+
+export function WindowTitleStrip() {
+	const label = useWindowTitleLabel();
 	return (
 		<div className={styles.strip} data-flx="app.window-title-strip">
 			<span className={styles.label} data-flx="app.window-title-strip.label">

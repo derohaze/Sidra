@@ -66,6 +66,13 @@ export function flushPendingPersistWrites(): void {
 	}
 }
 
+function pausePersistedStoresForScopeChange(): void {
+	flushPendingPersistWrites();
+	for (const {store} of persistedStates.values()) {
+		pausePersisting(store);
+	}
+}
+
 function clonePersistedValue<V>(value: V): V {
 	return structuredClone(toJS(value));
 }
@@ -144,7 +151,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 	window.addEventListener('beforeunload', flushPendingPersistWrites);
 }
 
-onBeforeAppStorageScopeChange(flushPendingPersistWrites);
+onBeforeAppStorageScopeChange(pausePersistedStoresForScopeChange);
 subscribeAppStorageScope(rehydrateAllPersistentStores);
 
 configurePersistable(

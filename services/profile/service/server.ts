@@ -12,11 +12,11 @@
 // Badge artwork is served by the public static CDN at /app-badges/<id>.png and <id>@64.png.
 //   GET  /frames?ids=1,2,3    → {"1": "starlit_sparkles"}       (only ids with a stored choice)
 //   PUT  /frames/@me           body {"frame": "<id>" | "none" | null}   (null clears; default is no frame)
-//   GET  /frame-assets/<frameId>/<name>.webp                      (profile frame artwork, from ./frames)
-//   GET  /effect-assets/<effectId>/<name>.(mp4|webm|webp)          (video profile effects, from ./effects; Range-aware)
+//   GET  /frame-assets/<frameId>/<name>.webp                      (still frame artwork, from ./frames)
+//   GET  /effect-assets/<effectId>/<name>.(mp4|webm|webp)          (video effects and frames, from ./effects; Range-aware)
 //
-// Premium effects (PREMIUM_EFFECT_IDS) can only be saved by users holding a premium badge (PREMIUM_BADGES: subscriber or
-// staff); others get 403 {"error": "premium required"}. A stored premium pick is only served while its owner is premium.
+// Premium effects and frames can only be saved by premium accounts or users holding a premium badge. The client only
+// renders a stored premium pick while its owner is still premium.
 //   GET  /health               → "ok"
 //
 // Writes are authenticated by forwarding the caller's Authorization header to Sidra's API (GET /v1/users/@me).
@@ -30,6 +30,13 @@ const PORT = Number(process.env.PORT ?? 3000);
 const DATA_DIR = process.env.DATA_DIR ?? '/data';
 const SIDRA_API_URL = (process.env.SIDRA_API_URL ?? 'http://api:8080').replace(/\/$/, '');
 const SIDRA_ORIGIN = process.env.SIDRA_ORIGIN ?? 'http://localhost:3131';
+const SIDRA_CLIENT_ORIGINS = new Set([
+	new URL(SIDRA_ORIGIN).origin,
+	'sidra-app://app',
+	...(process.env.SIDRA_CLIENT_ORIGINS ?? '').split(',').map((origin) => origin.trim()).filter(Boolean),
+]);
+const SIDRA_CLIENT_METHODS = new Set(['GET', 'HEAD', 'PUT', 'POST', 'DELETE']);
+const SIDRA_CLIENT_HEADERS = new Set(['authorization', 'content-type', 'range', 'x-forwarded-for']);
 
 /** Keep in sync with PROFILE_EFFECTS in apps/web/src/features/user/components/profile_effects/registry.ts. */
 const EFFECT_IDS = new Set(
@@ -42,6 +49,7 @@ const EFFECT_IDS = new Set(
 		.map((id) => id.trim())
 		.filter(Boolean),
 );
+const VIDEO_FRAME_IDS = ['seraph', 'moonwing', 'halo_light', 'feather_fall', 'stardust_veil'] as const;
 /**
  * Effects only premium users may pick (the "Angelic" collection). Keep in sync with PREMIUM_PROFILE_EFFECT_IDS in
  * apps/web/src/features/user/utils/ProfileEffectIds.ts.
@@ -52,9 +60,9 @@ const PREMIUM_EFFECT_IDS = new Set(
 		.map((id) => id.trim())
 		.filter(Boolean),
 );
-/** Effects switched off for now (stay in the code and assets, but nobody can pick or show them). */
+/** Video effects are retired from the effect picker; their existing stored choices are exposed as frames below. */
 const DISABLED_EFFECT_IDS = new Set(
-	(process.env.SIDRA_DISABLED_EFFECT_IDS ?? 'seraph,moonwing,halo_light,feather_fall,stardust_veil')
+	(process.env.SIDRA_DISABLED_EFFECT_IDS ?? VIDEO_FRAME_IDS.join(','))
 		.split(',')
 		.map((id) => id.trim())
 		.filter(Boolean),
@@ -69,7 +77,13 @@ const PREMIUM_BADGES = new Set(
 const EFFECT_ASSET_DIR = process.env.SIDRA_EFFECT_ASSET_DIR ?? `${import.meta.dir}/../effects`;
 /** Keep in sync with PROFILE_FRAME_IDS in apps/web/src/features/user/utils/ProfileFrameIds.ts. */
 const FRAME_IDS = new Set(
-	(process.env.SIDRA_FRAME_IDS ?? 'starlit_sparkles,candle_drip,eclipse,rose_filigree,kitty_ears')
+	(process.env.SIDRA_FRAME_IDS ?? `starlit_sparkles,candle_drip,eclipse,rose_filigree,kitty_ears,${VIDEO_FRAME_IDS.join(',')}`)
+		.split(',')
+		.map((id) => id.trim())
+		.filter(Boolean),
+);
+const PREMIUM_FRAME_IDS = new Set(
+	(process.env.SIDRA_PREMIUM_FRAME_IDS ?? VIDEO_FRAME_IDS.join(','))
 		.split(',')
 		.map((id) => id.trim())
 		.filter(Boolean),
@@ -108,13 +122,10 @@ const deleteFrame = db.prepare('DELETE FROM profile_frames WHERE user_id = ?1');
 interface Caller {
 	userId: string;
 	isAdmin: boolean;
+	isPremium: boolean;
 }
 
 const authCache = new Map<string, Caller & {expires: number}>();
-
-async function resolveUserId(authorization: string | null, forwardedFor: string | null): Promise<string | null> {
-	return (await resolveCaller(authorization, forwardedFor))?.userId ?? null;
-}
 
 async function resolveCaller(authorization: string | null, forwardedFor: string | null): Promise<Caller | null> {
 	if (!authorization || authorization.length > 512) return null;
@@ -133,14 +144,26 @@ async function resolveCaller(authorization: string | null, forwardedFor: string 
 			signal: AbortSignal.timeout(5000),
 		});
 		if (!response.ok) return null;
-		const body = (await response.json()) as {id?: unknown; username?: unknown; is_staff?: unknown; acls?: unknown};
+		const body = (await response.json()) as {
+			id?: unknown;
+			username?: unknown;
+			is_staff?: unknown;
+			acls?: unknown;
+			premium_type?: unknown;
+			premium_perks_disabled?: unknown;
+			traits?: unknown;
+		};
 		const userId = typeof body.id === 'string' && SNOWFLAKE.test(body.id) ? body.id : null;
 		if (!userId) return null;
 		const acls = Array.isArray(body.acls) ? body.acls : [];
 		const isAdmin =
 			body.is_staff === true || ADMIN_USER_IDS.has(userId) || acls.some((acl) => ADMIN_ACLS.has(String(acl)));
+		const traits = Array.isArray(body.traits) ? body.traits : [];
+		const isPremium =
+			body.premium_perks_disabled !== true &&
+			((typeof body.premium_type === 'number' && body.premium_type > 0) || traits.includes('premium'));
 		if (typeof body.username === 'string') badgeDb.rememberName(userId, body.username);
-		const caller = {userId, isAdmin};
+		const caller = {userId, isAdmin, isPremium};
 		if (authCache.size > 5000) authCache.clear();
 		authCache.set(authorization, {...caller, expires: Date.now() + 60_000});
 		return caller;
@@ -174,6 +197,46 @@ function json(body: unknown, status = 200): Response {
 	});
 }
 
+function withClientCors(request: Request, response: Response): Response {
+	const origin = request.headers.get('origin');
+	if (!origin || !SIDRA_CLIENT_ORIGINS.has(origin)) return response;
+	const headers = new Headers(response.headers);
+	headers.set('Access-Control-Allow-Origin', origin);
+	headers.set('Access-Control-Allow-Credentials', 'true');
+	const vary = headers.get('Vary');
+	headers.set('Vary', vary ? `${vary}, Origin` : 'Origin');
+	return new Response(response.body, {status: response.status, statusText: response.statusText, headers});
+}
+
+function handlePreflight(request: Request): Response {
+	const origin = request.headers.get('origin');
+	const method = request.headers.get('access-control-request-method')?.toUpperCase();
+	const requestedHeaders = (request.headers.get('access-control-request-headers') ?? '')
+		.split(',')
+		.map((header) => header.trim().toLowerCase())
+		.filter(Boolean);
+	if (
+		!origin ||
+		!SIDRA_CLIENT_ORIGINS.has(origin) ||
+		!method ||
+		!SIDRA_CLIENT_METHODS.has(method) ||
+		requestedHeaders.some((header) => !SIDRA_CLIENT_HEADERS.has(header))
+	) {
+		return new Response(null, {status: 403});
+	}
+	return new Response(null, {
+		status: 204,
+		headers: {
+			'Access-Control-Allow-Origin': origin,
+			'Access-Control-Allow-Credentials': 'true',
+			'Access-Control-Allow-Methods': 'GET, HEAD, PUT, POST, DELETE, OPTIONS',
+			'Access-Control-Allow-Headers': 'Authorization, Content-Type, Range, X-Forwarded-For',
+			'Access-Control-Max-Age': '600',
+			Vary: 'Origin',
+		},
+	});
+}
+
 function getEffects(url: URL): Response {
 	const ids = [
 		...new Set(
@@ -193,23 +256,23 @@ function getEffects(url: URL): Response {
 	const badges = premiumRows.length > 0 ? badgeDb.lookup(premiumRows.map((row) => row.user_id)) : {};
 	for (const row of rows) {
 		if (DISABLED_EFFECT_IDS.has(row.effect)) continue;
-		// A premium pick only shows while its owner is premium (otherwise they fall back to the default rule).
-		if (PREMIUM_EFFECT_IDS.has(row.effect) && !isPremium(badges[row.user_id])) continue;
+		if (PREMIUM_EFFECT_IDS.has(row.effect) && !hasPremiumBadge(badges[row.user_id])) continue;
 		result[row.user_id] = row.effect;
 	}
 	return json(result);
 }
 
-function isPremium(badges: ReadonlyArray<string> | undefined): boolean {
+function hasPremiumBadge(badges: ReadonlyArray<string> | undefined): boolean {
 	return (badges ?? []).some((id) => PREMIUM_BADGES.has(id));
 }
 
 async function putOwnEffect(request: Request): Promise<Response> {
-	const userId = await resolveUserId(
+	const caller = await resolveCaller(
 		request.headers.get('authorization'),
 		request.headers.get('x-forwarded-for'),
 	);
-	if (!userId) return json({error: 'unauthorized'}, 401);
+	if (!caller) return json({error: 'unauthorized'}, 401);
+	const userId = caller.userId;
 	let body: {effect?: unknown};
 	try {
 		body = (await request.json()) as {effect?: unknown};
@@ -221,7 +284,12 @@ async function putOwnEffect(request: Request): Promise<Response> {
 		return json({error: 'unknown effect'}, 400);
 	}
 	if (typeof effect === 'string' && DISABLED_EFFECT_IDS.has(effect)) return json({error: 'effect unavailable'}, 400);
-	if (typeof effect === 'string' && PREMIUM_EFFECT_IDS.has(effect) && !isPremium(badgeDb.lookup([userId])[userId])) {
+	if (
+		typeof effect === 'string' &&
+		PREMIUM_EFFECT_IDS.has(effect) &&
+		!caller.isPremium &&
+		!hasPremiumBadge(badgeDb.lookup([userId])[userId])
+	) {
 		return json({error: 'premium required'}, 403);
 	}
 	if (!allowWrite(userId)) return json({error: 'slow down'}, 429);
@@ -239,12 +307,22 @@ function getFrames(url: URL): Response {
 		.all(...ids) as Array<{user_id: string; frame: string}>;
 	const result: Record<string, string> = {};
 	for (const row of rows) result[row.user_id] = row.frame;
+	// Preserve users' old video-effect selections as frames without overwriting an explicit frame choice.
+	const legacyRows = db
+		.query(
+			`SELECT user_id, effect FROM profile_effects WHERE user_id IN (${ids.map(() => '?').join(',')}) AND effect IN (${VIDEO_FRAME_IDS.map(() => '?').join(',')})`,
+		)
+		.all(...ids, ...VIDEO_FRAME_IDS) as Array<{user_id: string; effect: string}>;
+	for (const row of legacyRows) {
+		if (!(row.user_id in result)) result[row.user_id] = row.effect;
+	}
 	return json(result);
 }
 
 async function putOwnFrame(request: Request): Promise<Response> {
-	const userId = await resolveUserId(request.headers.get('authorization'), request.headers.get('x-forwarded-for'));
-	if (!userId) return json({error: 'unauthorized'}, 401);
+	const caller = await resolveCaller(request.headers.get('authorization'), request.headers.get('x-forwarded-for'));
+	if (!caller) return json({error: 'unauthorized'}, 401);
+	const userId = caller.userId;
 	let body: {frame?: unknown};
 	try {
 		body = (await request.json()) as {frame?: unknown};
@@ -254,6 +332,14 @@ async function putOwnFrame(request: Request): Promise<Response> {
 	const frame = body?.frame;
 	if (frame !== null && frame !== 'none' && !(typeof frame === 'string' && FRAME_IDS.has(frame))) {
 		return json({error: 'unknown frame'}, 400);
+	}
+	if (
+		typeof frame === 'string' &&
+		PREMIUM_FRAME_IDS.has(frame) &&
+		!caller.isPremium &&
+		!hasPremiumBadge(badgeDb.lookup([userId])[userId])
+	) {
+		return json({error: 'premium required'}, 403);
 	}
 	if (!allowWrite(userId)) return json({error: 'slow down'}, 429);
 	if (frame === null) deleteFrame.run(userId);
@@ -363,38 +449,45 @@ Bun.serve({
 	port: PORT,
 	async fetch(request) {
 		const url = new URL(request.url);
+		if (request.method === 'OPTIONS') return handlePreflight(request);
 		try {
-			if (url.pathname === '/health') return new Response('ok');
-			if (url.pathname === '/effects' && request.method === 'GET') return getEffects(url);
-			if (url.pathname === '/effects/@me' && request.method === 'PUT') return await putOwnEffect(request);
-			if (url.pathname === '/frames' && request.method === 'GET') return getFrames(url);
-			if (url.pathname === '/frames/@me' && request.method === 'PUT') return await putOwnFrame(request);
+			if (url.pathname === '/health') return withClientCors(request, new Response('ok'));
+			if (url.pathname === '/effects' && request.method === 'GET') return withClientCors(request, getEffects(url));
+			if (url.pathname === '/effects/@me' && request.method === 'PUT') {
+				return withClientCors(request, await putOwnEffect(request));
+			}
+			if (url.pathname === '/frames' && request.method === 'GET') return withClientCors(request, getFrames(url));
+			if (url.pathname === '/frames/@me' && request.method === 'PUT') {
+				return withClientCors(request, await putOwnFrame(request));
+			}
 			if (url.pathname.startsWith('/frame-assets/') && request.method === 'GET') {
-				return await getFrameAsset(url.pathname);
+				return withClientCors(request, await getFrameAsset(url.pathname));
 			}
 			if (url.pathname.startsWith('/effect-assets/') && (request.method === 'GET' || request.method === 'HEAD')) {
-				return await getEffectAsset(request, url.pathname);
+				return withClientCors(request, await getEffectAsset(request, url.pathname));
 			}
-			if (url.pathname === '/badges' && request.method === 'GET') return getBadges(url);
+			if (url.pathname === '/badges' && request.method === 'GET') return withClientCors(request, getBadges(url));
 			if (url.pathname === '/badges/@me/manage' && request.method === 'GET') {
 				const caller = await resolveCaller(
 					request.headers.get('authorization'),
 					request.headers.get('x-forwarded-for'),
 				);
-				return json({can_manage: caller?.isAdmin ?? false});
+				return withClientCors(request, json({can_manage: caller?.isAdmin ?? false}));
 			}
 			const badgeWrite = BADGE_WRITE.exec(url.pathname);
 			if (badgeWrite) {
 				const [, userId, badgeId] = badgeWrite;
-				if (!badgeId && request.method === 'PUT') return await handleBadgeWrite(request, userId, null);
+				if (!badgeId && request.method === 'PUT') {
+					return withClientCors(request, await handleBadgeWrite(request, userId, null));
+				}
 				if (badgeId && (request.method === 'POST' || request.method === 'DELETE')) {
-					return await handleBadgeWrite(request, userId, badgeId);
+					return withClientCors(request, await handleBadgeWrite(request, userId, badgeId));
 				}
 			}
-			return json({error: 'not found'}, 404);
+			return withClientCors(request, json({error: 'not found'}, 404));
 		} catch (error) {
 			console.error(error);
-			return json({error: 'internal error'}, 500);
+			return withClientCors(request, json({error: 'internal error'}, 500));
 		}
 	},
 });

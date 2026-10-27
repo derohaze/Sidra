@@ -22,6 +22,15 @@ describe('User Settings Validation', () => {
 	beforeEach(async () => {
 		harness = await createApiTestHarness();
 	});
+	test('unsupported Hebrew locale is rejected', async () => {
+		const account = await createTestAccount(harness);
+		const response = await createBuilder<{code: string}>(harness, account.token)
+			.patch('/users/@me/settings')
+			.body({locale: 'he'})
+			.expect(HTTP_STATUS.BAD_REQUEST)
+			.execute();
+		expect(response.code).toBe('VALIDATION_ERROR');
+	});
 	test('trusted_domains rejects the wildcard alongside specific domains', async () => {
 		const account = await createTestAccount(harness);
 		const response = await createBuilder<{

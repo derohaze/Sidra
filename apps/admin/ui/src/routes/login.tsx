@@ -27,7 +27,7 @@ function readAltchaChallenge(value: unknown): Challenge | null {
   if (typeof challenge.parameters !== "object" || challenge.parameters === null || typeof challenge.signature !== "string") {
     return null;
   }
-  return challenge as Challenge;
+  return challenge as unknown as Challenge;
 }
 
 async function solveAltchaChallenge(challenge: Challenge): Promise<string | null> {
