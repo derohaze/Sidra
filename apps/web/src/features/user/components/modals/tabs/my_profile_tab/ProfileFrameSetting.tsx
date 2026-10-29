@@ -9,9 +9,11 @@ import styles from '@app/features/user/components/profile_frames/ProfileFramePic
 import {ProfileFrameThumbnail} from '@app/features/user/components/profile_frames/ProfileFrameThumbnail';
 import {getProfileFrameDefinition} from '@app/features/user/components/profile_frames/registry';
 import type {User} from '@app/features/user/models/User';
+import CosmeticCatalogStore from '@app/features/user/state/CosmeticCatalogStore';
 import ProfileFrameStore from '@app/features/user/state/ProfileFrameStore';
 import * as AvatarUtils from '@app/features/user/utils/AvatarUtils';
 import {getOwnProfileFrameChoice} from '@app/features/user/utils/ProfileFrames';
+import {isProfileFrameId} from '@app/features/user/utils/ProfileFrameIds';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -44,7 +46,8 @@ export const ProfileFrameSetting: React.FC<ProfileFrameSettingProps> = observer(
 	const {i18n} = useLingui();
 	const choice = getOwnProfileFrameChoice(user);
 	const loading = choice === undefined;
-	const definition = choice && choice !== 'none' ? getProfileFrameDefinition(choice) : null;
+	const staticDefinition = choice && choice !== 'none' && isProfileFrameId(choice) ? getProfileFrameDefinition(choice) : null;
+	const catalogItem = choice && choice !== 'none' ? CosmeticCatalogStore.getItem('avatar_frame', choice) : undefined;
 	const avatarUrl = AvatarUtils.getUserAvatarURL({id: user.id, avatar: user.avatar}, false, 80);
 
 	const openPicker = () => {
@@ -68,16 +71,16 @@ export const ProfileFrameSetting: React.FC<ProfileFrameSettingProps> = observer(
 			<div className={styles.settingRow}>
 				<div className={styles.settingThumbBox} aria-hidden="true">
 					<div className={styles.settingThumbSlot}>
-						<ProfileFrameThumbnail frame={definition?.id ?? null} width={40} animate={definition != null} avatarUrl={avatarUrl} />
+						<ProfileFrameThumbnail frame={choice && choice !== 'none' ? choice : null} width={40} animate={choice != null && choice !== 'none'} avatarUrl={avatarUrl} />
 					</div>
 				</div>
 				<div className={styles.settingText}>
 					<span className={styles.settingName} data-flx="user.my-profile-tab.profile-frame-setting.name">
-						{loading ? i18n._(LOADING_DESCRIPTOR) : definition ? i18n._(definition.name) : i18n._(NO_FRAME_DESCRIPTOR)}
+						{loading ? i18n._(LOADING_DESCRIPTOR) : staticDefinition ? i18n._(staticDefinition.name) : catalogItem?.name ?? i18n._(NO_FRAME_DESCRIPTOR)}
 					</span>
 					{!loading && (
 						<span className={styles.settingDescription}>
-							{definition ? i18n._(definition.description) : i18n._(NO_FRAME_HINT_DESCRIPTOR)}
+							{staticDefinition ? i18n._(staticDefinition.description) : catalogItem?.description ?? i18n._(NO_FRAME_HINT_DESCRIPTOR)}
 						</span>
 					)}
 					<div className={styles.settingButtons}>
@@ -94,7 +97,7 @@ export const ProfileFrameSetting: React.FC<ProfileFrameSettingProps> = observer(
 							variant="secondary"
 							small
 							onClick={remove}
-							disabled={disabled || loading || definition == null || ProfileFrameStore.saving}
+							disabled={disabled || loading || choice == null || choice === 'none' || ProfileFrameStore.saving}
 							data-flx="user.my-profile-tab.profile-frame-setting.button.remove"
 						>
 							<Trans>Remove</Trans>

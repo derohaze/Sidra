@@ -48,10 +48,30 @@ pub async fn fetch_url_with_headers(
     max_bytes: usize,
     request_timeout: Duration,
 ) -> anyhow::Result<FetchResult> {
-    let result = fetch_url_with_headers_maybe_body(
+    fetch_url_with_header_factory(
         client,
         url,
-        request_headers,
+        |_| Ok(request_headers.clone()),
+        max_bytes,
+        request_timeout,
+    )
+    .await
+}
+
+pub async fn fetch_url_with_header_factory<F>(
+    client: &reqwest::Client,
+    url: &str,
+    headers_for_url: F,
+    max_bytes: usize,
+    request_timeout: Duration,
+) -> anyhow::Result<FetchResult>
+where
+    F: Fn(&url::Url) -> anyhow::Result<HeaderMap>,
+{
+    let result = fetch_url_with_header_factory_maybe_body(
+        client,
+        url,
+        headers_for_url,
         max_bytes,
         request_timeout,
         |_| true,
@@ -97,6 +117,29 @@ pub async fn fetch_url_with_headers_maybe_body<F>(
 where
     F: Fn(&FetchHead) -> bool,
 {
+    fetch_url_with_header_factory_maybe_body(
+        client,
+        url,
+        |_| Ok(request_headers.clone()),
+        max_bytes,
+        request_timeout,
+        should_read_body,
+    )
+    .await
+}
+
+pub async fn fetch_url_with_header_factory_maybe_body<F, H>(
+    client: &reqwest::Client,
+    url: &str,
+    headers_for_url: H,
+    max_bytes: usize,
+    request_timeout: Duration,
+    should_read_body: F,
+) -> anyhow::Result<FetchMaybeBodyResult>
+where
+    F: Fn(&FetchHead) -> bool,
+    H: Fn(&url::Url) -> anyhow::Result<HeaderMap>,
+{
     let mut current_url = network_policy::parse_url(url)?;
     let mut visited: Vec<String> = Vec::new();
     for redirects in 0..=DEFAULT_MAX_REDIRECTS {
@@ -106,6 +149,7 @@ where
         }
         visited.push(current_str);
         network_policy::validate_url(&current_url).await?;
+        let request_headers = headers_for_url(&current_url)?;
         let resp = timeout(
             request_timeout,
             client

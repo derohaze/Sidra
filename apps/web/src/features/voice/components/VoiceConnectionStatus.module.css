@@ -3,9 +3,9 @@
 .voiceConnectionContainer {
 	display: flex;
 	flex-direction: column;
-	gap: var(--spacing-3);
+	gap: var(--spacing-1);
 	margin: 0;
-	padding: var(--voice-connection-padding-y) var(--voice-connection-padding-x);
+	padding: var(--spacing-1) var(--voice-connection-padding-x);
 	background-color: transparent;
 	border: none;
 	width: 100%;
@@ -25,7 +25,10 @@
 	align-items: center;
 	min-width: 0;
 	flex-shrink: 1;
-	align-self: flex-start;
+	grid-column: 2;
+	grid-row: 2;
+	justify-self: end;
+	align-self: center;
 	overflow: visible;
 }
 
@@ -33,9 +36,11 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	height: 1.5rem;
-	width: 1.5rem;
-	color: var(--text-tertiary);
+	height: 2rem;
+	width: 2rem;
+	border-radius: var(--radius-md);
+	background-color: color-mix(in srgb, var(--status-online) 14%, transparent);
+	color: var(--status-online);
 	flex-shrink: 0;
 }
 
@@ -113,15 +118,18 @@
 }
 
 .connectionInfo {
-	display: flex;
-	flex-direction: column;
-	gap: var(--spacing-2);
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	column-gap: var(--spacing-2);
+	row-gap: var(--spacing-1);
+	align-items: center;
 }
 
 .channelSourceRow {
 	display: flex;
 	align-items: center;
 	min-width: 0;
+	grid-column: 1 / -1;
 }
 
 .channelSourceLink {
@@ -191,6 +199,7 @@
 	align-items: center;
 	gap: var(--spacing-2);
 	min-width: 0;
+	grid-column: 1;
 	font-size: 0.75rem;
 	line-height: 1rem;
 	color: var(--text-secondary);
@@ -220,16 +229,17 @@
 
 .mediaSection {
 	display: grid;
-	grid-template-columns: repeat(2, 1fr);
-	gap: var(--spacing-1);
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--spacing-2);
 }
 
 .mediaButton {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	height: 2rem;
+	height: 2.5rem;
 	width: 100%;
+	min-width: 0;
 	background-color: color-mix(in srgb, var(--background-modifier-hover) 70%, transparent);
 	color: var(--control-button-normal-text);
 	border: 0.0625rem solid var(--background-modifier-hover);

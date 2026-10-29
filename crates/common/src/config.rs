@@ -577,10 +577,7 @@ mod tests {
             "fallback",
             read_env("SIDRA_COMMON_TEST_BLANK_SPACES", "fallback")
         );
-        assert_eq!(
-            "value",
-            read_env("SIDRA_COMMON_TEST_BLANK_SET", "fallback")
-        );
+        assert_eq!("value", read_env("SIDRA_COMMON_TEST_BLANK_SET", "fallback"));
         assert_eq!(
             "value",
             read_first_env(

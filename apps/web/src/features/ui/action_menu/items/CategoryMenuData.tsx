@@ -7,15 +7,9 @@ import * as ChannelCommands from '@app/features/channel/commands/ChannelCommands
 import type {Channel} from '@app/features/channel/models/Channel';
 import Channels from '@app/features/channel/state/Channels';
 import {DELETE_CATEGORY_DESCRIPTOR} from '@app/features/channel/utils/ChannelMessageDescriptors';
-import {CHANNEL_RECORD_DESCRIPTOR, RecordDebugModal} from '@app/features/devtools/components/debug/RecordDebugModal';
-
-import GuildMatureContentAgree from '@app/features/guild/state/GuildMatureContentAgree';
 import {
-	CHANNEL_DEBUG_DESCRIPTOR,
-	DEBUG_CHANNEL_DESCRIPTOR,
 	MARK_AS_READ_DESCRIPTOR,
 	MUTE_CATEGORY_DESCRIPTOR,
-	RESET_MATURE_CONTENT_AGREE_STATE_DESCRIPTOR,
 	UNMUTE_CATEGORY_DESCRIPTOR,
 } from '@app/features/i18n/utils/CommonMessageDescriptors';
 import Permission from '@app/features/permissions/state/Permission';
@@ -25,7 +19,6 @@ import ReadStates from '@app/features/read_state/state/ReadStates';
 import {
 	CollapseCategoryIcon,
 	CopyIdIcon,
-	DebugChannelIcon,
 	DeleteIcon,
 	MarkAsReadIcon,
 	MuteIcon,
@@ -38,7 +31,6 @@ import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import type {MenuGroupType, MenuItemType} from '@app/features/ui/menu_bottom_sheet/MenuBottomSheet';
 import * as UserGuildSettingsCommands from '@app/features/user/commands/UserGuildSettingsCommands';
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
-import UserSettings from '@app/features/user/state/UserSettings';
 import {getMutedText} from '@app/lib/overlay/OverlayContextMenu';
 import {ChannelTypes, Permissions} from '@sidra/constants/src/ChannelConstants';
 import {msg} from '@lingui/core/macro';
@@ -110,7 +102,6 @@ interface CategoryMenuState {
 	isMuted: boolean;
 	mutedText: string | undefined;
 	canManageChannels: boolean;
-	developerMode: boolean;
 }
 
 function getCategoryMenuState(category: Channel): CategoryMenuState {
@@ -134,7 +125,6 @@ function getCategoryMenuState(category: Channel): CategoryMenuState {
 		channelId: category.id,
 		guildId,
 	});
-	const developerMode = UserSettings.developerMode;
 	return {
 		hasUnread,
 		isCollapsed,
@@ -142,7 +132,6 @@ function getCategoryMenuState(category: Channel): CategoryMenuState {
 		isMuted,
 		mutedText,
 		canManageChannels,
-		developerMode,
 	};
 }
 
@@ -240,23 +229,6 @@ export function useCategoryMenuData(category: Channel, options: CategoryMenuData
 				});
 				onClose();
 			},
-			handleDebugChannel: () => {
-				ModalCommands.pushAfterBottomSheetClose(
-					onClose,
-					modal(() => (
-						<RecordDebugModal
-							label={i18n._(CHANNEL_RECORD_DESCRIPTOR)}
-							title={i18n._(CHANNEL_DEBUG_DESCRIPTOR)}
-							record={category}
-							data-flx="ui.action-menu.items.category-menu-data.handle-debug-channel.channel-debug-modal"
-						/>
-					)),
-				);
-			},
-			handleResetMatureContentAgreeState: () => {
-				GuildMatureContentAgree.revokeCategory(category.id);
-				onClose();
-			},
 		}),
 		[category, i18n.locale, onClose, onOpenMuteSheet],
 	);
@@ -321,20 +293,6 @@ export function useCategoryMenuData(category: Channel, options: CategoryMenuData
 				onClick: handlers.handleCopyCategoryId,
 			},
 		];
-		if (state.developerMode) {
-			utilityItems.unshift({
-				icon: React.createElement(DebugChannelIcon, {size: 20}),
-				label: i18n._(DEBUG_CHANNEL_DESCRIPTOR),
-				onClick: handlers.handleDebugChannel,
-			});
-			if (GuildMatureContentAgree.hasAgreedToCategory(category.id)) {
-				utilityItems.unshift({
-					icon: React.createElement(DebugChannelIcon, {size: 20}),
-					label: i18n._(RESET_MATURE_CONTENT_AGREE_STATE_DESCRIPTOR),
-					onClick: handlers.handleResetMatureContentAgreeState,
-				});
-			}
-		}
 		menuGroups.push({items: utilityItems});
 		return menuGroups;
 	})();

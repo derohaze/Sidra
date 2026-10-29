@@ -8,8 +8,9 @@ import {
 	usePickerGridKeyboard,
 } from '@app/features/channel/components/shared/usePickerGridKeyboard';
 import type {FlatEmoji} from '@app/features/emoji/types/EmojiTypes';
+import {Button} from '@app/features/ui/button/Button';
 import {msg} from '@lingui/core/macro';
-import {useLingui} from '@lingui/react/macro';
+import {Trans, useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 
@@ -23,10 +24,20 @@ interface EmojiPickerSearchBarProps extends PickerGridKeyboardOptions {
 	setSearchTerm: (term: string) => void;
 	hoveredEmoji: FlatEmoji | null;
 	inputRef?: React.RefObject<HTMLInputElement | null> | React.RefObject<HTMLInputElement>;
+	canAddEmoji?: boolean;
+	onAddEmoji?: () => void;
 }
 
 export const EmojiPickerSearchBar = observer(
-	({searchTerm, setSearchTerm, hoveredEmoji, inputRef, ...keyboard}: EmojiPickerSearchBarProps) => {
+	({
+		searchTerm,
+		setSearchTerm,
+		hoveredEmoji,
+		inputRef,
+		canAddEmoji = false,
+		onAddEmoji,
+		...keyboard
+	}: EmojiPickerSearchBarProps) => {
 		const {i18n} = useLingui();
 		const handleKeyDown = usePickerGridKeyboard(keyboard);
 		const placeholder = hoveredEmoji
@@ -43,6 +54,17 @@ export const EmojiPickerSearchBar = observer(
 					data-flx="channel.emoji-picker.emoji-picker-search-bar.picker-search-input.set-search-term"
 				/>
 				<SkinToneSelector data-flx="channel.emoji-picker.emoji-picker-search-bar.skin-tone-selector" />
+				{canAddEmoji && (
+					<Button
+						variant="secondary"
+						fitContent
+						className={styles.addEmojiButton}
+						onClick={onAddEmoji}
+						data-flx="channel.emoji-picker.emoji-picker-search-bar.add-emoji.button"
+					>
+						<Trans>Add Emoji</Trans>
+					</Button>
+				)}
 			</div>
 		);
 	},

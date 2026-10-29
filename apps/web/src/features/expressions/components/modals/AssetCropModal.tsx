@@ -30,6 +30,10 @@ const FAILED_TO_CROP_BACKGROUND_PLEASE_TRY_AGAIN_DESCRIPTOR = msg({
 	message: 'Failed to crop background. Try again.',
 	comment: 'Error toast shown when cropping a background fails.',
 });
+const FAILED_TO_CROP_EMOJI_PLEASE_TRY_AGAIN_DESCRIPTOR = msg({
+	message: 'Failed to crop emoji. Try again.',
+	comment: 'Error toast shown when cropping an emoji fails.',
+});
 const CROP_AVATAR_TITLE_DESCRIPTOR = msg({
 	message: 'Crop avatar',
 	comment: 'Modal title for cropping a user avatar before upload.',
@@ -100,6 +104,10 @@ const CHAT_EMBED_BACKGROUND_CROP_DESCRIPTION_DESCRIPTOR = msg({
 	comment:
 		'Description in the chat embed background crop modal. minimumWidth and minimumHeight are pixel dimensions for the recommended image size.',
 });
+const EMOJI_CROP_DESCRIPTION_DESCRIPTOR = msg({
+	message: 'Drag to reposition and zoom the image. The emoji will be cropped to a square and resized to 128×128 pixels.',
+	comment: 'Description in the emoji crop modal.',
+});
 const SAVE_AVATAR_DESCRIPTOR = msg({
 	message: 'Save avatar',
 	comment: 'Primary button label in the avatar crop modal.',
@@ -116,6 +124,14 @@ const SAVE_BACKGROUND_DESCRIPTOR = msg({
 	message: 'Save background',
 	comment: 'Primary button label in the background crop modal.',
 });
+const ADD_EMOJI_DESCRIPTOR = msg({
+	message: 'Add Emoji',
+	comment: 'Title of the emoji crop and upload modal.',
+});
+const FINISH_EMOJI_DESCRIPTOR = msg({
+	message: 'Finish',
+	comment: 'Primary button label in the emoji crop modal.',
+});
 export const AssetType = {
 	AVATAR: 'avatar',
 	GUILD_ICON: 'guild_icon',
@@ -124,6 +140,7 @@ export const AssetType = {
 	PROFILE_BANNER: 'profile_banner',
 	SPLASH: 'splash',
 	EMBED_SPLASH: 'embed_splash',
+	EMOJI: 'emoji',
 } as const;
 
 export type AssetType = ValueOf<typeof AssetType>;
@@ -202,6 +219,14 @@ const ASSET_CONFIGS: Record<AssetType, AssetConfig> = {
 		minHeightRatio: 0.5,
 		maxHeightRatio: 1,
 	},
+	[AssetType.EMOJI]: {
+		aspectRatio: 1,
+		cropShape: 'rect',
+		maxWidth: 128,
+		maxHeight: 128,
+		minWidth: 128,
+		minHeight: 128,
+	},
 };
 export const getAssetConfig = (type: AssetType): AssetConfig => ASSET_CONFIGS[type];
 const getAssetAspectRatioRange = (type: AssetType) => {
@@ -233,6 +258,8 @@ const getTitle = (i18n: I18n, assetType: AssetType): string => {
 			return i18n._(CROP_INVITE_BACKGROUND_TITLE_DESCRIPTOR);
 		case AssetType.EMBED_SPLASH:
 			return i18n._(CROP_CHAT_EMBED_BACKGROUND_TITLE_DESCRIPTOR);
+		case AssetType.EMOJI:
+			return i18n._(ADD_EMOJI_DESCRIPTOR);
 	}
 };
 const getDescription = (i18n: I18n, assetType: AssetType): string => {
@@ -253,6 +280,8 @@ const getDescription = (i18n: I18n, assetType: AssetType): string => {
 			return i18n._(INVITE_BACKGROUND_CROP_DESCRIPTION_DESCRIPTOR, dimensions);
 		case AssetType.EMBED_SPLASH:
 			return i18n._(CHAT_EMBED_BACKGROUND_CROP_DESCRIPTION_DESCRIPTOR, dimensions);
+		case AssetType.EMOJI:
+			return i18n._(EMOJI_CROP_DESCRIPTION_DESCRIPTOR);
 	}
 };
 const getSaveButtonLabel = (i18n: I18n, assetType: AssetType): string => {
@@ -268,6 +297,8 @@ const getSaveButtonLabel = (i18n: I18n, assetType: AssetType): string => {
 		case AssetType.SPLASH:
 		case AssetType.EMBED_SPLASH:
 			return i18n._(SAVE_BACKGROUND_DESCRIPTOR);
+		case AssetType.EMOJI:
+			return i18n._(FINISH_EMOJI_DESCRIPTOR);
 	}
 };
 const getErrorMessage = (i18n: I18n, assetType: AssetType): string => {
@@ -283,6 +314,8 @@ const getErrorMessage = (i18n: I18n, assetType: AssetType): string => {
 		case AssetType.SPLASH:
 		case AssetType.EMBED_SPLASH:
 			return i18n._(FAILED_TO_CROP_BACKGROUND_PLEASE_TRY_AGAIN_DESCRIPTOR);
+		case AssetType.EMOJI:
+			return i18n._(FAILED_TO_CROP_EMOJI_PLEASE_TRY_AGAIN_DESCRIPTOR);
 	}
 };
 
@@ -291,10 +324,12 @@ interface AssetCropModalProps {
 	assetType: AssetType;
 	onCropComplete: (croppedImageBlob: Blob) => void;
 	onSkip?: () => void;
+	sidePanel?: React.ReactNode;
+	sizeLimitBytes?: number;
 }
 
 export const AssetCropModal: React.FC<AssetCropModalProps> = observer(
-	({imageUrl, assetType, onCropComplete, onSkip}) => {
+	({imageUrl, assetType, onCropComplete, onSkip, sidePanel, sizeLimitBytes}) => {
 		const {i18n} = useLingui();
 		const config = getAssetConfig(assetType);
 		return (
@@ -310,10 +345,12 @@ export const AssetCropModal: React.FC<AssetCropModalProps> = observer(
 				cropShape={config.cropShape}
 				maxWidth={config.maxWidth}
 				maxHeight={config.maxHeight}
-				sizeLimitBytes={GlobalLimits.getAvatarMaxSize()}
+				sizeLimitBytes={sizeLimitBytes ?? GlobalLimits.getAvatarMaxSize()}
 				minHeightRatio={config.minHeightRatio}
 				maxHeightRatio={config.maxHeightRatio}
 				canSkipOriginal={(dimensions) => canSkipOriginalAssetImage(assetType, dimensions)}
+				wider={Boolean(sidePanel)}
+				sidePanel={sidePanel}
 				data-flx="expressions.asset-crop-modal.image-crop-modal"
 			/>
 		);

@@ -229,6 +229,7 @@ export class AdminVoiceService {
 			regionId: data.region_id,
 			serverId: data.server_id,
 			endpoint: data.endpoint,
+			notes: data.notes ?? null,
 			isActive: data.is_active ?? true,
 			softConnectionLimit: data.soft_connection_limit ?? null,
 			apiKey: data.api_key ?? null,
@@ -263,6 +264,7 @@ export class AdminVoiceService {
 		}
 		const updates: VoiceServerRecord = {...existing};
 		if (data.endpoint !== undefined) updates.endpoint = data.endpoint;
+		if (data.notes !== undefined) updates.notes = data.notes;
 		if (data.api_key !== undefined && data.api_key !== '') updates.apiKey = data.api_key;
 		if (data.api_secret !== undefined && data.api_secret !== '') updates.apiSecret = data.api_secret;
 		if (data.latitude !== undefined) updates.latitude = data.latitude;
@@ -336,6 +338,7 @@ export class AdminVoiceService {
 			region_id: server.regionId,
 			server_id: server.serverId,
 			endpoint: server.endpoint,
+			notes: server.notes ?? null,
 			latitude: server.latitude ?? null,
 			longitude: server.longitude ?? null,
 			is_active: server.isActive,

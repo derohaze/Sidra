@@ -84,10 +84,7 @@ pub fn router() -> Router<AppState> {
             "/auth/password/mfa/webauthn/options",
             post(password_mfa_webauthn_options),
         )
-        .route(
-            "/auth/password/mfa/webauthn",
-            post(password_mfa_webauthn),
-        )
+        .route("/auth/password/mfa/webauthn", post(password_mfa_webauthn))
         .route("/auth/start", get(auth_start))
         .route(
             "/oauth2_callback",
@@ -105,7 +102,8 @@ async fn login_page(
     if let Some(session_value) = extract_cookie(&headers, SESSION_COOKIE_NAME)
         && session::parse_session(&session_value, &config.secret_key_base).is_some()
     {
-        return Redirect::to(&format!("{}/", config.base_path.trim_end_matches('/'))).into_response();
+        return Redirect::to(&format!("{}/", config.base_path.trim_end_matches('/')))
+            .into_response();
     }
     crate::routes::ui::login_index_html(&state, &csrf)
 }
@@ -116,17 +114,11 @@ async fn password_login(
 ) -> Response {
     let captcha_token = body.captcha_token.clone();
     let api_body = json!({"login": body.identifier, "password": body.password});
-    let (status, response) = match public_api_post(
-        &state,
-        "/auth/login",
-        &api_body,
-        captcha_token.as_deref(),
-    )
-    .await
-    {
-        Ok(reply) => reply,
-        Err(response) => return response,
-    };
+    let (status, response) =
+        match public_api_post(&state, "/auth/login", &api_body, captcha_token.as_deref()).await {
+            Ok(reply) => reply,
+            Err(response) => return response,
+        };
     if !status.is_success() {
         return api_error_response(status, &response);
     }
@@ -168,10 +160,11 @@ async fn password_mfa_totp(
         );
     };
     let api_body = json!({"ticket": ticket, "code": body.code});
-    let (status, response) = match public_api_post(&state, "/auth/login/mfa/totp", &api_body, None).await {
-        Ok(reply) => reply,
-        Err(response) => return response,
-    };
+    let (status, response) =
+        match public_api_post(&state, "/auth/login/mfa/totp", &api_body, None).await {
+            Ok(reply) => reply,
+            Err(response) => return response,
+        };
     if !status.is_success() {
         return api_error_response(status, &response);
     }
@@ -215,18 +208,13 @@ async fn password_mfa_webauthn(
             &clear_cookie_values(PENDING_MFA_COOKIE_NAME, state.config()),
         );
     };
-    let api_body = json!({"ticket": ticket, "response": body.response, "challenge": body.challenge});
-    let (status, response) = match public_api_post(
-        &state,
-        "/auth/login/mfa/webauthn",
-        &api_body,
-        None,
-    )
-    .await
-    {
-        Ok(reply) => reply,
-        Err(response) => return response,
-    };
+    let api_body =
+        json!({"ticket": ticket, "response": body.response, "challenge": body.challenge});
+    let (status, response) =
+        match public_api_post(&state, "/auth/login/mfa/webauthn", &api_body, None).await {
+            Ok(reply) => reply,
+            Err(response) => return response,
+        };
     if !status.is_success() {
         return api_error_response(status, &response);
     }
@@ -360,7 +348,11 @@ fn pending_mfa_ticket(state: &AppState, headers: &HeaderMap) -> Option<String> {
 }
 
 fn pending_mfa_cookie(config: &AdminConfig, value: &str) -> String {
-    let secure = if config.secure_cookies() { "; Secure" } else { "" };
+    let secure = if config.secure_cookies() {
+        "; Secure"
+    } else {
+        ""
+    };
     format!(
         "{PENDING_MFA_COOKIE_NAME}={value}; Path={}; HttpOnly; SameSite=Lax; Max-Age={PENDING_MFA_MAX_AGE}{secure}",
         admin_cookie_path(config)
@@ -368,7 +360,11 @@ fn pending_mfa_cookie(config: &AdminConfig, value: &str) -> String {
 }
 
 fn session_cookie(config: &AdminConfig, value: &str) -> String {
-    let secure = if config.secure_cookies() { "; Secure" } else { "" };
+    let secure = if config.secure_cookies() {
+        "; Secure"
+    } else {
+        ""
+    };
     format!(
         "{}={value}; Path={}; HttpOnly; SameSite=Lax; Max-Age={SESSION_MAX_AGE}{secure}",
         SESSION_COOKIE_NAME,
@@ -499,7 +495,8 @@ async fn logout(State(state): State<AppState>, headers: axum::http::HeaderMap) -
     {
         let result = match session.auth_method {
             SessionAuthMethod::OAuth => {
-                oauth2::revoke_token(state.http_client(), config, &session.access_token).await
+                oauth2::revoke_token(state.http_client(), config, &session.access_token)
+                    .await
                     .map_err(|error| error.to_string())
             }
             SessionAuthMethod::Password => {
@@ -515,10 +512,7 @@ async fn logout(State(state): State<AppState>, headers: axum::http::HeaderMap) -
     }
     let mut cookies = clear_cookie_values(SESSION_COOKIE_NAME, config);
     cookies.extend(clear_cookie_values(PENDING_MFA_COOKIE_NAME, config));
-    redirect_with_cookies(
-        &format!("{}/login", config.base_path),
-        &cookies,
-    )
+    redirect_with_cookies(&format!("{}/login", config.base_path), &cookies)
 }
 
 fn extract_cookie(headers: &axum::http::HeaderMap, name: &str) -> Option<String> {

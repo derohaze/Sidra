@@ -20,6 +20,7 @@ services:
       SIDRA_MEDIA_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/media"
       SIDRA_STATIC_CDN_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}"
       SIDRA_ADMIN_ENDPOINT: "http://localhost:${SIDRA_DEV_ADMIN_PORT:-3020}"
+      SIDRA_PROFILE_SERVICE_HOST: sidra-service
       SIDRA_MEDIA_PROXY_PUBLIC_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/media"
       SIDRA_S3_PUBLIC_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}"
       SIDRA_LIVEKIT_URL: "ws://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/livekit"
@@ -28,7 +29,8 @@ services:
       SIDRA_GATEWAY_MEDIA_PROXY_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}/media"
       SIDRA_GATEWAY_STATIC_CDN_ENDPOINT: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}"
       SIDRA_ADMIN_OAUTH_REDIRECT_URI: "http://localhost:${SIDRA_DEV_ADMIN_PORT:-3020}/oauth2_callback"
-      SIDRA_PASSKEY_ADDITIONAL_ALLOWED_ORIGINS: "http://localhost,http://localhost:${SIDRA_DEV_PROXY_PORT:-8088},http://localhost:${SIDRA_DEV_ADMIN_PORT:-3020},http://localhost:${SIDRA_DEV_ADMIN_UI_PORT:-5173}"
+      SIDRA_PASSKEY_ADDITIONAL_ALLOWED_ORIGINS: "http://localhost,http://localhost:${SIDRA_DEV_PROXY_PORT:-8088},http://localhost:${SIDRA_DEV_ADMIN_PORT:-3020},http://localhost:${SIDRA_DEV_ADMIN_UI_PORT:-3020}"
+      SIDRA_ADMIN_UI_HOST: 0.0.0.0
     volumes:
       - ..:/workspaces/sidra:cached
       # Keep PNPM's virtual store in Sidra's local dev state on a Linux volume.
@@ -38,14 +40,12 @@ services:
         source: ${SIDRA_DOCKER_SOCKET:-/var/run/docker.sock}
         target: /var/run/docker.sock
     ports:
-      - "127.0.0.1:${SIDRA_DEV_RSPACK_PORT:-3000}:3000"
       - "127.0.0.1:${SIDRA_DEV_PROXY_PORT:-8088}:8088"
       - "127.0.0.1:${SIDRA_DEV_API_PORT:-8080}:8080"
       - "127.0.0.1:${SIDRA_DEV_GATEWAY_PORT:-8771}:8771"
       - "127.0.0.1:${SIDRA_DEV_MEDIA_PROXY_PORT:-8082}:8082"
       - "127.0.0.1:${SIDRA_DEV_APP_PROXY_PORT:-8773}:8773"
       - "127.0.0.1:${SIDRA_DEV_ADMIN_PORT:-3020}:3020"
-      - "127.0.0.1:${SIDRA_DEV_ADMIN_UI_PORT:-5173}:5173"
       - "127.0.0.1:${SIDRA_DEV_SEAWEEDFS_S3_PORT:-3900}:8333"
     depends_on:
       postgres:
@@ -72,11 +72,11 @@ services:
     command: ["bun", "run", "/app/server.ts"]
     environment:
       HOST: 0.0.0.0
-      PORT: "3000"
+      PORT: "3010"
       DATA_DIR: /data
       SIDRA_API_URL: http://workspace:8080
       SIDRA_ORIGIN: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088}"
-      SIDRA_CLIENT_ORIGINS: "http://localhost:${SIDRA_DEV_RSPACK_PORT:-3000},http://127.0.0.1:${SIDRA_DEV_RSPACK_PORT:-3000}"
+      SIDRA_CLIENT_ORIGINS: "http://localhost:${SIDRA_DEV_PROXY_PORT:-8088},http://127.0.0.1:${SIDRA_DEV_PROXY_PORT:-8088}"
       SIDRA_FRAME_ASSET_DIR: /frames
       SIDRA_EFFECT_ASSET_DIR: /effects
     volumes:
@@ -90,7 +90,7 @@ services:
       workspace:
         condition: service_started
     healthcheck:
-      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3000/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3010/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 10

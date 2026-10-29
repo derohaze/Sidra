@@ -460,11 +460,7 @@ mod tests {
         let (_fake, router) = static_router_serving(&[
             ("assets/0123456789abcdef.tar.gz", "application/gzip", &body),
             ("avatars/0.png", "image/png", &body),
-            (
-                "desktop/sidra-setup.exe",
-                "application/octet-stream",
-                &body,
-            ),
+            ("desktop/sidra-setup.exe", "application/octet-stream", &body),
             (
                 "assets/fedcba9876543210.js",
                 "application/javascript; charset=utf-8",

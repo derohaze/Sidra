@@ -37,7 +37,7 @@ export function getDefaultProfileEffect(user: Pick<User, 'createdAt'> & {bot?: b
  * to the stored choice and queues a (batched) lookup; nothing is drawn until that lookup has answered, so a card
  * never flashes the default effect before switching to the user's pick.
  */
-export function getProfileEffect(user: EffectUser | null | undefined): ProfileEffectId | null {
+export function getProfileEffect(user: EffectUser | null | undefined): string | null {
 	if (user == null || user.bot || user.system) return null;
 	const stored = ProfileEffectStore.getChoice(user.id);
 	if (stored === undefined) return null;

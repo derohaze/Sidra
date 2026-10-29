@@ -8,10 +8,11 @@ pub const ANY_HOST: &str = "0.0.0.0";
 
 pub const DEV_PROXY_PORT: u16 = 8088;
 pub const DEV_PROXY_GATEWAY_PORTS_ENV: &str = "SIDRA_DEV_PROXY_GATEWAY_PORTS";
-pub const SIDRA_SERVICE_PORT: u16 = 3000;
+pub const SIDRA_SERVICE_PORT: u16 = 3010;
 pub const APP_PORT: u16 = 3000;
 pub const APP_PROXY_PORT: u16 = 8773;
-pub const ADMIN_PORT: u16 = 3020;
+pub const ADMIN_UI_PORT: u16 = 3020;
+pub const ADMIN_PORT: u16 = 3021;
 pub const API_PORT: u16 = 8080;
 pub const GATEWAY_PORT: u16 = 8771;
 pub const MEDIA_PROXY_PORT: u16 = 8082;
@@ -29,6 +30,14 @@ pub struct ProxyRoute {
     pub strip_prefix: bool,
     pub alternate_ports: &'static [u16],
 }
+
+pub const APP_HMR_ROUTE: ProxyRoute = ProxyRoute {
+    prefix: "/@rspack-hmr",
+    host: LOOPBACK_HOST,
+    port: APP_PORT,
+    strip_prefix: false,
+    alternate_ports: &[],
+};
 
 pub const PROXY_ROUTES: &[ProxyRoute] = &[
     ProxyRoute {

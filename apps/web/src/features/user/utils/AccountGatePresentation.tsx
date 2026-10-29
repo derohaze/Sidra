@@ -5,7 +5,6 @@ import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {openBouncedEmailChange, useVerifyEmailAction} from '@app/features/auth/hooks/useVerifyEmailAction';
 import {ADD_EMAIL_DESCRIPTOR, CLAIM_ACCOUNT_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import Users from '@app/features/user/state/Users';
-import {EmailDeliveryStates} from '@sidra/constants/src/AccountConfigConstants';
 import {
 	type AccountVerificationNeed,
 	AccountVerificationNeeds,
@@ -602,7 +601,7 @@ export function getUnclaimedAccountPresentation(
 function accountGateVariant(need: AccountVerificationNeed): AccountGateVariant {
 	switch (need) {
 		case AccountVerificationNeeds.ADD_EMAIL:
-			return RuntimeConfig.emailDeliveryState === EmailDeliveryStates.ON
+			return RuntimeConfig.emailsEnabled
 				? AccountGateVariants.ADD_EMAIL
 				: AccountGateVariants.ADD_EMAIL_NO_DELIVERY;
 		case AccountVerificationNeeds.CONFIRM_EMAIL:

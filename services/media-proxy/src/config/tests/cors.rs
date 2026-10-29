@@ -41,7 +41,10 @@ fn allowed_origins_are_normalised_to_their_browser_serialisation() {
     for (raw, expected) in [
         ("https://Web.Sidra.App", vec!["https://web.onsidra.com"]),
         ("https://web.onsidra.com/", vec!["https://web.onsidra.com"]),
-        ("https://web.onsidra.com:443", vec!["https://web.onsidra.com"]),
+        (
+            "https://web.onsidra.com:443",
+            vec!["https://web.onsidra.com"],
+        ),
         ("http://localhost:8088", vec!["http://localhost:8088"]),
         ("sidra-app://app", vec!["sidra-app://app"]),
         (
@@ -125,8 +128,8 @@ fn an_invalid_entry_fails_even_beside_a_valid_one() {
 #[test]
 fn report_and_enforce_require_an_allowed_origin() {
     for mode in ["report", "enforce"] {
-        let unset = Config::load_from_iter(env_with(&[("SIDRA_MEDIA_PROXY_CORS_MODE", mode)]))
-            .unwrap_err();
+        let unset =
+            Config::load_from_iter(env_with(&[("SIDRA_MEDIA_PROXY_CORS_MODE", mode)])).unwrap_err();
         let empty = Config::load_from_iter(env_with(&[
             ("SIDRA_MEDIA_PROXY_CORS_MODE", mode),
             (ORIGINS_KEY, ""),
@@ -163,7 +166,8 @@ fn off_mode_keeps_a_staged_allowlist_and_still_rejects_an_invalid_one() {
         allowed_origins(&cfg)
     );
 
-    let cfg = Config::load_from_iter(env_with(&[(ORIGINS_KEY, "https://web.onsidra.com")])).unwrap();
+    let cfg =
+        Config::load_from_iter(env_with(&[(ORIGINS_KEY, "https://web.onsidra.com")])).unwrap();
     assert_eq!(PolicyMode::Off, cfg.cors.mode);
     assert_eq!(vec!["https://web.onsidra.com"], allowed_origins(&cfg));
 

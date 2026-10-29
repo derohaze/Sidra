@@ -187,6 +187,7 @@ export function GuildListItemTooltip({
 			>
 				<GuildBadge
 					features={guild.features}
+					guildId={guild.id}
 					showTooltip={false}
 					onLightSurface
 					data-flx="app.sidebar-nav.guild-list-item-tooltip.guild-badge"

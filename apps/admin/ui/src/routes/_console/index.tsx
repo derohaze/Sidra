@@ -180,7 +180,7 @@ function QueueItem({
     <li>
       <Link
         to={to as never}
-        className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/30"
+        className="group flex items-center gap-3 rounded-lg px-4 py-3 transition-colors hover:bg-muted/50"
       >
         <span
           className={cn(
@@ -340,9 +340,17 @@ function OverviewPage() {
   return (
     <AdminPageFrame
       title="Overview"
-      description="A live snapshot of moderation queues, enforcement, gateway health, and recent administrator activity."
+      eyebrow="Control center"
+      contentClassName="flex flex-col gap-4"
+      description="Your live snapshot of moderation, approvals, background work, and system health."
       actions={
-        <Button size="sm" variant="outline" onClick={reloadAll} disabled={refreshing}>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={reloadAll}
+          disabled={refreshing}
+          className="rounded-lg shadow-sm"
+        >
           <RefreshCw className={cn("h-3 w-3", refreshing && "animate-spin")} />
           Refresh live data
         </Button>
@@ -371,6 +379,7 @@ function OverviewPage() {
               size="sm"
               variant="outline"
               onClick={() => failedSources.forEach((source) => source.reload())}
+              className="rounded-lg shadow-sm"
             >
               <RefreshCw className="h-3 w-3" />
               Retry
@@ -396,8 +405,11 @@ function OverviewPage() {
         </InlineAlert>
       ) : null}
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Link to="/reports" className="min-w-0 transition-transform hover:-translate-y-px">
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Link
+          to="/reports"
+          className="min-w-0 rounded-2xl transition-transform hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+        >
           <StatCard
             label="Open reports"
             value={
@@ -420,9 +432,13 @@ function OverviewPage() {
             }
             icon={ShieldCheck}
             tone="ember"
+            className="rounded-2xl border-0 bg-muted/75 p-5 shadow-none transition-colors hover:bg-muted"
           />
         </Link>
-        <Link to="/pending-registrations" className="min-w-0 transition-transform hover:-translate-y-px">
+        <Link
+          to="/pending-registrations"
+          className="min-w-0 rounded-2xl transition-transform hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+        >
           <StatCard
             label="Pending registrations"
             value={
@@ -437,9 +453,13 @@ function OverviewPage() {
             hint={registrations.error ? "Queue unavailable" : "Accounts waiting for approval"}
             icon={UserPlus}
             tone="sky"
+            className="rounded-2xl border-0 bg-muted/75 p-5 shadow-none transition-colors hover:bg-muted"
           />
         </Link>
-        <Link to="/jobs" className="min-w-0 transition-transform hover:-translate-y-px">
+        <Link
+          to="/jobs"
+          className="min-w-0 rounded-2xl transition-transform hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+        >
           <StatCard
             label="Active jobs"
             value={
@@ -454,9 +474,13 @@ function OverviewPage() {
             hint={activeJobs.error ? "Queue unavailable" : "Running or queued background work"}
             icon={Workflow}
             tone="violet"
+            className="rounded-2xl border-0 bg-muted/75 p-5 shadow-none transition-colors hover:bg-muted"
           />
         </Link>
-        <Link to="/gateway" className="min-w-0 transition-transform hover:-translate-y-px">
+        <Link
+          to="/gateway"
+          className="min-w-0 rounded-2xl transition-transform hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+        >
           <StatCard
             label="Gateway sessions"
             value={
@@ -475,19 +499,20 @@ function OverviewPage() {
             }
             icon={Radio}
             tone="mint"
+            className="rounded-2xl border-0 bg-muted/75 p-5 shadow-none transition-colors hover:bg-muted"
           />
         </Link>
       </section>
 
-      <section className="grid gap-3 xl:grid-cols-4">
+      <section className="order-2 grid gap-4 xl:grid-cols-4">
         <Panel
           title="Moderation activity"
           subtitle="Reports filed and admin actions recorded over the last 7 days"
           icon={BarChart3}
           tone="brand"
-          className="xl:col-span-2"
+          className="rounded-2xl xl:col-span-2"
           action={
-            <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[12.5px] text-muted-foreground">
+            <span className="rounded-full bg-muted px-2 py-1 font-mono text-[12.5px] text-muted-foreground">
               7 days
             </span>
           }
@@ -529,6 +554,7 @@ function OverviewPage() {
           subtitle="Distribution across the latest reports"
           icon={ShieldCheck}
           tone="ember"
+          className="rounded-2xl"
         >
           {recentReports.error ? (
             <InlineAlert tone="danger">{recentReports.error}</InlineAlert>
@@ -555,6 +581,7 @@ function OverviewPage() {
           subtitle="Live totals from the instance"
           icon={Users}
           tone="sky"
+          className="rounded-2xl"
         >
           <ul className="divide-y divide-border/60">
             <li className="flex items-center gap-2 py-2 first:pt-0">
@@ -598,8 +625,15 @@ function OverviewPage() {
         </Panel>
       </section>
 
-      <section className="grid gap-3 lg:grid-cols-3">
-        <Panel title="Queues" subtitle="Work that needs attention" icon={Workflow} tone="violet" padded={false}>
+      <section className="order-1 grid gap-4 lg:grid-cols-3">
+        <Panel
+          title="Queues"
+          subtitle="Work that needs attention"
+          icon={Workflow}
+          tone="violet"
+          className="rounded-2xl"
+          padded={false}
+        >
           <ul className="divide-y divide-border/60">
             <QueueItem
               icon={ShieldCheck}
@@ -649,6 +683,7 @@ function OverviewPage() {
           subtitle="Live cluster metrics"
           icon={Radio}
           tone="mint"
+          className="rounded-2xl"
           action={<StatusPill status={gatewayStatus} />}
         >
           {gateway.error ? (
@@ -656,25 +691,25 @@ function OverviewPage() {
           ) : (
             <>
               <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-lg border border-border/70 px-2.5 py-2">
+                <div className="rounded-xl border border-border/70 bg-muted/40 px-3 py-2.5">
                   <p className="text-[12.5px] uppercase tracking-wide text-muted-foreground">Sessions</p>
                   <p className="mt-0.5 font-mono text-[17px] font-semibold tabular-nums">
                     {formatCount(gatewayData.sessions)}
                   </p>
                 </div>
-                <div className="rounded-lg border border-border/70 px-2.5 py-2">
+                <div className="rounded-xl border border-border/70 bg-muted/40 px-3 py-2.5">
                   <p className="text-[12.5px] uppercase tracking-wide text-muted-foreground">Guilds</p>
                   <p className="mt-0.5 font-mono text-[17px] font-semibold tabular-nums">
                     {formatCount(gatewayData.guilds)}
                   </p>
                 </div>
-                <div className="rounded-lg border border-border/70 px-2.5 py-2">
+                <div className="rounded-xl border border-border/70 bg-muted/40 px-3 py-2.5">
                   <p className="text-[12.5px] uppercase tracking-wide text-muted-foreground">Presences</p>
                   <p className="mt-0.5 font-mono text-[17px] font-semibold tabular-nums">
                     {formatCount(gatewayData.presences)}
                   </p>
                 </div>
-                <div className="rounded-lg border border-border/70 px-2.5 py-2">
+                <div className="rounded-xl border border-border/70 bg-muted/40 px-3 py-2.5">
                   <p className="text-[12.5px] uppercase tracking-wide text-muted-foreground">Calls</p>
                   <p className="mt-0.5 font-mono text-[17px] font-semibold tabular-nums">
                     {formatCount(gatewayData.calls)}
@@ -724,7 +759,13 @@ function OverviewPage() {
           )}
         </Panel>
 
-        <Panel title="Jobs by status" subtitle="Latest 50 jobs in the ledger" icon={Workflow} tone="brand">
+        <Panel
+          title="Jobs by status"
+          subtitle="Latest 50 jobs in the ledger"
+          icon={Workflow}
+          tone="brand"
+          className="rounded-2xl"
+        >
           {jobs.error ? (
             <InlineAlert tone="danger">{jobs.error}</InlineAlert>
           ) : jobs.loading && !jobs.data ? (
@@ -741,12 +782,13 @@ function OverviewPage() {
         </Panel>
       </section>
 
-      <section className="grid gap-3 xl:grid-cols-2">
+      <section className="order-3 grid gap-4 xl:grid-cols-2">
         <Panel
           title="Recent admin activity"
           subtitle="Latest actions recorded in the audit log"
           icon={ScrollText}
           tone="violet"
+          className="rounded-2xl"
           padded={false}
           action={
             canViewAudit ? (
@@ -813,6 +855,7 @@ function OverviewPage() {
           subtitle="Most recent submissions from the report API"
           icon={ShieldCheck}
           tone="ember"
+          className="rounded-2xl"
           padded={false}
           action={
             <Button asChild size="xs" variant="ghost">

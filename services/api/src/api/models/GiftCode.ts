@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type {UserID} from '@app/api/BrandedTypes';
-import type {GiftCodeDurationType, GiftCodeRow} from '@app/api/database/types/PaymentTypes';
+import type {
+	GiftCodeDurationType,
+	GiftCodeRedemptionMode,
+	GiftCodeRedemptionStatus,
+	GiftCodeRow,
+} from '@app/api/database/types/PaymentTypes';
 import {addMonthsClamp} from '@app/api/stripe/StripeUtils';
 import * as RandomUtils from '@app/api/utils/RandomUtils';
 
@@ -116,6 +121,10 @@ export class GiftCode {
 	readonly checkoutSessionId: string | null;
 	readonly revokedAt: Date | null;
 	readonly premiumReversedSeconds: number | null;
+	readonly redemptionStatus: GiftCodeRedemptionStatus | null;
+	readonly redemptionMode: GiftCodeRedemptionMode | null;
+	readonly redemptionPremiumTargetUntil: Date | null;
+	readonly redemptionCompletedAt: Date | null;
 	readonly version: number;
 
 	constructor(row: GiftCodeRow) {
@@ -133,6 +142,10 @@ export class GiftCode {
 		this.checkoutSessionId = row.checkout_session_id ?? null;
 		this.revokedAt = row.revoked_at ?? null;
 		this.premiumReversedSeconds = row.premium_reversed_seconds ?? null;
+		this.redemptionStatus = row.redemption_status ?? null;
+		this.redemptionMode = row.redemption_mode ?? null;
+		this.redemptionPremiumTargetUntil = row.redemption_premium_target_until ?? null;
+		this.redemptionCompletedAt = row.redemption_completed_at ?? null;
 		this.version = row.version;
 	}
 
@@ -151,6 +164,10 @@ export class GiftCode {
 			checkout_session_id: this.checkoutSessionId,
 			revoked_at: this.revokedAt,
 			premium_reversed_seconds: this.premiumReversedSeconds,
+			redemption_status: this.redemptionStatus,
+			redemption_mode: this.redemptionMode,
+			redemption_premium_target_until: this.redemptionPremiumTargetUntil,
+			redemption_completed_at: this.redemptionCompletedAt,
 			version: this.version,
 		};
 	}
@@ -205,6 +222,10 @@ export function createGiftCodeRow({
 		stripe_payment_intent_id: paymentIntentId,
 		visionary_sequence_number: null,
 		checkout_session_id: checkoutSessionId,
+		redemption_status: null,
+		redemption_mode: null,
+		redemption_premium_target_until: null,
+		redemption_completed_at: null,
 		version: 1,
 	};
 }

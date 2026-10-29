@@ -7,12 +7,11 @@ import {
 	profileEffectHostClassName,
 } from '@app/features/user/components/profile_effects/ProfileEffect';
 import styles from '@app/features/user/components/profile_effects/ProfileEffectPicker.module.css';
-import type {ProfileEffectId} from '@app/features/user/utils/ProfileEffectIds';
 import {clsx} from 'clsx';
 import type React from 'react';
 
 interface ProfileEffectThumbnailProps {
-	effect: ProfileEffectId | null;
+	effect: string | null;
 	/** Animate (hovered / selected tiles); otherwise a still frame. */
 	animate?: boolean;
 	avatarUrl?: string | null;

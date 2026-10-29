@@ -13,11 +13,14 @@ import {Logger} from '@app/features/platform/utils/AppLogger';
 import MediaEngine from '@app/features/voice/engine/MediaEngineFacade';
 import CallState from '@app/features/voice/state/CallState';
 import VoiceSessionRestore from '@app/features/voice/state/VoiceSessionRestore';
-import {getVoiceSessionRestoreChannelDisplayName} from '@app/features/voice/utils/VoiceSessionRestoreUtils';
-import {ChannelTypes} from '@sidra/constants/src/ChannelConstants';
+import {
+	getVoiceSessionRestoreChannelDisplayName,
+	getVoiceSessionRestoreSnapshotKey,
+} from '@app/features/voice/utils/VoiceSessionRestoreUtils';
 import type {I18n} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
+import {ChannelTypes} from '@sidra/constants/src/ChannelConstants';
 import {observer} from 'mobx-react-lite';
 import {useState} from 'react';
 
@@ -71,9 +74,16 @@ export const VoiceSessionRestoreNagbar = observer(({isMobile}: {isMobile: boolea
 	const {i18n} = useLingui();
 	const [submitting, setSubmitting] = useState(false);
 	const snapshot = VoiceSessionRestore.getSnapshotForUser(Authentication.currentUserId);
+	const snapshotKey = getVoiceSessionRestoreSnapshotKey(snapshot);
 	const channel = snapshot ? Channels.getChannel(snapshot.channelId) : null;
 	const restoreMessage = channel ? getRestoreNagbarMessage(channel, i18n) : null;
-	if (!snapshot || !channel || !restoreMessage) {
+	if (
+		!snapshot ||
+		!snapshotKey ||
+		VoiceSessionRestore.autoRestoreFailedSnapshotKey !== snapshotKey ||
+		!channel ||
+		!restoreMessage
+	) {
 		return null;
 	}
 	const handleDismiss = () => {
@@ -81,6 +91,7 @@ export const VoiceSessionRestoreNagbar = observer(({isMobile}: {isMobile: boolea
 	};
 	const handleReconnect = async () => {
 		setSubmitting(true);
+		VoiceSessionRestore.beginAutoRestore(snapshotKey);
 		try {
 			const restoreOptions = {
 				restoreVideo: snapshot.selfVideo,
@@ -92,6 +103,7 @@ export const VoiceSessionRestoreNagbar = observer(({isMobile}: {isMobile: boolea
 			}
 			await MediaEngine.restoreVoiceSession(snapshot, restoreOptions);
 		} catch (error) {
+			VoiceSessionRestore.failAutoRestore(snapshotKey);
 			logger.error('Failed to restore voice session', error);
 		} finally {
 			setSubmitting(false);

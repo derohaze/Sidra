@@ -46,6 +46,7 @@ impl RouterService for UnfurlRouter {
             UnfurlRequest::VerifyDomain { domain, .. } => domain.clone(),
             UnfurlRequest::Fetch { url, .. } => url.clone(),
             UnfurlRequest::ResolveTxt { name } => name.clone(),
+            UnfurlRequest::ActivityPubKey => "activity-pub-key".to_owned(),
         }
     }
 
@@ -58,6 +59,7 @@ impl RouterService for UnfurlRouter {
                 cache_only,
                 youtube_api_key,
                 klipy_api_key,
+                activity_pub_key_id,
             } => {
                 if *bypass_cache {
                     return None;
@@ -68,13 +70,18 @@ impl RouterService for UnfurlRouter {
                     unfurl_cache_key(
                         url,
                         nsfw_mode.unwrap_or_default(),
-                        provider_capability(youtube_api_key.is_some(), klipy_api_key.is_some())
+                        &provider_capability(
+                            youtube_api_key.is_some(),
+                            klipy_api_key.is_some(),
+                            activity_pub_key_id.as_deref(),
+                        )
                     )
                 ))
             }
             UnfurlRequest::VerifyDomain { .. }
             | UnfurlRequest::Fetch { .. }
-            | UnfurlRequest::ResolveTxt { .. } => None,
+            | UnfurlRequest::ResolveTxt { .. }
+            | UnfurlRequest::ActivityPubKey => None,
         }
     }
 
@@ -86,6 +93,7 @@ impl RouterService for UnfurlRouter {
                 bypass_cache,
                 youtube_api_key,
                 klipy_api_key,
+                activity_pub_key_id,
                 ..
             } => {
                 if *bypass_cache {
@@ -94,14 +102,19 @@ impl RouterService for UnfurlRouter {
                     let key = unfurl_cache_key(
                         url,
                         nsfw_mode.unwrap_or_default(),
-                        provider_capability(youtube_api_key.is_some(), klipy_api_key.is_some()),
+                        &provider_capability(
+                            youtube_api_key.is_some(),
+                            klipy_api_key.is_some(),
+                            activity_pub_key_id.as_deref(),
+                        ),
                     );
                     self.l1.get(&key)
                 }
             }
             UnfurlRequest::VerifyDomain { .. }
             | UnfurlRequest::Fetch { .. }
-            | UnfurlRequest::ResolveTxt { .. } => None,
+            | UnfurlRequest::ResolveTxt { .. }
+            | UnfurlRequest::ActivityPubKey => None,
         }
     }
 
@@ -113,6 +126,7 @@ impl RouterService for UnfurlRouter {
                 cache_only,
                 youtube_api_key,
                 klipy_api_key,
+                activity_pub_key_id,
                 ..
             } => {
                 if let UnfurlResponse::Resolved(result) = resp
@@ -122,7 +136,11 @@ impl RouterService for UnfurlRouter {
                         unfurl_cache_key(
                             url,
                             nsfw_mode.unwrap_or_default(),
-                            provider_capability(youtube_api_key.is_some(), klipy_api_key.is_some()),
+                            &provider_capability(
+                                youtube_api_key.is_some(),
+                                klipy_api_key.is_some(),
+                                activity_pub_key_id.as_deref(),
+                            ),
                         ),
                         resp.clone(),
                     );
@@ -130,7 +148,8 @@ impl RouterService for UnfurlRouter {
             }
             UnfurlRequest::VerifyDomain { .. }
             | UnfurlRequest::Fetch { .. }
-            | UnfurlRequest::ResolveTxt { .. } => {}
+            | UnfurlRequest::ResolveTxt { .. }
+            | UnfurlRequest::ActivityPubKey => {}
         }
     }
 }
@@ -152,6 +171,7 @@ mod tests {
             cache_only,
             youtube_api_key: None,
             klipy_api_key: None,
+            activity_pub_key_id: None,
         }
     }
 
@@ -177,6 +197,7 @@ mod tests {
             cache_only: false,
             youtube_api_key: youtube_api_key.map(str::to_owned),
             klipy_api_key: None,
+            activity_pub_key_id: None,
         }
     }
 
@@ -188,6 +209,7 @@ mod tests {
             cache_only: false,
             youtube_api_key: None,
             klipy_api_key: klipy_api_key.map(str::to_owned),
+            activity_pub_key_id: None,
         }
     }
 
@@ -199,6 +221,7 @@ mod tests {
             cache_only: true,
             youtube_api_key: None,
             klipy_api_key: None,
+            activity_pub_key_id: None,
         }
     }
 
@@ -210,6 +233,7 @@ mod tests {
             cache_only: false,
             youtube_api_key: None,
             klipy_api_key: None,
+            activity_pub_key_id: None,
         }
     }
 

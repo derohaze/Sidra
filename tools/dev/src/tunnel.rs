@@ -60,9 +60,8 @@ pub fn public_url_env(public_url: &str) -> Result<Vec<(String, String)>> {
     let parsed = parse_public_url(public_url)?;
     let base = parsed.base_url.as_str();
     let gateway_base = format!("{}://{}", parsed.websocket_scheme, parsed.host);
-    let localhost_origins = format!(
-        "http://localhost,http://localhost:{DEV_PROXY_PORT},http://localhost:{ADMIN_PORT}"
-    );
+    let localhost_origins =
+        format!("http://localhost,http://localhost:{DEV_PROXY_PORT},http://localhost:{ADMIN_PORT}");
     Ok(vec![
         ("SIDRA_BASE_DOMAIN".to_owned(), parsed.host.clone()),
         ("SIDRA_PUBLIC_SCHEME".to_owned(), parsed.scheme.clone()),
@@ -150,8 +149,10 @@ mod tests {
             value("SIDRA_ADMIN_OAUTH_REDIRECT_URI"),
             format!("http://localhost:{ADMIN_PORT}/oauth2_callback")
         );
-        assert!(value("SIDRA_PASSKEY_ADDITIONAL_ALLOWED_ORIGINS")
-            .contains(&format!("http://localhost:{ADMIN_PORT}")));
+        assert!(
+            value("SIDRA_PASSKEY_ADDITIONAL_ALLOWED_ORIGINS")
+                .contains(&format!("http://localhost:{ADMIN_PORT}"))
+        );
     }
 }
 

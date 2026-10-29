@@ -2,7 +2,6 @@
 
 import {
 	ADD_FRIENDS_TO_GROUP_DESCRIPTOR,
-	DEBUG_USER_DESCRIPTOR,
 	EDIT_CHANNEL_DESCRIPTOR,
 } from '@app/features/channel/components/bottomsheets/channel_details_bottom_sheet/ChannelDetailsBottomSheetShared';
 import type {Channel} from '@app/features/channel/models/Channel';
@@ -22,7 +21,6 @@ import {
 	COPY_CHANNEL_ID_DESCRIPTOR,
 	COPY_LINK_DESCRIPTOR,
 	COPY_USER_ID_DESCRIPTOR,
-	DEBUG_CHANNEL_DESCRIPTOR,
 	EDIT_GROUP_DESCRIPTOR,
 	INVITE_PEOPLE_DESCRIPTOR,
 	INVITES_DESCRIPTOR,
@@ -38,7 +36,6 @@ import {
 	CloseDMIcon,
 	CopyIdIcon,
 	CopyLinkIcon,
-	DebugMessageIcon,
 	DeleteIcon,
 	EditIcon,
 	FavoriteIcon,
@@ -72,7 +69,6 @@ interface MoreOptionsSheetProps {
 	isGroupDM: boolean;
 	isGuildChannel: boolean;
 	isGroupDMOwner: boolean;
-	developerMode: boolean;
 	onToggleFavorite: () => void;
 	onMarkAsRead: () => void;
 	onPinDM: () => void;
@@ -87,8 +83,6 @@ interface MoreOptionsSheetProps {
 	onDeleteMyMessages: () => void;
 	onCloseDM: () => void;
 	onLeaveGroup: () => void;
-	onDebugChannel: () => void;
-	onDebugUser: () => void;
 	onCopyUserId: () => void;
 	onCopyChannelId: () => void;
 }
@@ -106,7 +100,6 @@ export const MoreOptionsSheet: React.FC<MoreOptionsSheetProps> = ({
 	isGroupDM,
 	isGuildChannel,
 	isGroupDMOwner,
-	developerMode,
 	onToggleFavorite,
 	onMarkAsRead,
 	onPinDM,
@@ -121,8 +114,6 @@ export const MoreOptionsSheet: React.FC<MoreOptionsSheetProps> = ({
 	onDeleteMyMessages,
 	onCloseDM,
 	onLeaveGroup,
-	onDebugChannel,
-	onDebugUser,
 	onCopyUserId,
 	onCopyChannelId,
 }) => {
@@ -307,22 +298,6 @@ export const MoreOptionsSheet: React.FC<MoreOptionsSheetProps> = ({
 			});
 		}
 		const miscItems: Array<MenuItemType> = [];
-		if (developerMode) {
-			miscItems.push({
-				id: 'debug-channel',
-				icon: <DebugMessageIcon size={20} data-flx="channel.channel-details-bottom-sheet.debug-message-icon" />,
-				label: i18n._(DEBUG_CHANNEL_DESCRIPTOR),
-				onClick: onDebugChannel,
-			});
-			if (isDM && recipient) {
-				miscItems.push({
-					id: 'debug-user',
-					icon: <DebugMessageIcon size={20} data-flx="channel.channel-details-bottom-sheet.debug-message-icon--2" />,
-					label: i18n._(DEBUG_USER_DESCRIPTOR),
-					onClick: onDebugUser,
-				});
-			}
-		}
 		if (isDM && recipient) {
 			miscItems.push({
 				id: 'copy-user-id',
@@ -351,7 +326,6 @@ export const MoreOptionsSheet: React.FC<MoreOptionsSheetProps> = ({
 		isGroupDM,
 		isGuildChannel,
 		isGroupDMOwner,
-		developerMode,
 		onToggleFavorite,
 		onMarkAsRead,
 		onPinDM,
@@ -366,8 +340,6 @@ export const MoreOptionsSheet: React.FC<MoreOptionsSheetProps> = ({
 		onDeleteMyMessages,
 		onCloseDM,
 		onLeaveGroup,
-		onDebugChannel,
-		onDebugUser,
 		onCopyUserId,
 		onCopyChannelId,
 		onClose,

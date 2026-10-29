@@ -5,8 +5,8 @@ pub(super) use sidra_common::config::{EnvMap, parse_bool, parse_number};
 use super::{BucketStyle, DeploymentMode, PolicyMode, StorageBackend};
 use crate::constants::DESKTOP_APP_ORIGIN;
 use base64::{Engine as _, engine::general_purpose};
-use sidra_common::secret::SecretBytes;
 use http::HeaderValue;
+use sidra_common::secret::SecretBytes;
 
 fn parse_mode(raw: &str) -> Option<DeploymentMode> {
     match raw.to_ascii_lowercase().as_str() {

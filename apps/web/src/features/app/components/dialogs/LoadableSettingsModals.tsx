@@ -6,6 +6,10 @@ import type {ChannelSettingsModal as ChannelSettingsModalComponent} from '@app/f
 import type {GuildSettingsModal as GuildSettingsModalComponent} from '@app/features/guild/components/modals/GuildSettingsModal';
 import {CLOSE_DESCRIPTOR, TRY_AGAIN_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {
+	attemptLazyModuleRecoveryReload,
+	isLazyModuleLoadError,
+} from '@app/features/platform/utils/LazyModuleLoader';
+import {
 	createNamedLoadableComponent,
 	type LoadableErrorProps,
 } from '@app/features/platform/components/loadable/LoadableComponent';
@@ -41,14 +45,20 @@ const SettingsModalPending = observer(function SettingsModalPending() {
 	);
 });
 
-function SettingsModalUnavailable({retry}: LoadableErrorProps): React.JSX.Element {
+function SettingsModalUnavailable({error, retry}: LoadableErrorProps): React.JSX.Element {
 	const {i18n} = useLingui();
+	const handleTryAgain = () => {
+		if (isLazyModuleLoadError(error) && attemptLazyModuleRecoveryReload()) {
+			return;
+		}
+		retry();
+	};
 	return (
 		<ConfirmModal
 			title={<Trans>Couldn't load settings</Trans>}
 			description={<Trans>Check your connection and try again.</Trans>}
 			primaryText={i18n._(TRY_AGAIN_DESCRIPTOR)}
-			onPrimary={retry}
+			onPrimary={handleTryAgain}
 			secondaryText={i18n._(CLOSE_DESCRIPTOR)}
 			disableAutoDismiss
 			data-flx="app.loadable-settings-modals.settings-modal-unavailable.confirm-modal"

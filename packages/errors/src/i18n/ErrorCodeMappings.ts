@@ -12,6 +12,7 @@ export const ErrorCodeToI18nKey = {
 	[APIErrorCodes.ACCESS_DENIED]: 'permissions.missing_access',
 	[APIErrorCodes.ACCOUNT_LIMITED]: 'account.limited',
 	[APIErrorCodes.ACCOUNT_IDENTITY_LOCKED]: 'auth_and_registration.account_identity_locked',
+	[APIErrorCodes.ACCOUNT_VERIFICATION_REQUIRED]: 'account.email_verification_required',
 	[APIErrorCodes.ACCOUNT_SUSPENDED_PERMANENTLY]: 'account.suspended_permanently',
 	[APIErrorCodes.ACCOUNT_SUSPENDED_TEMPORARILY]: 'account.suspended_temporarily',
 	[APIErrorCodes.ACCOUNT_TOO_NEW_FOR_GUILD]: 'account.too_new_for_guild',

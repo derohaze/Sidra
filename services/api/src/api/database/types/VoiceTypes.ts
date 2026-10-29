@@ -36,6 +36,7 @@ export interface VoiceServerRow {
 	region_id: string;
 	server_id: string;
 	endpoint: string;
+	notes: string | null;
 	api_key: string;
 	api_secret: string;
 	latitude: number | null;
@@ -54,6 +55,7 @@ export const VOICE_SERVER_COLUMNS = [
 	'region_id',
 	'server_id',
 	'endpoint',
+	'notes',
 	'api_key',
 	'api_secret',
 	'latitude',

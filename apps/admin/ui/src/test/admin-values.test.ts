@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blocklistFieldValue, canTogglePremiumFlag, canToggleUserFlag } from "@/lib/admin-values";
+import { blocklistFieldValue, canTogglePremiumFlag, canToggleUserFlag, encodePremiumFlagChanges } from "@/lib/admin-values";
 import { USER_FLAGS_ADDABLE, USER_FLAGS_BULK_REMOVABLE } from "@/components/console/admin-options";
 
 describe("admin form value encoding", () => {
@@ -26,7 +26,17 @@ describe("admin form value encoding", () => {
   });
 
   it("allows clearing but not adding the premium purchase disable flag", () => {
-    expect(canTogglePremiumFlag("64", false)).toBe(true);
-    expect(canTogglePremiumFlag("64", true)).toBe(false);
+    expect(canTogglePremiumFlag("64", false)).toBe(false);
+    expect(canTogglePremiumFlag("64", true)).toBe(true);
+    expect(canTogglePremiumFlag("2", false)).toBe(true);
+    expect(canTogglePremiumFlag("2", true)).toBe(true);
+  });
+
+  it("sends premium flags as validated numbers while account flags remain strings", () => {
+    expect(encodePremiumFlagChanges(["2"], ["64"], new Set(["2", "64"]))).toEqual({
+      add_flags: [2],
+      remove_flags: [64],
+    });
+    expect(() => encodePremiumFlagChanges(["3"], [], new Set(["2", "64"]))).toThrow("Invalid premium flag");
   });
 });

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use crate::types::{GifRequest, GifServiceResponse};
-use sidra_svc::router::RouterService;
 use moka::sync::Cache;
+use sidra_svc::router::RouterService;
 use std::time::Duration;
 
 pub struct GifsRouter {

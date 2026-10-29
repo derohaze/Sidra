@@ -9,9 +9,11 @@ import {ProfileEffectPickerModal} from '@app/features/user/components/modals/Pro
 import styles from '@app/features/user/components/profile_effects/ProfileEffectPicker.module.css';
 import {ProfileEffectThumbnail} from '@app/features/user/components/profile_effects/ProfileEffectThumbnail';
 import {getProfileEffectDefinition} from '@app/features/user/components/profile_effects/registry';
+import CosmeticCatalogStore from '@app/features/user/state/CosmeticCatalogStore';
 import ProfileEffectStore from '@app/features/user/state/ProfileEffectStore';
 import * as AvatarUtils from '@app/features/user/utils/AvatarUtils';
 import {getOwnProfileEffectChoice} from '@app/features/user/utils/ProfileEffects';
+import {isProfileEffectId} from '@app/features/user/utils/ProfileEffectIds';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -44,7 +46,8 @@ export const ProfileEffectSetting: React.FC<ProfileEffectSettingProps> = observe
 	const {i18n} = useLingui();
 	const choice = getOwnProfileEffectChoice(user);
 	const loading = choice === undefined;
-	const definition = choice && choice !== 'none' ? getProfileEffectDefinition(choice) : null;
+	const staticDefinition = choice && choice !== 'none' && isProfileEffectId(choice) ? getProfileEffectDefinition(choice) : null;
+	const catalogItem = choice && choice !== 'none' ? CosmeticCatalogStore.getItem('profile_effect', choice) : undefined;
 	const avatarUrl = AvatarUtils.getUserAvatarURL({id: user.id, avatar: user.avatar}, false, 80);
 
 	const openPicker = () => {
@@ -68,16 +71,16 @@ export const ProfileEffectSetting: React.FC<ProfileEffectSettingProps> = observe
 			<div className={styles.settingRow}>
 				<div className={styles.settingThumbBox} aria-hidden="true">
 					<div className={styles.settingThumb}>
-						<ProfileEffectThumbnail effect={definition?.id ?? null} animate={definition != null} avatarUrl={avatarUrl} />
+						<ProfileEffectThumbnail effect={choice && choice !== 'none' ? choice : null} animate={choice != null && choice !== 'none'} avatarUrl={avatarUrl} />
 					</div>
 				</div>
 				<div className={styles.settingText}>
 					<span className={styles.settingName} data-flx="user.my-profile-tab.profile-effect-setting.name">
-						{loading ? i18n._(LOADING_DESCRIPTOR) : definition ? i18n._(definition.name) : i18n._(NO_EFFECT_DESCRIPTOR)}
+						{loading ? i18n._(LOADING_DESCRIPTOR) : staticDefinition ? i18n._(staticDefinition.name) : catalogItem?.name ?? i18n._(NO_EFFECT_DESCRIPTOR)}
 					</span>
 					{!loading && (
 						<span className={styles.settingDescription}>
-							{definition ? i18n._(definition.description) : i18n._(NO_EFFECT_HINT_DESCRIPTOR)}
+							{staticDefinition ? i18n._(staticDefinition.description) : catalogItem?.description ?? i18n._(NO_EFFECT_HINT_DESCRIPTOR)}
 						</span>
 					)}
 					<div className={styles.settingButtons}>
@@ -94,7 +97,7 @@ export const ProfileEffectSetting: React.FC<ProfileEffectSettingProps> = observe
 							variant="secondary"
 							small
 							onClick={remove}
-							disabled={disabled || loading || definition == null || ProfileEffectStore.saving}
+							disabled={disabled || loading || choice == null || choice === 'none' || ProfileEffectStore.saving}
 							data-flx="user.my-profile-tab.profile-effect-setting.button.remove"
 						>
 							<Trans>Remove</Trans>

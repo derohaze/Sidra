@@ -7,6 +7,14 @@ import {getPremiumGraceEndDate} from '@app/features/premium/utils/PremiumGrace';
 import {formatUserTag} from '@app/features/user/utils/UserTagUtils';
 import type {LimitKey} from '@sidra/constants/src/LimitConfigMetadata';
 import {
+	type AccountTier,
+	type AccountVerificationNeed,
+	LocalCredentialKinds,
+} from '@sidra/constants/src/AccountTierConstants';
+import {resolveAccountTier, resolveVerificationNeed} from '@sidra/constants/src/AccountTierRules';
+import {VerificationBases} from '@sidra/constants/src/AccountConfigConstants';
+import {UserTraits} from '@sidra/constants/src/UserTraitConstants';
+import {
 	type MentionReplyPreference,
 	ProfileFieldPrivacyFlags,
 	PublicUserFlags,
@@ -265,6 +273,31 @@ export class User {
 
 	get accountLimited(): boolean {
 		return this._accountLimited === true;
+	}
+
+	get accountTier(): AccountTier {
+		return resolveAccountTier({
+			isBot: this.bot,
+			isSystem: this.system,
+			traits: this._traits,
+			identityMode: RuntimeConfig.accountIdentity,
+			effectiveBasis: RuntimeConfig.emailsEnabled ? VerificationBases.CONFIRMED_EMAIL : VerificationBases.LOCAL_CREDENTIAL,
+			hasEmail: this.email != null,
+			emailVerified: this.verified === true,
+			localCredential: this.passwordLastChangedAt !== null && this.passwordLastChangedAt !== undefined
+				? LocalCredentialKinds.PASSWORD
+				: this._traits.includes(UserTraits.PASSKEY)
+					? LocalCredentialKinds.PASSKEY
+					: LocalCredentialKinds.NONE,
+		});
+	}
+
+	get verificationNeed(): AccountVerificationNeed | null {
+		return resolveVerificationNeed({
+			tier: this.accountTier,
+			identityMode: RuntimeConfig.accountIdentity,
+			hasEmail: this.email != null,
+		});
 	}
 
 	get verified(): boolean | undefined {

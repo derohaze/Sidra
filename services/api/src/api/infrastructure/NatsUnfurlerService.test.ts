@@ -31,6 +31,7 @@ describe('NatsUnfurlerService', () => {
 					cache_only: false,
 					youtube_api_key: null,
 					klipy_api_key: null,
+					activity_pub_key_id: null,
 				},
 				timeout: 12000,
 			},
@@ -38,6 +39,27 @@ describe('NatsUnfurlerService', () => {
 		expect(manager.requests[0]?.body).not.toHaveProperty('media_endpoint');
 		expect(manager.requests[0]?.body).not.toHaveProperty('media_proxy_endpoint');
 		expect(manager.requests[0]?.body).not.toHaveProperty('media_proxy_secret_key');
+	});
+
+	it('fetches and caches the optional ActivityPub public key', async () => {
+		const manager = new FakeNatsConnectionManager(() => JSON.stringify({ActivityPubKey: null}));
+		const service = new NatsUnfurlerService(manager, null, null, 'https://chat.onsidra.com/api');
+
+		await expect(service.activityPubPublicKey()).resolves.toBeNull();
+		await expect(service.activityPubPublicKey()).resolves.toBeNull();
+		expect(manager.requests).toEqual([
+			{subject: 'svc.unfurl', body: {op: 'ActivityPubKey'}, timeout: 2000},
+		]);
+	});
+
+	it('includes the configured public actor key ID in unfurl requests', async () => {
+		const manager = new FakeNatsConnectionManager(() => RESOLVED_REPLY);
+		const service = new NatsUnfurlerService(manager, null, null, 'https://chat.onsidra.com/api/');
+		await service.unfurlWithCachePolicy('https://example.com');
+
+		expect(manager.requests[0]?.body).toMatchObject({
+			activity_pub_key_id: 'https://chat.onsidra.com/api/activitypub/actor#main-key',
+		});
 	});
 
 	it('rejects with a bad gateway error when the reply payload is unreadable', async () => {

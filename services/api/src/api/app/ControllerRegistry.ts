@@ -2,6 +2,7 @@
 
 import {registerAdminControllers} from '@app/api/admin/controllers/index';
 import {AttachmentController} from '@app/api/attachment/AttachmentController';
+import {ActivityPubController} from '@app/api/activity_pub/ActivityPubController';
 import {AuthController} from '@app/api/auth/AuthController';
 import {OriginHandoffController} from '@app/api/auth/OriginHandoffController';
 import {PasskeyBridgeController} from '@app/api/auth/PasskeyBridgeController';
@@ -40,6 +41,7 @@ import {WebhookController} from '@app/api/webhook/WebhookController';
 
 export function registerControllers(routes: HonoApp, config: APIConfig): void {
 	InternalRpcController(routes);
+	ActivityPubController(routes);
 	GatewayController(routes);
 	GeolocationController(routes);
 	registerAdminControllers(routes);

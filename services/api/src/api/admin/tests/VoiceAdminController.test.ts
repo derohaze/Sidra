@@ -10,6 +10,7 @@ import {AdminACLs} from '@sidra/constants/src/AdminACLs';
 import type {
 	CreateVoiceRegionResponse,
 	CreateVoiceServerResponse,
+	GetVoiceServerResponse,
 	UpdateVoiceServerResponse,
 } from '@sidra/schema/src/domains/admin/AdminVoiceSchemas';
 import {afterEach, beforeEach, describe, expect, test} from 'vitest';
@@ -179,6 +180,41 @@ describe('VoiceAdminController', () => {
 			.execute();
 		expect(cleared.server.soft_connection_limit).toBeNull();
 		expect((await voiceRepository.getServer(regionId, serverId))?.softConnectionLimit).toBeNull();
+	});
+	test('stores and updates voice server administrator notes', async () => {
+		const admin = await createAdminWithAcls(harness, [
+			AdminACLs.VOICE_REGION_CREATE,
+				AdminACLs.VOICE_SERVER_LIST,
+			AdminACLs.VOICE_SERVER_CREATE,
+			AdminACLs.VOICE_SERVER_UPDATE,
+		]);
+		const fixture = await createVoiceFixture(harness, admin, {
+			regionId: 'voice-region-notes',
+			serverId: 'voice-server-notes',
+			endpoint: 'https://voice-notes.example.com/socket',
+			apiKey: 'notes-api-key',
+			apiSecret: 'notes-api-secret',
+		});
+
+		const created = await createBuilder<GetVoiceServerResponse>(harness, admin.token)
+			.get(`/admin/voice/regions/${fixture.regionId}/servers/${fixture.serverId}`)
+			.execute();
+		expect(created.server?.notes).toBeNull();
+
+		const updated = await createBuilder<UpdateVoiceServerResponse>(harness, admin.token)
+			.patch(`/admin/voice/regions/${fixture.regionId}/servers/${fixture.serverId}`)
+			.body({notes: 'Regional maintenance window: Sunday 02:00 UTC.'})
+			.execute();
+		expect(updated.server.notes).toBe('Regional maintenance window: Sunday 02:00 UTC.');
+		expect((await voiceRepository.getServer(fixture.regionId, fixture.serverId))?.notes).toBe(
+			'Regional maintenance window: Sunday 02:00 UTC.',
+		);
+
+		const cleared = await createBuilder<UpdateVoiceServerResponse>(harness, admin.token)
+			.patch(`/admin/voice/regions/${fixture.regionId}/servers/${fixture.serverId}`)
+			.body({notes: null})
+			.execute();
+		expect(cleared.server.notes).toBeNull();
 	});
 	test('clears voice server restriction lists when empty arrays are supplied', async () => {
 		const admin = await createAdminWithAcls(harness, [

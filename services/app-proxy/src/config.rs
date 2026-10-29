@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-use sidra_common::config as cfg;
 use reqwest::Url;
+use sidra_common::config as cfg;
 use std::env;
 use std::fmt;
 

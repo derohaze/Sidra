@@ -2,8 +2,9 @@
 
 use crate::gateway::{build_gateway_cluster_nodes, setup_gateway_config};
 use crate::manifest::{
-    ADMIN_PORT, ANY_HOST, API_PORT, APP_PORT, APP_PROXY_PORT, DEV_PROXY_GATEWAY_PORTS_ENV,
-    DEV_PROXY_PORT, GATEWAY_PORT, LOOPBACK_HOST, MEDIA_PROXY_PORT, PUSH_PORT, rust_services,
+    ADMIN_PORT, ADMIN_UI_PORT, ANY_HOST, API_PORT, APP_PORT, APP_PROXY_PORT,
+    DEV_PROXY_GATEWAY_PORTS_ENV, DEV_PROXY_PORT, GATEWAY_PORT, LOOPBACK_HOST,
+    MEDIA_PROXY_PORT, PUSH_PORT, SIDRA_SERVICE_PORT, rust_services,
 };
 use crate::object_store::s3_endpoint;
 use crate::paths::{DESKTOP_DIR, DEV_STATE_DIR, ROOT};
@@ -32,6 +33,7 @@ pub struct DevTask {
 const DEFAULT_TASKS: &[&str] = &[
     "services",
     "media",
+    "sidra-service",
     "admin",
     "admin-ui",
     "api",
@@ -195,7 +197,7 @@ pub async fn run_dev(task_names: &[String], cloudflare_tunnel: bool) -> Result<i
             wait_http_for_dev_tasks(
                 &mut processes,
                 "admin UI",
-                "http://127.0.0.1:5173/@vite/client",
+                &format!("http://127.0.0.1:{ADMIN_UI_PORT}/@vite/client"),
                 300,
             )
             .await
@@ -203,9 +205,9 @@ pub async fn run_dev(task_names: &[String], cloudflare_tunnel: bool) -> Result<i
         match await_or_shutdown(&mut shutdown, readiness).await {
             AwaitOutcome::Completed(Ok(())) => {
                 println!("\nSidra web services are ready:");
-                println!("  Platform:      http://localhost:8088");
-                println!("  Admin UI:      http://localhost:5173");
-                println!("  Admin backend: http://localhost:3020");
+                println!("  Web app:       http://localhost:8088");
+                println!("  Admin UI:      http://localhost:{ADMIN_UI_PORT}");
+                println!("  Admin backend: http://localhost:{ADMIN_PORT}");
                 println!("  API:           http://localhost:8080");
                 println!("  Gateway:       http://localhost:8771");
                 println!("  Media:         http://localhost:8082");
@@ -380,7 +382,7 @@ pub fn task_table() -> Result<BTreeMap<&'static str, DevTask>> {
     let app_dev_server = ROOT.join("tools/ci/run.sh");
     let public_url = public_url();
     let admin_endpoint = std::env::var("SIDRA_ADMIN_ENDPOINT")
-        .unwrap_or_else(|_| format!("http://localhost:{ADMIN_PORT}"));
+        .unwrap_or_else(|_| format!("http://localhost:{ADMIN_UI_PORT}"));
     let mut tasks = BTreeMap::new();
     let mut insert = |task: DevTask| {
         tasks.insert(task.name, task);
@@ -593,8 +595,6 @@ pub fn task_table() -> Result<BTreeMap<&'static str, DevTask>> {
             "apps/admin/build.rs",
             "-w",
             "apps/admin/openapi-admin.json",
-            "-w",
-            "apps/admin/ui",
             "-x",
             "run -p sidra_admin",
         ]),
@@ -624,6 +624,51 @@ pub fn task_table() -> Result<BTreeMap<&'static str, DevTask>> {
             (
                 "SIDRA_ADMIN_UI_TARGET".to_owned(),
                 Some(format!("http://{LOOPBACK_HOST}:{ADMIN_PORT}")),
+            ),
+            (
+                "SIDRA_ADMIN_UI_PORT".to_owned(),
+                Some(ADMIN_UI_PORT.to_string()),
+            ),
+        ],
+    });
+    insert(DevTask {
+        name: "sidra-service",
+        args: vec![
+            "bun".to_owned(),
+            "run".to_owned(),
+            ROOT.join("services/profile/service/server.ts")
+                .display()
+                .to_string(),
+        ],
+        cwd: ROOT.join("services/profile/service"),
+        env: vec![
+            ("HOST".to_owned(), Some(ANY_HOST.to_owned())),
+            ("PORT".to_owned(), Some(SIDRA_SERVICE_PORT.to_string())),
+            (
+                "DATA_DIR".to_owned(),
+                Some(ROOT.join(".sidra/dev/profile-service").display().to_string()),
+            ),
+            (
+                "SIDRA_API_URL".to_owned(),
+                Some(format!("http://{LOOPBACK_HOST}:{API_PORT}")),
+            ),
+            (
+                "SIDRA_ORIGIN".to_owned(),
+                Some(format!("http://localhost:{DEV_PROXY_PORT}")),
+            ),
+            (
+                "SIDRA_CLIENT_ORIGINS".to_owned(),
+                Some(format!(
+                    "http://localhost:{DEV_PROXY_PORT},http://127.0.0.1:{DEV_PROXY_PORT}"
+                )),
+            ),
+            (
+                "SIDRA_FRAME_ASSET_DIR".to_owned(),
+                Some(ROOT.join("services/profile/frames").display().to_string()),
+            ),
+            (
+                "SIDRA_EFFECT_ASSET_DIR".to_owned(),
+                Some(ROOT.join("services/profile/effects").display().to_string()),
             ),
         ],
     });
@@ -1187,7 +1232,7 @@ mod tests {
         let expected_app_port = APP_PORT.to_string();
         let expected_admin_port = ADMIN_PORT.to_string();
         let expected_admin_endpoint = std::env::var("SIDRA_ADMIN_ENDPOINT")
-            .unwrap_or_else(|_| format!("http://localhost:{ADMIN_PORT}"));
+            .unwrap_or_else(|_| format!("http://localhost:{ADMIN_UI_PORT}"));
         let expected_app_upstream_url = format!("http://{LOOPBACK_HOST}:{APP_PORT}/");
         assert!(tasks["proxy"].args.ends_with(&["proxy".to_owned()]));
         for (task, entrypoint) in [
@@ -1261,9 +1306,11 @@ mod tests {
         assert!(crate::manifest::PROXY_ROUTES.iter().any(|route| {
             route.prefix == "/sidra-uploads" && route.host == LOOPBACK_HOST && route.port == 8333
         }));
-        assert!(!crate::manifest::PROXY_ROUTES
-            .iter()
-            .any(|route| route.prefix == "/admin"));
+        assert!(
+            !crate::manifest::PROXY_ROUTES
+                .iter()
+                .any(|route| route.prefix == "/admin")
+        );
         assert_eq!(
             crate::proxy::route_for_path("/admin/users").port,
             APP_PROXY_PORT
@@ -1349,8 +1396,6 @@ mod tests {
                 "apps/admin/build.rs".to_owned(),
                 "-w".to_owned(),
                 "apps/admin/openapi-admin.json".to_owned(),
-                "-w".to_owned(),
-                "apps/admin/ui".to_owned(),
                 "-x".to_owned(),
                 "run -p sidra_admin".to_owned()
             ]
@@ -1387,6 +1432,36 @@ mod tests {
                 .1
                 .as_deref(),
             Some(expected_admin_port.as_str())
+        );
+        assert_eq!(
+            tasks["admin-ui"]
+                .env
+                .iter()
+                .find(|(key, _)| key == "SIDRA_ADMIN_UI_PORT")
+                .unwrap()
+                .1
+                .as_deref(),
+            Some(ADMIN_UI_PORT.to_string().as_str())
+        );
+        assert_eq!(
+            tasks["sidra-service"]
+                .env
+                .iter()
+                .find(|(key, _)| key == "PORT")
+                .unwrap()
+                .1
+                .as_deref(),
+            Some(SIDRA_SERVICE_PORT.to_string().as_str())
+        );
+        assert_eq!(
+            tasks["admin-ui"]
+                .env
+                .iter()
+                .find(|(key, _)| key == "SIDRA_ADMIN_UI_TARGET")
+                .unwrap()
+                .1
+                .as_deref(),
+            Some(format!("http://{LOOPBACK_HOST}:{ADMIN_PORT}").as_str())
         );
         assert!(tasks.contains_key(CLOUDFLARE_TUNNEL_TASK));
     }

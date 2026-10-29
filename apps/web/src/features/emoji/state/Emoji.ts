@@ -385,7 +385,11 @@ class Emoji {
 		return emojiGuildRegistry.getAllEmojis(channel?.guildId);
 	}
 
-	getQuickReactionEmojis(channel: Channel | null, count: number): Array<FlatEmoji> {
+	getQuickReactionEmojis(
+		channel: Channel | null,
+		count: number,
+		preferredEmojiNames: ReadonlyArray<string> = [],
+	): Array<FlatEmoji> {
 		const result: Array<FlatEmoji> = [];
 		const seenKeys = new Set<string>();
 		const addEmoji = (emojiKey: string, emoji: FlatEmoji | undefined): void => {
@@ -398,6 +402,13 @@ class Emoji {
 			seenKeys.add(emojiKey);
 			result.push(emoji);
 		};
+		for (const emojiName of preferredEmojiNames) {
+			const emojiKey = `${UNICODE_EMOJI_USAGE_KEY_PREFIX}${emojiName}`;
+			addEmoji(emojiKey, this.getEmojiByUsageKey(emojiKey));
+			if (result.length >= count) {
+				return result;
+			}
+		}
 		for (const emojiKey of EmojiPicker.getFrecentEmojiKeys(0)) {
 			addEmoji(emojiKey, this.getEmojiByUsageKey(emojiKey));
 			if (result.length >= count) {

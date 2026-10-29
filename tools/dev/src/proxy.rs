@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use crate::manifest::{
-    DEV_PROXY_GATEWAY_PORTS_ENV, GATEWAY_PORT, LOCAL_APP_URL, PROXY_ROUTES, ProxyRoute,
+    APP_HMR_ROUTE, DEV_PROXY_GATEWAY_PORTS_ENV, GATEWAY_PORT, LOCAL_APP_URL, PROXY_ROUTES,
+    ProxyRoute,
 };
 use anyhow::{Context, Result, bail};
 use axum::{
@@ -112,7 +113,7 @@ async fn proxy_request(
             request,
             request_head,
             route,
-            target_host,
+            &target_host,
             target_port,
             client_addr,
         )
@@ -124,7 +125,7 @@ async fn proxy_request(
         request,
         request_head,
         route,
-        target_host,
+        &target_host,
         target_port,
         client_addr,
     )
@@ -136,7 +137,7 @@ async fn proxy_http(
     request: Request<Body>,
     request_head: RequestHead,
     route: &'static ProxyRoute,
-    target_host: &'static str,
+    target_host: &str,
     target_port: u16,
     client_addr: SocketAddr,
 ) -> Response<Body> {
@@ -189,7 +190,7 @@ async fn proxy_upgrade(
     mut request: Request<Body>,
     request_head: RequestHead,
     route: &'static ProxyRoute,
-    target_host: &'static str,
+    target_host: &str,
     target_port: u16,
     client_addr: SocketAddr,
 ) -> Response<Body> {
@@ -493,6 +494,9 @@ pub fn route_for_path(path: &str) -> &'static ProxyRoute {
                 .unwrap_or(&normalized_path)
                 .to_owned()
         });
+    if parsed_path.ends_with(".hot-update.json") || parsed_path.ends_with(".hot-update.js") {
+        return &APP_HMR_ROUTE;
+    }
     for route in PROXY_ROUTES {
         if route.prefix == "/" {
             return route;
@@ -507,7 +511,16 @@ pub fn route_for_path(path: &str) -> &'static ProxyRoute {
     PROXY_ROUTES.last().expect("proxy has fallback route")
 }
 
-pub fn target_for_route(route: &'static ProxyRoute, gateway_ports: &[u16]) -> (&'static str, u16) {
+pub fn target_for_route(route: &'static ProxyRoute, gateway_ports: &[u16]) -> (String, u16) {
+    let host_override = match route.prefix {
+        "/sidra" => Some("SIDRA_PROFILE_SERVICE_HOST"),
+        "/livekit" => Some("SIDRA_LIVEKIT_HOST"),
+        "/devmail" => Some("SIDRA_DEVMAIL_HOST"),
+        _ => None,
+    };
+    let host = host_override
+        .and_then(|key| env::var(key).ok())
+        .unwrap_or_else(|| route.host.to_owned());
     let uses_gateway_ports = route.prefix == "/gateway";
     let port_count = if uses_gateway_ports {
         gateway_ports.len()
@@ -520,9 +533,9 @@ pub fn target_for_route(route: &'static ProxyRoute, gateway_ports: &[u16]) -> (&
     );
     if port_count == 1 {
         if uses_gateway_ports {
-            return (route.host, gateway_ports[0]);
+            return (host, gateway_ports[0]);
         }
-        return (route.host, route.port);
+        return (host, route.port);
     }
     let mut cursors = ROUTE_CURSORS.lock().expect("route cursor lock poisoned");
     let cursor = *cursors.get(route.prefix).unwrap_or(&0);
@@ -534,7 +547,7 @@ pub fn target_for_route(route: &'static ProxyRoute, gateway_ports: &[u16]) -> (&
     } else {
         route.alternate_ports[cursor - 1]
     };
-    (route.host, port)
+    (host, port)
 }
 
 fn gateway_proxy_ports() -> Result<Arc<[u16]>> {

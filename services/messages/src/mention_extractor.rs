@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+use linkify::{LinkFinder, LinkKind};
 use sidra_markdown_parser::ast::{ListItem, MentionKind};
 use sidra_markdown_parser::{EmojiContext, MarkdownParser, Node, ParserFlags};
-use linkify::{LinkFinder, LinkKind};
 use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::OnceLock;

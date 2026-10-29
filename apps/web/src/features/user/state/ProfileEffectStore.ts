@@ -5,7 +5,6 @@ import SessionManager from '@app/features/platform/state/AuthSession';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {sidraServiceBaseUrl} from '@app/features/user/utils/SidraService';
 import {
-	isProfileEffectId,
 	type ProfileEffectChoice,
 	ProfileEffectPrefs,
 } from '@app/features/user/utils/ProfileEffectIds';
@@ -101,7 +100,7 @@ class ProfileEffectStore {
 		runInAction(() => {
 			for (const id of ids) {
 				const raw = result?.[id];
-				const choice: ProfileEffectChoice | null = raw === 'none' || isProfileEffectId(raw) ? raw : null;
+				const choice: ProfileEffectChoice | null = raw === 'none' || (typeof raw === 'string' && /^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(raw)) ? raw : null;
 				// Keep a known answer if this lookup failed.
 				if (result == null && this.choices.has(id)) continue;
 				if (this.choices.get(id) !== choice || !this.choices.has(id)) this.choices.set(id, choice);

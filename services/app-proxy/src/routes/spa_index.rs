@@ -23,6 +23,7 @@ use super::file_stream::stream_file;
 const ACCEPT_CH_VALUE: &str = "DPR, Sec-CH-DPR, Sec-CH-Width, Save-Data, ECT, Downlink";
 const CRITICAL_CH_VALUE: &str = "Sec-CH-DPR, Sec-CH-Width, Save-Data";
 const DEV_NO_STORE_CACHE_CONTROL: &str = "no-store, no-cache, must-revalidate, max-age=0";
+const UPSTREAM_INDEX_TIMEOUT: Duration = Duration::from_secs(90);
 const SHARED_SHELL_CACHE_CONTROL: &str = "public, max-age=0, s-maxage=1";
 const CSP_NONCE_PLACEHOLDER_ATTRIBUTE: &str = r#" nonce="{{CSP_NONCE_PLACEHOLDER}}""#;
 const MEDIA_PRECONNECT_TAG: &str = r#"<link rel="preconnect" href="{{MEDIA_ENDPOINT}}">"#;
@@ -477,7 +478,7 @@ async fn load_spa_index_html(state: &AppState, request_path: &str) -> Result<Str
     let response = state
         .http_client
         .get(index_upstream_url.as_url().clone())
-        .timeout(Duration::from_secs(10))
+        .timeout(UPSTREAM_INDEX_TIMEOUT)
         .send()
         .await
         .map_err(|err| {

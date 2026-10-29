@@ -12,6 +12,7 @@ pub mod wikipedia;
 pub mod xkcd;
 pub mod youtube;
 
+use crate::activity_pub::signature::RequestSigner;
 use crate::media_proxy::MediaProxyClient;
 use crate::types::{MessageEmbed, NsfwMode};
 use std::future::Future;
@@ -27,6 +28,7 @@ pub struct ResolveContext<'mp> {
     pub self_hosted: bool,
     pub youtube_api_key: Option<String>,
     pub klipy_api_key: Option<String>,
+    pub activity_pub_signer: Option<RequestSigner>,
 }
 
 pub struct ResolverResult {

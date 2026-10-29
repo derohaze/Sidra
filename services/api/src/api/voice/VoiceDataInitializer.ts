@@ -51,6 +51,7 @@ export class VoiceDataInitializer {
 					regionId: defaultRegion.id,
 					serverId,
 					endpoint: livekitEndpoint,
+					notes: null,
 					apiKey: livekitApiKey,
 					apiSecret: livekitApiSecret,
 					latitude: null,

@@ -74,7 +74,20 @@ interface UsernameClaimInputs {
 
 const USERNAME_CLAIM_PATH_MAP = {new_password: 'newPassword'} as const;
 
-const UsernameClaimAccountModal = observer(() => {
+interface ClaimAccountModalOptions {
+	force?: boolean;
+	reason?: string;
+	onComplete?: () => void;
+	onDismiss?: () => void;
+}
+
+interface ClaimAccountModalFlowProps {
+	reason: string | null;
+	onComplete: () => void;
+	onDismiss: () => void;
+}
+
+const UsernameClaimAccountModal = observer(({reason, onComplete, onDismiss}: ClaimAccountModalFlowProps) => {
 	const {i18n} = useLingui();
 	const form = useForm<UsernameClaimInputs>({
 		defaultValues: {username: Users.currentUser?.username ?? '', newPassword: '', confirmPassword: ''},
@@ -85,7 +98,7 @@ const UsernameClaimAccountModal = observer(() => {
 			return;
 		}
 		const updated = await UserCommands.update({username: data.username.trim(), new_password: data.newPassword});
-		ModalCommands.popWithKey(CLAIM_ACCOUNT_MODAL_KEY);
+		onComplete();
 		ToastCommands.createToast({type: 'success', children: i18n._(ACCOUNT_CLAIMED_SUCCESSFULLY_DESCRIPTOR)});
 		void createRecoveryKitWithPasswordAndOpen({
 			userId: updated.id,
@@ -101,7 +114,7 @@ const UsernameClaimAccountModal = observer(() => {
 		pathMap: USERNAME_CLAIM_PATH_MAP,
 	});
 	return (
-		<Modal.Root size="small" centered data-flx="auth.claim-account-modal.username.modal-root">
+		<Modal.Root size="small" centered onClose={onDismiss} data-flx="auth.claim-account-modal.username.modal-root">
 			<Modal.Header
 				title={i18n._(CLAIM_YOUR_ACCOUNT_DESCRIPTOR)}
 				data-flx="auth.claim-account-modal.username.modal-header"
@@ -109,6 +122,7 @@ const UsernameClaimAccountModal = observer(() => {
 			<Form form={form} onSubmit={handleSubmit} data-flx="auth.claim-account-modal.username.form.submit">
 				<Modal.Content data-flx="auth.claim-account-modal.username.modal-content">
 					<Modal.ContentLayout data-flx="auth.claim-account-modal.username.modal-content-layout">
+						{reason ? <Modal.Description data-flx="auth.claim-account-modal.username.modal-reason">{reason}</Modal.Description> : null}
 						<Modal.Description data-flx="auth.claim-account-modal.username.modal-description">
 							<Trans>
 								Claim your account by choosing a username and password. You sign in with them, so pick ones you will
@@ -159,7 +173,7 @@ const UsernameClaimAccountModal = observer(() => {
 				</Modal.Content>
 				<Modal.Footer data-flx="auth.claim-account-modal.username.footer">
 					<Button
-						onClick={ModalCommands.pop}
+						onClick={onDismiss}
 						variant="secondary"
 						type="button"
 						data-flx="auth.claim-account-modal.username.button.pop"
@@ -175,7 +189,7 @@ const UsernameClaimAccountModal = observer(() => {
 	);
 });
 
-const EmailClaimAccountModal = observer(() => {
+const EmailClaimAccountModal = observer(({reason, onComplete, onDismiss}: ClaimAccountModalFlowProps) => {
 	const {i18n} = useLingui();
 	const form = useForm<FormInputs>({
 		defaultValues: {email: '', newPassword: '', verificationCode: ''},
@@ -233,8 +247,8 @@ const EmailClaimAccountModal = observer(() => {
 				email_token: activeEmailToken,
 				new_password: data.newPassword,
 			});
+			onComplete();
 			ToastCommands.createToast({type: 'success', children: i18n._(ACCOUNT_CLAIMED_SUCCESSFULLY_DESCRIPTOR)});
-			ModalCommands.pop();
 		} catch (error: unknown) {
 			FormUtils.handleError(i18n, form, error as HttpError, 'verificationCode', {
 				pathMap: {new_password: 'newPassword'},
@@ -335,7 +349,7 @@ const EmailClaimAccountModal = observer(() => {
 		if (stage === 'collect') {
 			return (
 				<>
-					<Button onClick={ModalCommands.pop} variant="secondary" data-flx="auth.claim-account-modal.button.pop">
+					<Button onClick={onDismiss} variant="secondary" data-flx="auth.claim-account-modal.button.pop">
 						<Trans>Cancel</Trans>
 					</Button>
 					<Button type="submit" submitting={isSubmitting} data-flx="auth.claim-account-modal.button.submit">
@@ -347,7 +361,7 @@ const EmailClaimAccountModal = observer(() => {
 		return (
 			<>
 				<Button
-					onClick={ModalCommands.pop}
+					onClick={onDismiss}
 					variant="secondary"
 					type="button"
 					data-flx="auth.claim-account-modal.button.pop--2"
@@ -373,11 +387,12 @@ const EmailClaimAccountModal = observer(() => {
 		);
 	};
 	return (
-		<Modal.Root size="small" centered data-flx="auth.claim-account-modal.modal-root">
+		<Modal.Root size="small" centered onClose={onDismiss} data-flx="auth.claim-account-modal.modal-root">
 			<Modal.Header title={i18n._(CLAIM_YOUR_ACCOUNT_DESCRIPTOR)} data-flx="auth.claim-account-modal.modal-header" />
 			<Form form={form} onSubmit={handleSubmit} data-flx="auth.claim-account-modal.form.submit">
 				<Modal.Content data-flx="auth.claim-account-modal.modal-content">
 					<Modal.ContentLayout data-flx="auth.claim-account-modal.modal-content-layout">
+						{reason ? <Modal.Description data-flx="auth.claim-account-modal.modal-reason">{reason}</Modal.Description> : null}
 						<SteppedCarousel step={stage} steps={STAGE_ORDER} data-flx="auth.claim-account-modal.stepped-carousel">
 							{renderStageBody()}
 						</SteppedCarousel>
@@ -388,17 +403,18 @@ const EmailClaimAccountModal = observer(() => {
 		</Modal.Root>
 	);
 });
-const ClaimAccountModal = observer(() =>
+const ClaimAccountModal = observer(({reason, onComplete, onDismiss}: ClaimAccountModalFlowProps) =>
 	RuntimeConfig.usesUsernameSignIn ? (
-		<UsernameClaimAccountModal data-flx="auth.claim-account-modal.username-claim-account-modal" />
+		<UsernameClaimAccountModal reason={reason} onComplete={onComplete} onDismiss={onDismiss} />
 	) : (
-		<EmailClaimAccountModal data-flx="auth.claim-account-modal.email-claim-account-modal" />
+		<EmailClaimAccountModal reason={reason} onComplete={onComplete} onDismiss={onDismiss} />
 	),
 );
 
 let hasShownClaimAccountModalThisSession = false;
 
-export const openClaimAccountModal = ({force = false}: {force?: boolean} = {}): void => {
+export const openClaimAccountModal = (options: ClaimAccountModalOptions = {}): void => {
+	const {force = false, reason = null, onComplete, onDismiss} = options;
 	if (ModalState.hasModal(CLAIM_ACCOUNT_MODAL_KEY)) {
 		return;
 	}
@@ -406,8 +422,28 @@ export const openClaimAccountModal = ({force = false}: {force?: boolean} = {}): 
 		return;
 	}
 	hasShownClaimAccountModalThisSession = true;
+	let settled = false;
+	const complete = (): void => {
+		if (settled) return;
+		settled = true;
+		ModalCommands.popWithKey(CLAIM_ACCOUNT_MODAL_KEY);
+		onComplete?.();
+	};
+	const dismiss = (): void => {
+		if (settled) return;
+		settled = true;
+		ModalCommands.popWithKey(CLAIM_ACCOUNT_MODAL_KEY);
+		onDismiss?.();
+	};
 	ModalCommands.pushWithKey(
-		modal(() => <ClaimAccountModal data-flx="auth.claim-account-modal.open-claim-account-modal.claim-account-modal" />),
+		modal(() => (
+			<ClaimAccountModal
+				reason={reason}
+				onComplete={complete}
+				onDismiss={dismiss}
+				data-flx="auth.claim-account-modal.open-claim-account-modal.claim-account-modal"
+			/>
+		)),
 		CLAIM_ACCOUNT_MODAL_KEY,
 	);
 };

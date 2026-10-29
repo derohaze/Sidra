@@ -512,6 +512,7 @@ const ComposerInner = ({
 					if (selection != null) {
 						lastSelectionRef.current = selection;
 					}
+					editor.getRootElement()?.toggleAttribute('data-composer-empty', $isComposerEmpty());
 					if (dirtyElements.size > 0 || dirtyLeaves.size > 0) {
 						const {display, segments, wire} = $projectComposer();
 						cb.current.onChange(display, segments, wire);
@@ -762,6 +763,7 @@ const ComposerInner = ({
 						<ContentEditable
 							className={clsx(styles.editable, className)}
 							id={id}
+							dir="auto"
 							spellCheck
 							onKeyDown={handleEditableKeyDown}
 							onPointerDown={handleEditablePointerDown}

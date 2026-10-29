@@ -80,6 +80,33 @@ describe('MobX persistence during storage scope changes', () => {
 
 		expect(order).toEqual(['flush', 'pause']);
 		await mocks.scopeChange()?.({previousScope: 'account-a', nextScope: 'account-b'});
-		expect(order).toEqual(['flush', 'pause', 'pause', 'resume']);
+		expect(order).toEqual(['flush', 'pause', 'resume']);
+	});
+
+	test('resumes a store when scope hydration fails so later changes can persist', async () => {
+		const {makePersistent} = await import('@app/features/platform/utils/MobXPersistence');
+		const store = {value: 0};
+		await makePersistent(store, 'failed-scope-hydration', ['value']);
+		mocks.hydrateStore.mockRejectedValueOnce(new Error('cache unavailable'));
+
+		await mocks.beforeScopeChange()?.({previousScope: 'account-a', nextScope: 'account-b'});
+		await mocks.scopeChange()?.({previousScope: 'account-a', nextScope: 'account-b'});
+
+		expect(mocks.pausePersisting).toHaveBeenCalledTimes(1);
+		expect(mocks.startPersisting).toHaveBeenCalledTimes(1);
+	});
+
+	test('resumes every store even when a rehydration listener throws', async () => {
+		const {makePersistent} = await import('@app/features/platform/utils/MobXPersistence');
+		await makePersistent({value: 0}, 'throwing-scope-listener', ['value'], {
+			onRehydrated: () => {
+				throw new Error('listener failed');
+			},
+		});
+
+		await mocks.beforeScopeChange()?.({previousScope: 'account-a', nextScope: 'account-b'});
+		await mocks.scopeChange()?.({previousScope: 'account-a', nextScope: 'account-b'});
+
+		expect(mocks.startPersisting).toHaveBeenCalledTimes(1);
 	});
 });

@@ -3,7 +3,7 @@
 import type {ReadyPayload} from '@app/features/gateway/events/GatewayReady';
 import {DiskBackedSnapshotReducer} from '@app/features/gateway/snapshot/DiskBackedSnapshotReducer';
 import {parseSnapshotGatewayEvent} from '@app/features/gateway/snapshot/SnapshotDispatchEvent';
-import {snapshotGuildMemberKey, snapshotUserKey} from '@app/features/gateway/snapshot/SnapshotEntities';
+import {snapshotGuildMemberKey, snapshotUserKey, type SnapshotEntity} from '@app/features/gateway/snapshot/SnapshotEntities';
 import {SnapshotReducer} from '@app/features/gateway/snapshot/SnapshotReducer';
 import type {StateSnapshotEntries} from '@app/features/gateway/snapshot/SnapshotTypes';
 import {SnapshotWriter} from '@app/features/gateway/snapshot/SnapshotWriter';
@@ -28,7 +28,7 @@ import type {
 	AccountEngineCoreCounts,
 	AccountEngineCoreOptions,
 	AccountEngineRowStore,
-} from '@sidra/desktop_ipc/src/AccountEngineCoreContract';
+} from '@app/features/account_engine/core/AccountEngineCoreContract';
 import {isRecord} from '@sidra/record_utils/src/RecordGuards';
 
 const MAX_AUTH_TOKEN_LENGTH = 4096;
@@ -83,8 +83,8 @@ const SEED_ENTITIES = [
 ] as const;
 
 interface SeedRowSource {
-	row(entity: string, key: string): string | null;
-	entity(entity: string): Record<string, string>;
+	row(entity: SnapshotEntity, key: string): string | null;
+	entity(entity: SnapshotEntity): Record<string, string>;
 }
 
 function collectSeedEntries(source: SeedRowSource, userId: string): StateSnapshotEntries | null {
@@ -282,7 +282,6 @@ class EngineCore implements AccountEngineCore {
 	}
 
 	refreshUnread(): void {
-		this.readState.refreshUnreadState();
 		this.emitCountsIfChanged();
 	}
 
@@ -396,6 +395,7 @@ class EngineCore implements AccountEngineCore {
 
 	private emitNotification(notification: BackgroundMessageNotification): void {
 		this.options.onNotification({
+			accountKey: this.accountKey,
 			message: notification.message,
 			guildName: notification.guildName,
 			channelName: notification.channelName,

@@ -120,6 +120,9 @@ catalogs:
     '@rspack/dev-server':
       specifier: 2.2.1
       version: 2.2.1
+    '@rspack/plugin-react-refresh':
+      specifier: 2.0.2
+      version: 2.0.2
     '@sapphi-red/web-noise-suppressor':
       specifier: 0.4.0
       version: 0.4.0
@@ -363,6 +366,9 @@ catalogs:
     react-hotkeys-hook:
       specifier: 5.3.3
       version: 5.3.3
+    react-refresh:
+      specifier: 0.18.0
+      version: 0.18.0
     remark-gfm:
       specifier: 4.0.1
       version: 4.0.1
@@ -580,6 +586,9 @@ importers:
       '@radix-ui/react-tooltip':
         specifier: ^1.2.8
         version: 1.4.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@sidra/constants':
+        specifier: workspace:*
+        version: link:../../packages/constants
       '@simplewebauthn/browser':
         specifier: 'catalog:'
         version: 14.0.0
@@ -1482,6 +1491,9 @@ importers:
       '@rspack/dev-server':
         specifier: 'catalog:'
         version: 2.2.1(@rspack/core@2.2.5(@swc/helpers@0.5.23))
+      '@rspack/plugin-react-refresh':
+        specifier: 'catalog:'
+        version: 2.0.2(@rspack/core@2.2.5(@swc/helpers@0.5.23))(react-refresh@0.18.0)
       '@sidra/errors':
         specifier: workspace:*
         version: link:../../packages/errors
@@ -1536,6 +1548,9 @@ importers:
       postcss-preset-env:
         specifier: 'catalog:'
         version: 11.5.3(postcss@8.5.28)
+      react-refresh:
+        specifier: 'catalog:'
+        version: 0.18.0
       sharp:
         specifier: 'catalog:'
         version: 0.35.5(@types/node@26.6.1)
@@ -7068,6 +7083,15 @@ packages:
       selfsigned: ^5.0.0
     peerDependenciesMeta:
       selfsigned:
+        optional: true
+
+  '@rspack/plugin-react-refresh@2.0.2':
+    resolution: {integrity: sha512-dGNZiCxQxgAUI9sah7gd8u+O7OJZRCmqtEJNDOd8xW5RqcieC86F7p5qcShyw6onH5pKf57evpr2VjGbaFGkZg==}
+    peerDependencies:
+      '@rspack/core': 2.2.5
+      react-refresh: '>=0.10.0 <1.0.0'
+    peerDependenciesMeta:
+      '@rspack/core':
         optional: true
 
   '@sapphi-red/web-noise-suppressor@0.4.0':
@@ -17517,6 +17541,12 @@ snapshots:
     dependencies:
       '@rspack/core': 2.2.5(@swc/helpers@0.5.23)
       '@rspack/dev-middleware': 2.0.4(@rspack/core@2.2.5(@swc/helpers@0.5.23))
+
+  '@rspack/plugin-react-refresh@2.0.2(@rspack/core@2.2.5(@swc/helpers@0.5.23))(react-refresh@0.18.0)':
+    dependencies:
+      react-refresh: 0.18.0
+    optionalDependencies:
+      '@rspack/core': 2.2.5(@swc/helpers@0.5.23)
 
   '@sapphi-red/web-noise-suppressor@0.4.0': {}
 

@@ -12,8 +12,7 @@ use url::Url;
 
 include!(concat!(env!("OUT_DIR"), "/admin_ui_assets.rs"));
 
-const DEFAULT_RUNTIME_CONFIG: &str =
-    r#"{"basePath":"","fontStylesheet":"","csrfToken":"","authenticated":false,"availableAcls":[]}"#;
+const DEFAULT_RUNTIME_CONFIG: &str = r#"{"basePath":"","fontStylesheet":"","csrfToken":"","authenticated":false,"availableAcls":[]}"#;
 const IMMUTABLE_CACHE_CONTROL: &str = "public, max-age=31536000, immutable";
 
 pub async fn index(

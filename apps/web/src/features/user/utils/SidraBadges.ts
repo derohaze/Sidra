@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
+import CosmeticCatalogStore from '@app/features/user/state/CosmeticCatalogStore';
 import {SIDRA_BADGE_ART_VERSION, SIDRA_STATIC_PATHS} from '@sidra/constants/src/BrandConstants';
 import {SIDRA_BADGE_IDS, type SidraBadgeId} from '@sidra/constants/src/SidraBadgeConstants';
 import type {MessageDescriptor} from '@lingui/core';
@@ -67,10 +68,21 @@ export function getSidraBadge(id: string): SidraBadge | undefined {
 /** Known ids only, deduplicated, in catalog order. */
 export function sortSidraBadgeIds(ids: Iterable<string>): Array<string> {
 	const wanted = new Set(ids);
-	return SIDRA_BADGES.filter((badge) => wanted.has(badge.id)).map((badge) => badge.id);
+	const known = SIDRA_BADGES.filter((badge) => wanted.delete(badge.id)).map((badge) => badge.id);
+	const catalog = CosmeticCatalogStore.getItems('badge');
+	const rank = new Map(catalog.map((badge, index) => [badge.id, badge.sort_order || index]));
+	return [...known, ...wanted].sort((a, b) => (rank.get(a) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b) ?? Number.MAX_SAFE_INTEGER) || a.localeCompare(b));
 }
 
-export function sidraBadgeImageUrl(id: SidraBadgeId, size: 64 | 128 = 64): string {
+export function sidraBadgeImageUrl(id: string, size: 64 | 128 = 64): string {
+	const cosmetic = CosmeticCatalogStore.getItem('badge', id);
+	if (cosmetic) {
+		const managedAsset =
+			CosmeticCatalogStore.assetUrl(cosmetic, `icon_${size}`) ??
+			CosmeticCatalogStore.assetUrl(cosmetic, 'icon') ??
+			CosmeticCatalogStore.assetUrl(cosmetic, 'badge');
+		if (managedAsset) return managedAsset;
+	}
 	const endpoint = RuntimeConfig.getSnapshotOrNull()?.staticCdnEndpoint?.replace(/\/+$/, '');
 	if (!endpoint) return `${SIDRA_STATIC_PATHS.BADGES}/${id}${size === 64 ? '@64' : ''}.png?v=${SIDRA_BADGE_ART_VERSION}`;
 	return `${endpoint}${SIDRA_STATIC_PATHS.BADGES}/${id}${size === 64 ? '@64' : ''}.png?v=${SIDRA_BADGE_ART_VERSION}`;

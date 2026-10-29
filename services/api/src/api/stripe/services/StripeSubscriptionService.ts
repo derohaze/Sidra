@@ -11,6 +11,7 @@ import type {StoreEntitlementService} from '@app/api/store_billing/StoreEntitlem
 import type {ProductInfo, RecurringBillingCycle} from '@app/api/stripe/ProductRegistry';
 import {
 	buildGiftTrialMetadata,
+	hasGiftTrialExtension,
 	getGiftTrialPaidUntil,
 	isPastStripeTrialLimit,
 	isGiftTrialRunning,
@@ -30,6 +31,7 @@ import type {Currency} from '@app/api/utils/CurrencyUtils';
 import {UserPremiumTypes} from '@sidra/constants/src/UserConstants';
 import {NoActiveSubscriptionError} from '@sidra/errors/src/domains/payment/NoActiveSubscriptionError';
 import {StripeError} from '@sidra/errors/src/domains/payment/StripeError';
+import {StripeGiftRedemptionInProgressError} from '@sidra/errors/src/domains/payment/StripeGiftRedemptionInProgressError';
 import {StripeInvalidProductConfigurationError} from '@sidra/errors/src/domains/payment/StripeInvalidProductConfigurationError';
 import {StripeNoActiveSubscriptionError} from '@sidra/errors/src/domains/payment/StripeNoActiveSubscriptionError';
 import {StripeNoSubscriptionError} from '@sidra/errors/src/domains/payment/StripeNoSubscriptionError';
@@ -116,7 +118,8 @@ function mapSchedulePhaseAddInvoiceItems(
 
 export type GiftTrialExtension =
 	| {kind: 'extended'; subscription: Stripe.Subscription}
-	| {kind: 'already_applied'}
+	| {kind: 'already_applied'; subscription: Stripe.Subscription}
+	| {kind: 'inflight'}
 	| {kind: 'past_trial_limit'};
 
 export class StripeSubscriptionService {
@@ -1205,11 +1208,11 @@ export class StripeSubscriptionService {
 		);
 		if (await this.cacheService.get<boolean>(appliedKey)) {
 			Logger.debug({userId: user.id, idempotencyKey}, 'Gift trial extension already applied (idempotent hit)');
-			return {kind: 'already_applied'};
+			return await this.loadAppliedGiftTrial(user, idempotencyKey, appliedKey);
 		}
 		if (await this.cacheService.get<boolean>(inflightKey)) {
-			Logger.debug({userId: user.id, idempotencyKey}, 'Gift trial extension in-flight; skipping duplicate');
-			return {kind: 'already_applied'};
+			Logger.debug({userId: user.id, idempotencyKey}, 'Gift trial extension is still in-flight');
+			return {kind: 'inflight'};
 		}
 		await this.cacheService.set(inflightKey, true, seconds('1 minute'));
 		Logger.debug({userId: user.id, idempotencyKey, inflightKey}, 'Gift trial inflight sentinel set');
@@ -1224,12 +1227,21 @@ export class StripeSubscriptionService {
 			},
 			'Gift trial user lock acquisition completed',
 		);
+		if (!userLockToken) {
+			await this.cacheService.delete(inflightKey);
+			throw new StripeGiftRedemptionInProgressError();
+		}
 		try {
 			if (await this.cacheService.get<boolean>(appliedKey)) {
 				Logger.debug({userId: user.id, idempotencyKey}, 'Gift trial extension already applied after lock acquisition');
-				return {kind: 'already_applied'};
+				return await this.loadAppliedGiftTrial(user, idempotencyKey, appliedKey);
 			}
 			const subscription = await this.stripe.subscriptions.retrieve(user.stripeSubscriptionId);
+			if (hasGiftTrialExtension(subscription, idempotencyKey)) {
+				await mirrorSubscription(subscription, user.id, 'Mirror upsert failed after Stripe write; reconciler will heal');
+				await this.cacheService.set(appliedKey, true, seconds('365 days'));
+				return {kind: 'already_applied', subscription};
+			}
 			Logger.debug(
 				{
 					userId: user.id,
@@ -1338,6 +1350,20 @@ export class StripeSubscriptionService {
 				'Finished Stripe gift trial extension cleanup',
 			);
 		}
+	}
+
+	private async loadAppliedGiftTrial(
+		user: User,
+		giftCode: string,
+		appliedKey: string,
+	): Promise<GiftTrialExtension> {
+		const subscription = await this.stripe!.subscriptions.retrieve(user.stripeSubscriptionId!);
+		if (!hasGiftTrialExtension(subscription, giftCode)) {
+			throw new StripeError('Gift trial cache indicates success, but Stripe metadata does not confirm the extension');
+		}
+		await mirrorSubscription(subscription, user.id, 'Mirror upsert failed after Stripe write; reconciler will heal');
+		await this.cacheService.set(appliedKey, true, seconds('365 days'));
+		return {kind: 'already_applied', subscription};
 	}
 
 	private static readonly CURRENT_PRICE_CACHE_TTL_SECONDS = seconds('5 minutes');

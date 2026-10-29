@@ -34,11 +34,6 @@ const LANGUAGE_SETTINGS_DESCRIPTOR = msg({
 	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
 });
 
-const UNFURL_DEBUGGER_DESCRIPTOR = msg({
-	message: 'Unfurl debugger',
-	comment: 'Settings section label for the embed debugger URL input.',
-});
-
 export const generalSettingsSections = [
 	{
 		id: 'profile-customization',
@@ -91,13 +86,6 @@ export const generalSettingsSections = [
 		id: 'developer-mode',
 		tabType: 'client_developer_settings',
 		label: DEVELOPER_MODE_DESCRIPTOR,
-		keywords: [],
-		isAdvanced: false,
-	},
-	{
-		id: 'unfurl-debugger',
-		tabType: 'embed_debugger',
-		label: UNFURL_DEBUGGER_DESCRIPTOR,
 		keywords: [],
 		isAdvanced: false,
 	},

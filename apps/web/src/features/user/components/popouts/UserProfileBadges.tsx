@@ -12,6 +12,7 @@ import styles from '@app/features/user/components/popouts/UserProfileBadges.modu
 import type {Profile} from '@app/features/user/models/Profile';
 import type {User} from '@app/features/user/models/User';
 import SidraBadgeStore from '@app/features/user/state/SidraBadgeStore';
+import CosmeticCatalogStore from '@app/features/user/state/CosmeticCatalogStore';
 import * as DateUtils from '@app/features/user/utils/DateFormatting';
 import {getSidraBadge, sidraBadgeImageUrl} from '@app/features/user/utils/SidraBadges';
 import {msg} from '@lingui/core/macro';
@@ -95,7 +96,7 @@ export const UserProfileBadges: React.FC<UserProfileBadgesProps> = observer(
 		const showPremium = shouldShowPremiumFeatures();
 		const premiumInfoUrl = RuntimeConfig.premiumInfoUrl;
 		const sidraBadgeIds = SidraBadgeStore.getBadges(user.id);
-		const sidraBadgesResolved = SidraBadgeStore.hasResolved(user.id);
+		const cosmeticBadges = CosmeticCatalogStore.getItems('badge');
 		const badges = useMemo(() => {
 			const result: Array<Badge> = [];
 			const hasPremiumBadge =
@@ -103,18 +104,21 @@ export const UserProfileBadges: React.FC<UserProfileBadgesProps> = observer(
 			for (const id of sidraBadgeIds) {
 				if (id === 'subscriber' && hasPremiumBadge) continue;
 				const badge = getSidraBadge(id);
-				if (!badge) continue;
-				const name = i18n._(badge.name);
-				const description = i18n._(badge.description);
+				const cosmetic = cosmeticBadges.find((candidate) => candidate.id === id);
+				if (!badge && !cosmetic) continue;
+				const iconUrl = sidraBadgeImageUrl(id, 64);
+				if (!iconUrl) continue;
+				const name = badge ? i18n._(badge.name) : cosmetic!.name;
+				const description = badge ? i18n._(badge.description) : cosmetic!.description;
 				result.push({
 					type: 'icon',
-					key: `sidra:${badge.id}`,
-					iconUrl: sidraBadgeImageUrl(badge.id, 64),
+					key: `sidra:${id}`,
+					iconUrl,
 					tooltip: `${name}: ${description}`,
 					sidra: {
 						name,
 						description,
-						srcSet: `${sidraBadgeImageUrl(badge.id, 64)} 2x, ${sidraBadgeImageUrl(badge.id, 128)} 3x`,
+						srcSet: `${sidraBadgeImageUrl(id, 64)} 2x, ${sidraBadgeImageUrl(id, 128)} 3x`,
 					},
 				});
 			}
@@ -127,7 +131,7 @@ export const UserProfileBadges: React.FC<UserProfileBadgesProps> = observer(
 					url: Routes.careers(),
 				});
 			}
-			if (!selfHosted && user.flags & PublicUserFlags.PARTNER && !sidraBadgeIds.includes('partner')) {
+			if (user.flags & PublicUserFlags.PARTNER && !sidraBadgeIds.includes('partner')) {
 				result.push({
 					type: 'icon',
 					key: 'partner',
@@ -136,7 +140,7 @@ export const UserProfileBadges: React.FC<UserProfileBadgesProps> = observer(
 					url: Routes.partners(),
 				});
 			}
-			if (!selfHosted && user.flags & PublicUserFlags.BUG_HUNTER && !sidraBadgeIds.includes('bug_hunter')) {
+			if (user.flags & PublicUserFlags.BUG_HUNTER && !sidraBadgeIds.includes('bug_hunter')) {
 				result.push({
 					type: 'icon',
 					key: 'bug_hunter',
@@ -193,6 +197,7 @@ export const UserProfileBadges: React.FC<UserProfileBadgesProps> = observer(
 			return result;
 		}, [
 			sidraBadgeIds,
+			cosmeticBadges,
 			selfHosted,
 			showPremium,
 			premiumInfoUrl,
@@ -202,7 +207,7 @@ export const UserProfileBadges: React.FC<UserProfileBadgesProps> = observer(
 			profile?.premiumLifetimeSequence,
 			i18n.locale,
 		]);
-		if (!sidraBadgesResolved || badges.length === 0) {
+		if (badges.length === 0) {
 			return null;
 		}
 		const containerClassName = inline

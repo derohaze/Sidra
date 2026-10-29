@@ -831,7 +831,7 @@ function createStoredInstancePolicySchema() {
 			direct_messages_disabled: InstancePolicyUpdateSchema.shape.direct_messages_disabled.default(false),
 			friends_disabled: InstancePolicyUpdateSchema.shape.friends_disabled.nullable().default(null),
 			direct_messages_locked: z.boolean().default(false),
-			personal_notes_enabled: z.boolean().default(true),
+			personal_notes_enabled: z.boolean().optional(),
 			premium_mode: InstancePolicyUpdateSchema.shape.premium_mode.default(
 				Config.instance.selfHosted ? "mirror" : "everyone",
 			),
@@ -840,9 +840,10 @@ function createStoredInstancePolicySchema() {
 			youtube_enabled: InstancePolicyServiceUpdateSchema.shape.youtube_enabled.default(null),
 			bluesky_enabled: InstancePolicyServiceUpdateSchema.shape.bluesky_enabled.default(null),
 		})
-		.transform(({ friends_disabled, ...policy }) => ({
+		.transform(({ friends_disabled, personal_notes_enabled, ...policy }) => ({
 			...policy,
 			friends_disabled: friends_disabled ?? policy.direct_messages_disabled,
+			personal_notes_enabled: personal_notes_enabled ?? !policy.direct_messages_disabled,
 		})) satisfies z.ZodType<InstancePolicyConfig>;
 }
 

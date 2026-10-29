@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use crate::range::ByteRange;
+use http::{HeaderMap, HeaderValue, StatusCode, header};
 #[cfg(test)]
 pub use sidra_common::server::{REFERRER_POLICY, STRICT_TRANSPORT_SECURITY};
-use http::{HeaderMap, HeaderValue, StatusCode, header};
 
 pub const ROBOTS: &str = "noindex, nofollow, nosnippet, noimageindex, notranslate, max-snippet:0, max-image-preview:none, max-video-preview:0";
 pub const MEDIA_CSP: &str = "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; script-src 'none'; script-src-attr 'none'; script-src-elem 'none'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; sandbox allow-same-origin";

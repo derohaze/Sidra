@@ -25,6 +25,7 @@ export interface VoiceServerRecord {
 	regionId: string;
 	serverId: string;
 	endpoint: string;
+	notes: string | null;
 	apiKey: string;
 	apiSecret: string;
 	latitude: number | null;

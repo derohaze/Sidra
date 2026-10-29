@@ -16,6 +16,7 @@
 import {Database} from 'bun:sqlite';
 import {existsSync} from 'node:fs';
 import {BADGE_ORDER, openBadgeDb} from './badges-db';
+import {ensureCosmeticsSchema} from './cosmetics-db';
 
 const SNOWFLAKE = /^\d{1,20}$/;
 const COMMANDS = new Set(['grant', 'revoke', 'set', 'show', 'list', 'badges']);
@@ -33,17 +34,9 @@ function usage(message?: string): never {
 
 const [command, target, ...rest] = process.argv.slice(2);
 if (!command || !COMMANDS.has(command)) usage();
-if (command === 'badges') {
-	console.log(BADGE_ORDER.join('\n'));
-	process.exit(0);
-}
 const needsUser = command !== 'list';
 if (needsUser && !target) usage('missing user');
 const badges = rest.map((badge) => badge.trim()).filter(Boolean);
-for (const badge of badges) {
-	if (!(BADGE_ORDER as ReadonlyArray<string>).includes(badge)) usage(`unknown badge "${badge}"`);
-}
-if ((command === 'grant' || command === 'revoke') && badges.length === 0) usage('missing badge');
 
 const inContainer = existsSync(`${DATA_DIR}/sidra.sqlite`) || process.env.SIDRA_BADGES_LOCAL === '1';
 
@@ -78,7 +71,18 @@ if (!inContainer) {
 const db = new Database(`${DATA_DIR}/sidra.sqlite`, {create: true});
 db.exec('PRAGMA journal_mode = WAL;');
 db.exec('PRAGMA busy_timeout = 5000;');
+ensureCosmeticsSchema(db);
 const badgeDb = openBadgeDb(db);
+
+if (command === 'badges') {
+	console.log(badgeDb.order().join('\n'));
+	process.exit(0);
+}
+
+for (const badge of badges) {
+	if (!badgeDb.validIds().has(badge)) usage(`unknown badge "${badge}"`);
+}
+if ((command === 'grant' || command === 'revoke') && badges.length === 0) usage('missing badge');
 
 if (command === 'list') {
 	for (const row of badgeDb.all()) {

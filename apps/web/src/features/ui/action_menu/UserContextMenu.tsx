@@ -8,7 +8,6 @@ import {showCloseDMConfirmation} from '@app/features/channel/components/alerts/C
 import {ChangeGroupDMNicknameModal} from '@app/features/channel/components/modals/ChangeGroupDMNicknameModal';
 import Channels from '@app/features/channel/state/Channels';
 import {CLOSE_DM_DESCRIPTOR} from '@app/features/channel/utils/ChannelMessageDescriptors';
-import DeveloperMode from '@app/features/devtools/state/DeveloperMode';
 import {TRANSFER_OWNERSHIP_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
 import Permission from '@app/features/permissions/state/Permission';
@@ -29,7 +28,7 @@ import {
 	MarkChannelAsReadMenuItem,
 } from '@app/features/ui/action_menu/items/ChannelMenuItems';
 import {CopyUserIdMenuItem} from '@app/features/ui/action_menu/items/CopyMenuItems';
-import {DebugUserMenuItem} from '@app/features/ui/action_menu/items/DebugMenuItems';
+import {StaffControlsMenuItem} from '@app/features/ui/action_menu/items/StaffControlsMenuItem';
 import {MuteDMMenuItem} from '@app/features/ui/action_menu/items/DMMenuItems';
 import {InviteToCommunityMenuItem} from '@app/features/ui/action_menu/items/InviteMenuItems';
 import {MentionUserMenuItem} from '@app/features/ui/action_menu/items/MentionUserMenuItem';
@@ -41,8 +40,6 @@ import {
 	UnblockUserMenuItem,
 } from '@app/features/ui/action_menu/items/RelationshipMenuItems';
 import {ReportMessageMenuItem} from '@app/features/ui/action_menu/items/ReportMessageMenuItem';
-import {shouldShowSpammerOverrideMenuItems} from '@app/features/ui/action_menu/items/SpammerOverrideMenuItems';
-import {StaffDeveloperUserControlsMenuItem} from '@app/features/ui/action_menu/items/StaffDeveloperUserControlsMenuItem';
 import {shouldShowStaffUserControlsMenuItems} from '@app/features/ui/action_menu/items/StaffUserControlsMenuItems';
 import {AddNoteMenuItem} from '@app/features/ui/action_menu/items/UserNoteMenuItems';
 import {UserProfileMenuItem} from '@app/features/ui/action_menu/items/UserProfileMenuItem';
@@ -65,7 +62,6 @@ import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 
 import type {User} from '@app/features/user/models/User';
-import UserSettings from '@app/features/user/state/UserSettings';
 import Users from '@app/features/user/state/Users';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import * as VoiceSettingsCommands from '@app/features/voice/commands/VoiceSettingsCommands';
@@ -142,8 +138,6 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = observer(
 		const currentUser = Users.currentUser;
 		const relationship = Relationships.getRelationship(user.id);
 		const relationshipType = relationship?.type;
-		const developerMode = UserSettings.developerMode;
-		const isDeveloper = DeveloperMode.isDeveloper;
 		const currentUserId = Authentication.currentUserId;
 		const isSystemUser = user.system;
 		const restrictUserActions = isSystemUser;
@@ -341,13 +335,6 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = observer(
 		}, [channel, dmPartner, i18n, onClose, user]);
 		const renderAdvancedMenuGroup = (includeChannelId = false) => (
 			<MenuGroup data-flx="ui.action-menu.user-context-menu.render-advanced-menu-group.menu-group">
-				{developerMode && (
-					<DebugUserMenuItem
-						user={user}
-						onClose={onClose}
-						data-flx="ui.action-menu.user-context-menu.render-advanced-menu-group.debug-user-menu-item"
-					/>
-				)}
 				<CopyUserIdMenuItem
 					user={user}
 					onClose={onClose}
@@ -362,21 +349,13 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = observer(
 				)}
 			</MenuGroup>
 		);
-		const renderStaffDeveloperControlsMenuGroup = (restricted: boolean) => {
-			const canShowSpammerOverrideControls =
-				!restricted && !isCurrentUser && shouldShowSpammerOverrideMenuItems({user, developerMode: isDeveloper});
-			if (!canShowStaffUserControls && !canShowSpammerOverrideControls) {
+		const renderStaffControlsMenuGroup = (restricted: boolean) => {
+			if (restricted || !canShowStaffUserControls) {
 				return null;
 			}
 			return (
-				<MenuGroup data-flx="ui.action-menu.user-context-menu.render-staff-developer-controls-menu-group.menu-group">
-					<StaffDeveloperUserControlsMenuItem
-						user={user}
-						showStaffControls={canShowStaffUserControls}
-						showSpammerOverrideControls={canShowSpammerOverrideControls}
-						developerMode={isDeveloper}
-						data-flx="ui.action-menu.user-context-menu.render-staff-developer-controls-menu-group.staff-developer-user-controls-menu-item"
-					/>
+				<MenuGroup data-flx="ui.action-menu.user-context-menu.render-staff-controls-menu-group.menu-group">
+					<StaffControlsMenuItem user={user} />
 				</MenuGroup>
 			);
 		};
@@ -542,7 +521,7 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = observer(
 						</MenuGroup>
 					)}
 					{renderPrivateCallDisplayGroup()}
-					{renderStaffDeveloperControlsMenuGroup(restricted)}
+					{renderStaffControlsMenuGroup(restricted)}
 					{renderAdvancedMenuGroup(privateCallContext !== undefined)}
 				</>
 			);
@@ -705,7 +684,7 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = observer(
 						)}
 					</MenuGroup>
 					{renderReportActions(restricted)}
-					{renderStaffDeveloperControlsMenuGroup(restricted)}
+					{renderStaffControlsMenuGroup(restricted)}
 					{renderAdvancedMenuGroup()}
 				</>
 			);

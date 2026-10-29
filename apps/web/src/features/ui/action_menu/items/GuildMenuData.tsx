@@ -8,7 +8,6 @@ import {CategoryCreateModal} from '@app/features/channel/components/modals/Categ
 import {ChannelCreateModal} from '@app/features/channel/components/modals/ChannelCreateModal';
 import Channels from '@app/features/channel/state/Channels';
 import {DELETE_MY_MESSAGES_DESCRIPTOR} from '@app/features/channel/utils/ChannelMessageDescriptors';
-import {COMMUNITY_RECORD_DESCRIPTOR, RecordDebugModal} from '@app/features/devtools/components/debug/RecordDebugModal';
 
 import {hasForumUnread} from '@app/features/forum/state/ForumReadState';
 import {GuildNotificationSettingsModal} from '@app/features/guild/components/modals/GuildNotificationSettingsModal';
@@ -16,7 +15,6 @@ import {GuildPrivacySettingsModal} from '@app/features/guild/components/modals/G
 import {useDeleteMyMessagesInGuild} from '@app/features/guild/hooks/useDeleteMyMessagesInGuild';
 import {useLeaveGuild} from '@app/features/guild/hooks/useLeaveGuild';
 import type {Guild} from '@app/features/guild/models/Guild';
-import GuildMatureContentAgree from '@app/features/guild/state/GuildMatureContentAgree';
 import {isStockCommunityGuild} from '@app/features/guild/utils/GuildCommunityUtils';
 import {
 	COPY_COMMUNITY_ID_DESCRIPTOR,
@@ -28,7 +26,6 @@ import {
 	MUTE_COMMUNITY_DESCRIPTOR,
 	NOTIFICATION_SETTINGS_DESCRIPTOR,
 	PRIVACY_SETTINGS_DESCRIPTOR,
-	RESET_MATURE_CONTENT_AGREE_STATE_DESCRIPTOR,
 	UNMUTE_COMMUNITY_DESCRIPTOR,
 } from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {InviteModal} from '@app/features/invite/components/modals/InviteModal';
@@ -42,7 +39,6 @@ import {
 	CopyIdIcon,
 	CreateCategoryIcon,
 	CreateChannelIcon,
-	DebugChannelIcon,
 	DeleteIcon,
 	EditProfileIcon,
 	InviteIcon,
@@ -68,19 +64,13 @@ import {
 	getGuildSettingsTabs,
 } from '@app/features/user/components/settings_utils/GuildSettingsConstants';
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
-import UserSettings from '@app/features/user/state/UserSettings';
 import Users from '@app/features/user/state/Users';
 import {getMutedText} from '@app/lib/overlay/OverlayContextMenu';
 import {Permissions} from '@sidra/constants/src/ChannelConstants';
-import {ContentWarningLevel} from '@sidra/constants/src/GuildConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {useMemo} from 'react';
 
-const COMMUNITY_DEBUG_DESCRIPTOR = msg({
-	message: 'Community debug',
-	comment: 'Title of the developer-mode community debug modal.',
-});
 const INVITE_MEMBERS_DESCRIPTOR = msg({
 	message: 'Invite members',
 	comment: 'Action label that opens the invite flow.',
@@ -88,10 +78,6 @@ const INVITE_MEMBERS_DESCRIPTOR = msg({
 const EDIT_COMMUNITY_PROFILE_DESCRIPTOR = msg({
 	message: 'Edit community profile',
 	comment: 'Action that opens the community profile editor for the current member.',
-});
-const DEBUG_COMMUNITY_DESCRIPTOR = msg({
-	message: 'Debug community',
-	comment: 'Developer-mode action that opens the community debug modal.',
 });
 
 interface UseGuildMenuDataOptions {
@@ -131,15 +117,12 @@ export function useGuildMenuData(guild: Guild, options: UseGuildMenuDataOptions)
 		canCreateExpressions ||
 		canBanMembers;
 	const isOwner = guild.isOwner(Authentication.currentUserId);
-	const developerMode = UserSettings.developerMode;
 	const canEditCommunityProfile = Users.getCurrentUser()?.isClaimed() ?? true;
 	const settings = UserGuildSettings.getSettingsForScope(guild.id);
 	const hideMutedChannels = settings?.hide_muted_channels ?? false;
 	const isMuted = settings?.muted ?? false;
 	const muteConfig = settings?.mute_config;
 	const mutedText = getMutedText(isMuted, muteConfig);
-	const hasCurrentGuildMatureContentGate =
-		guild.nsfw || guild.contentWarningLevel === ContentWarningLevel.CONTENT_WARNING;
 	const initialHasGuildUnread = useMemo(
 		() =>
 			Channels.getGuildChannels(guild.id).some((channel) =>
@@ -257,23 +240,6 @@ export function useGuildMenuData(guild: Guild, options: UseGuildMenuDataOptions)
 			},
 			handleCopyGuildId: () => {
 				void TextCopyCommands.copy(i18n, guild.id);
-				onClose();
-			},
-			handleDebugGuild: () => {
-				ModalCommands.pushAfterBottomSheetClose(
-					onClose,
-					modal(() => (
-						<RecordDebugModal
-							label={i18n._(COMMUNITY_RECORD_DESCRIPTOR)}
-							title={i18n._(COMMUNITY_DEBUG_DESCRIPTOR)}
-							record={guild}
-							data-flx="ui.action-menu.items.guild-menu-data.handle-debug-guild.guild-debug-modal"
-						/>
-					)),
-				);
-			},
-			handleResetMatureContentAgreeState: () => {
-				GuildMatureContentAgree.revokeGuild(guild.id);
 				onClose();
 			},
 			handleToggleHideMutedChannels: (checked: boolean) => {
@@ -432,27 +398,6 @@ export function useGuildMenuData(guild: Guild, options: UseGuildMenuDataOptions)
 			});
 		}
 		menuGroups.push({items: dangerActions});
-		if (developerMode) {
-			const debugItems: Array<MenuItemType> = [
-				{
-					icon: (
-						<DebugChannelIcon size={20} data-flx="ui.action-menu.items.guild-menu-data.groups.debug-channel-icon" />
-					),
-					label: i18n._(DEBUG_COMMUNITY_DESCRIPTOR),
-					onClick: handlers.handleDebugGuild,
-				},
-			];
-			if (hasCurrentGuildMatureContentGate && GuildMatureContentAgree.hasAgreedToGuild(guild.id)) {
-				debugItems.push({
-					icon: (
-						<DebugChannelIcon size={20} data-flx="ui.action-menu.items.guild-menu-data.groups.debug-channel-icon--2" />
-					),
-					label: i18n._(RESET_MATURE_CONTENT_AGREE_STATE_DESCRIPTOR),
-					onClick: handlers.handleResetMatureContentAgreeState,
-				});
-			}
-			menuGroups.push({items: debugItems});
-		}
 		const utilityItems: Array<MenuItemType> = [
 			{
 				icon: <CopyIdIcon size={20} data-flx="ui.action-menu.items.guild-menu-data.groups.copy-id-icon" />,
@@ -472,9 +417,7 @@ export function useGuildMenuData(guild: Guild, options: UseGuildMenuDataOptions)
 		guild.id,
 		isMuted,
 		hideMutedChannels,
-		hasCurrentGuildMatureContentGate,
 		isOwner,
-		developerMode,
 		handlers,
 		onClose,
 		onOpenMuteSheet,

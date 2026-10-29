@@ -1,0 +1,73 @@
+.details {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 1.25rem;
+}
+
+.previewSection,
+.uploadTarget {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+
+.sectionLabel {
+	color: var(--text-primary-muted);
+	font-size: 0.875rem;
+	font-weight: 600;
+}
+
+.previewCard {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 0.75rem;
+}
+
+.emojiPreview,
+.dimensionPreview {
+	display: flex;
+	min-width: 0;
+	min-height: 5.5rem;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	padding: 0.75rem;
+	background: var(--background-primary);
+	border: 0.0625rem solid var(--background-modifier-accent);
+	border-radius: var(--radius-md);
+}
+
+.emojiPreview img,
+.dimensionPreview img {
+	width: 2rem;
+	height: 2rem;
+	object-fit: contain;
+}
+
+.dimensionPreview img {
+	width: 3.5rem;
+	height: 3.5rem;
+}
+
+.previewName,
+.guildName {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.guildName {
+	padding: 0.75rem 0.875rem;
+	background: var(--background-primary);
+	border: 0.0625rem solid var(--background-modifier-accent);
+	border-radius: var(--radius-md);
+	font-weight: 500;
+}
+
+.sizeNote {
+	margin-top: auto;
+	color: var(--text-primary-muted);
+	font-size: 0.8125rem;
+}

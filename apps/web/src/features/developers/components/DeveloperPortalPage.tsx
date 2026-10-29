@@ -25,7 +25,6 @@ import ComponentGalleryTab from '@app/features/user/components/modals/tabs/compo
 import EmbedDebuggerTab from '@app/features/user/components/modals/tabs/EmbedDebuggerTab';
 import {SettingsContentKeyProvider} from '@app/features/user/hooks/useSettingsContentKey';
 import {useUnsavedChangesFlash} from '@app/features/user/hooks/useUnsavedChangesFlash';
-import UserSettings from '@app/features/user/state/UserSettings';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {
@@ -35,9 +34,7 @@ import {
 	BookOpenIcon,
 	CaretRightIcon,
 	CodeIcon,
-	PuzzlePieceIcon,
 	SlidersHorizontalIcon,
-	SquaresFourIcon,
 } from '@phosphor-icons/react';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
@@ -123,7 +120,6 @@ function useDetailSectionPills(scrollEl: HTMLElement | null, enabled: boolean, c
 export const DeveloperPortalPage: React.FC<DeveloperPortalPageProps> = observer(({section, appId}) => {
 	const {i18n} = useLingui();
 	const store = ApplicationsTabState;
-	const developerMode = UserSettings.developerMode;
 	const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
 	const {showUnsavedBanner, flashBanner, tabData, checkUnsavedChanges} = useUnsavedChangesFlash(
 		section === 'applications' ? APPLICATIONS_UNSAVED_TAB : section,
@@ -273,28 +269,6 @@ export const DeveloperPortalPage: React.FC<DeveloperPortalPageProps> = observer(
 									controlsId="developer-portal-panel"
 									data-flx="developers.portal.item.options"
 								/>
-								{developerMode && (
-									<SettingsModalSidebarItem
-										icon={PuzzlePieceIcon}
-										label={<Trans>Embed debugger</Trans>}
-										selected={section === 'embed_debugger'}
-										onClick={() => go(DeveloperPortalPaths.EMBED_DEBUGGER)}
-										id="developer-portal-tab-embed-debugger"
-										controlsId="developer-portal-panel"
-										data-flx="developers.portal.item.embed-debugger"
-									/>
-								)}
-								{developerMode && (
-									<SettingsModalSidebarItem
-										icon={SquaresFourIcon}
-										label={<Trans>Component gallery</Trans>}
-										selected={section === 'component_gallery'}
-										onClick={() => go(DeveloperPortalPaths.COMPONENT_GALLERY)}
-										id="developer-portal-tab-component-gallery"
-										controlsId="developer-portal-panel"
-										data-flx="developers.portal.item.component-gallery"
-									/>
-								)}
 							</SettingsModalSidebarCategory>
 							<SettingsModalSidebarCategory data-flx="developers.portal.category.resources">
 								<SettingsModalSidebarCategoryTitle data-flx="developers.portal.category.resources.title">

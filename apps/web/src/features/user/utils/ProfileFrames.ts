@@ -3,11 +3,11 @@
 import type {User} from '@app/features/user/models/User';
 import ProfileFrameStore from '@app/features/user/state/ProfileFrameStore';
 import SidraBadgeStore from '@app/features/user/state/SidraBadgeStore';
+import CosmeticCatalogStore from '@app/features/user/state/CosmeticCatalogStore';
 import {hasPremiumBadge} from '@app/features/user/utils/ProfileEffectIds';
 import {
 	isPremiumProfileFrame,
 	type ProfileFrameChoice,
-	type ProfileFrameId,
 } from '@app/features/user/utils/ProfileFrameIds';
 
 /**
@@ -24,10 +24,10 @@ export {
 	type ProfileFrameId,
 } from '@app/features/user/utils/ProfileFrameIds';
 
-type FrameUser = Pick<User, 'id' | 'isPremium'> & {bot?: boolean; system?: boolean};
+type FrameUser = Pick<User, 'id' | 'isPremium' | 'premiumPerksDisabled'> & {bot?: boolean; system?: boolean};
 
 function hasPremiumFrameAccess(user: FrameUser, profilePremiumType?: number | null): boolean {
-	const isAccountPremium = profilePremiumType == null ? user.isPremium() : profilePremiumType > 0;
+	const isAccountPremium = user.premiumPerksDisabled !== true && (profilePremiumType == null ? user.isPremium() : profilePremiumType > 0);
 	return isAccountPremium || hasPremiumBadge(SidraBadgeStore.getBadges(user.id));
 }
 
@@ -35,11 +35,12 @@ function hasPremiumFrameAccess(user: FrameUser, profilePremiumType?: number | nu
 export function getProfileFrame(
 	user: FrameUser | null | undefined,
 	profilePremiumType?: number | null,
-): ProfileFrameId | null {
+): string | null {
 	if (user == null || user.bot || user.system) return null;
 	const stored = ProfileFrameStore.getChoice(user.id);
 	if (stored == null || stored === 'none') return null;
-	if (isPremiumProfileFrame(stored) && !hasPremiumFrameAccess(user, profilePremiumType)) return null;
+	const catalogItem = CosmeticCatalogStore.getItem('avatar_frame', stored);
+	if ((catalogItem?.premium_required || isPremiumProfileFrame(stored)) && !hasPremiumFrameAccess(user, profilePremiumType)) return null;
 	return stored;
 }
 
@@ -47,7 +48,8 @@ export function getProfileFrame(
 export function getOwnProfileFrameChoice(user: FrameUser): ProfileFrameChoice | undefined {
 	const stored = ProfileFrameStore.getChoice(user.id);
 	if (stored === undefined) return undefined;
-	if (stored != null && stored !== 'none' && isPremiumProfileFrame(stored) && !hasPremiumFrameAccess(user)) {
+	const item = stored != null && stored !== 'none' ? CosmeticCatalogStore.getItem('avatar_frame', stored) : undefined;
+	if (stored != null && stored !== 'none' && (item?.premium_required || isPremiumProfileFrame(stored)) && !hasPremiumFrameAccess(user)) {
 		return 'none';
 	}
 	return stored ?? 'none';

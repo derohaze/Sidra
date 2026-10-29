@@ -108,6 +108,9 @@ const ThemeStudioInner: React.FC<ThemeStudioProps> = observer(
 					case 'studio:focus-popout':
 						window.focus();
 						return;
+					case 'studio:set-section':
+						ThemeStudioState.setSection(message.section);
+						return;
 					case 'themePreference':
 						if (message.snapshot) {
 							Theme.applyPreferenceSnapshot(message.snapshot);

@@ -281,6 +281,7 @@ export function ToggleGrid({
   values,
   onChange,
   optionLabels,
+  optionDescriptions,
   columns = 2,
   maxHeight,
   emptyMessage = "No options are available.",
@@ -290,6 +291,7 @@ export function ToggleGrid({
   values: string[];
   onChange: (next: string[]) => void;
   optionLabels?: Record<string, string>;
+  optionDescriptions?: Record<string, string>;
   columns?: 1 | 2 | 3;
   maxHeight?: string;
   emptyMessage?: string;
@@ -318,8 +320,15 @@ export function ToggleGrid({
               disabled.has(option) && "cursor-not-allowed opacity-60",
             )}
           >
-            <span className="min-w-0 truncate text-[14px] font-medium leading-tight text-foreground">
-              {optionLabels?.[option] ?? humanizeLabel(option)}
+            <span className="min-w-0">
+              <span className="block truncate text-[14px] font-medium leading-tight text-foreground">
+                {optionLabels?.[option] ?? humanizeLabel(option)}
+              </span>
+              {optionDescriptions?.[option] ? (
+                <span className="mt-1 block text-[12px] leading-snug text-muted-foreground">
+                  {optionDescriptions[option]}
+                </span>
+              ) : null}
             </span>
             <Switch
               checked={active}

@@ -38,7 +38,7 @@ export const DISABLED_PROFILE_EFFECT_IDS: ReadonlySet<string> = new Set([
 	'stardust_veil',
 ]);
 /** What can be stored for a user: an effect, or 'none' for an explicit "no effect". */
-export type ProfileEffectChoice = ProfileEffectId | 'none';
+export type ProfileEffectChoice = string | 'none';
 
 /**
  * Effects only premium users (see PREMIUM_BADGE_IDS) may pick. The sidecar enforces this too: keep in sync with
@@ -55,8 +55,8 @@ export const PREMIUM_PROFILE_EFFECT_IDS: ReadonlySet<ProfileEffectId> = new Set<
 /** Holding any of these Sidra badges makes a user premium. */
 export const PREMIUM_BADGE_IDS: ReadonlySet<string> = new Set(['subscriber', 'staff']);
 
-export function isPremiumProfileEffect(id: ProfileEffectId): boolean {
-	return PREMIUM_PROFILE_EFFECT_IDS.has(id);
+export function isPremiumProfileEffect(id: string): boolean {
+	return (PREMIUM_PROFILE_EFFECT_IDS as ReadonlySet<string>).has(id as ProfileEffectId);
 }
 
 export function hasPremiumBadge(badgeIds: ReadonlyArray<string>): boolean {

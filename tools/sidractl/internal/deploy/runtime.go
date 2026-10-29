@@ -24,11 +24,12 @@ type Runtime struct {
 
 // Deployment is everything sidractl needs to address one Compose project.
 type Deployment struct {
-	Dir      string
-	EnvFile  string
-	Compose  string
-	Overlays []string
-	Runtime  Runtime
+	Dir         string
+	EnvFile     string
+	Compose     string
+	ProjectName string
+	Overlays    []string
+	Runtime     Runtime
 }
 
 // DetectRuntime picks a container engine. preferred may be "", "auto",
@@ -111,7 +112,7 @@ func FindDeploymentDir() (string, error) {
 }
 
 // ResolveDeployment validates the directory and builds the execution context.
-func ResolveDeployment(dir, runtimeName string, overlays []string) (Deployment, error) {
+func ResolveDeployment(dir, runtimeName string, overlays []string, projectNames ...string) (Deployment, error) {
 	if dir == "" {
 		found, err := FindDeploymentDir()
 		if err != nil {
@@ -148,12 +149,17 @@ func ResolveDeployment(dir, runtimeName string, overlays []string) (Deployment, 
 	if err != nil {
 		return Deployment{}, err
 	}
+	projectName := ""
+	if len(projectNames) > 0 {
+		projectName = strings.TrimSpace(projectNames[0])
+	}
 	return Deployment{
-		Dir:      absolute,
-		EnvFile:  filepath.Join(absolute, ".env"),
-		Compose:  compose,
-		Overlays: resolvedOverlays,
-		Runtime:  runtime,
+		Dir:         absolute,
+		EnvFile:     filepath.Join(absolute, ".env"),
+		Compose:     compose,
+		ProjectName: projectName,
+		Overlays:    resolvedOverlays,
+		Runtime:     runtime,
 	}, nil
 }
 
@@ -170,6 +176,9 @@ func hasComposeFile(dir string) bool {
 // the env file where the runtime supports --env-file.
 func (d Deployment) Args(command ...string) []string {
 	args := append([]string{}, d.Runtime.Prefix...)
+	if d.ProjectName != "" {
+		args = append(args, "-p", d.ProjectName)
+	}
 	args = append(args, "-f", d.Compose)
 	for _, overlay := range d.Overlays {
 		args = append(args, "-f", overlay)

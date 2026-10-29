@@ -28,9 +28,8 @@ import type {User} from '@app/features/user/models/User';
 import type {CustomStatus} from '@app/features/user/state/CustomStatus';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import type {ProfilePreviewOverrides} from '@app/features/user/utils/ProfileDisplayUtils';
-import {getProfileEffect, type ProfileEffectId} from '@app/features/user/utils/ProfileEffects';
+import {getProfileEffect} from '@app/features/user/utils/ProfileEffects';
 import {getProfileFrame} from '@app/features/user/utils/ProfileFrames';
-import type {ProfileFrameId} from '@app/features/user/utils/ProfileFrameIds';
 import {type BadgeSettings, createMockProfile} from '@app/features/user/utils/ProfileUtils';
 import {YOU_CAN_T_MESSAGE_YOURSELF_DESCRIPTOR} from '@app/features/user/utils/UserMessageDescriptors';
 import type {UserProfile} from '@sidra/schema/src/domains/user/UserResponseSchemas';
@@ -69,9 +68,9 @@ interface ProfilePreviewProps {
 	showPreviewLabel?: boolean;
 	previewCustomStatus?: CustomStatus | null;
 	/** Show this profile effect instead of the user's own (null = none). */
-	previewEffect?: ProfileEffectId | null;
+	previewEffect?: string | null;
 	/** Show this profile frame instead of the user's own (null = no frame). */
-	previewFrame?: ProfileFrameId | null;
+	previewFrame?: string | null;
 	onAvatarClick?: () => void;
 }
 

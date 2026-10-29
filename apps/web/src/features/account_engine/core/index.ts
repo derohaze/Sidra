@@ -2,7 +2,7 @@
 
 import {createEngineCore} from '@app/features/account_engine/core/AccountEngineCore';
 import {SNAPSHOT_SCHEMA_EPOCH} from '@app/features/gateway/snapshot/SnapshotEntities';
-import type {CreateAccountEngineCore} from '@sidra/desktop_ipc/src/AccountEngineCoreContract';
+import type {CreateAccountEngineCore} from '@app/features/account_engine/core/AccountEngineCoreContract';
 
 export const createAccountEngineCore: CreateAccountEngineCore = createEngineCore;
 

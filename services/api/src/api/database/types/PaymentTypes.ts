@@ -3,6 +3,8 @@
 import type {UserID} from '@app/api/BrandedTypes';
 
 export type GiftCodeDurationType = 'days' | 'weeks' | 'months' | 'years';
+export type GiftCodeRedemptionStatus = 'pending' | 'completed';
+export type GiftCodeRedemptionMode = 'lifetime' | 'stripe_trial' | 'premium_until';
 
 export interface GiftCodeRow {
 	code: string;
@@ -18,6 +20,10 @@ export interface GiftCodeRow {
 	checkout_session_id: string | null;
 	revoked_at?: Date | null;
 	premium_reversed_seconds?: number | null;
+	redemption_status?: GiftCodeRedemptionStatus | null;
+	redemption_mode?: GiftCodeRedemptionMode | null;
+	redemption_premium_target_until?: Date | null;
+	redemption_completed_at?: Date | null;
 	version: number;
 }
 
@@ -106,6 +112,10 @@ export const GIFT_CODE_COLUMNS = [
 	'checkout_session_id',
 	'revoked_at',
 	'premium_reversed_seconds',
+	'redemption_status',
+	'redemption_mode',
+	'redemption_premium_target_until',
+	'redemption_completed_at',
 	'version',
 ] as const;
 export const GIFT_CODE_BY_CREATOR_COLUMNS = ['created_by_user_id', 'code'] as const;

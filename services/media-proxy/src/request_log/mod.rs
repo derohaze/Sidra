@@ -19,8 +19,8 @@ use axum::{
     middleware::Next,
     response::Response,
 };
-use sidra_common::attachment_url_signature::is_signature_parameter_name;
 use rand::RngExt;
+use sidra_common::attachment_url_signature::is_signature_parameter_name;
 use stage::{StageTimingSnapshot, StageTimings};
 use std::{future::Future, sync::Arc, time::Instant};
 use tracing::{Instrument, Level, event};

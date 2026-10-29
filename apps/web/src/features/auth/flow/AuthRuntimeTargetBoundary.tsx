@@ -80,7 +80,23 @@ function reduceAuthRuntimeResolution<Runtime>(
 interface WarmAuthRuntime {
 	readonly desktop: boolean;
 	readonly runtime: RuntimeConfigSnapshot | null;
+	readonly initialInput: string | null;
 	readonly resolvedAt: number;
+}
+
+interface DesktopAuthRuntime {
+	readonly snapshot: RuntimeConfigSnapshot | null;
+	readonly initialInput: string | null;
+}
+
+class DesktopAuthRuntimeResolutionError extends Error {
+	constructor(
+		readonly initialInput: string | null,
+		cause: unknown,
+	) {
+		super('Could not discover the default desktop instance', {cause});
+		this.name = 'DesktopAuthRuntimeResolutionError';
+	}
 }
 
 const WARM_AUTH_RUNTIME_MAX_AGE_MS = 60_000;
@@ -150,29 +166,43 @@ async function resolveBrowserAuthRuntime(signal: AbortSignal): Promise<RuntimeCo
 	return resolution.snapshot;
 }
 
-async function resolveDesktopAuthRuntime(signal: AbortSignal): Promise<RuntimeConfigSnapshot | null> {
+async function resolveDesktopAuthRuntime(signal: AbortSignal): Promise<DesktopAuthRuntime> {
 	const api = getElectronAPI()?.desktopRuntimeConfig;
 	if (api === undefined) {
 		throw new DesktopAuthRuntimeUnavailableError();
 	}
-	const initialInput = await api.initialInput();
-	signal.throwIfAborted();
-	if (initialInput === null) {
-		return null;
+	let initialInput: string | null = null;
+	try {
+		initialInput = await api.initialInput();
+		signal.throwIfAborted();
+		if (initialInput === null) {
+			return {snapshot: null, initialInput};
+		}
+		const resolution = await InstanceSnapshotStore.resolve({input: initialInput, signal});
+		return {snapshot: resolution.snapshot, initialInput};
+	} catch (error) {
+		throw new DesktopAuthRuntimeResolutionError(initialInput, error);
 	}
-	const resolution = await InstanceSnapshotStore.resolve({input: initialInput, signal});
-	return resolution.snapshot;
 }
 
 export async function warmAuthRuntimeTarget(signal: AbortSignal): Promise<RuntimeConfigSnapshot | null> {
 	const desktop = isDesktop();
-	const runtime = desktop ? await resolveDesktopAuthRuntime(signal) : await resolveBrowserAuthRuntime(signal);
-	warmAuthRuntime = {desktop, runtime, resolvedAt: Date.now()};
-	return runtime;
+	let snapshot: RuntimeConfigSnapshot | null;
+	let initialInput: string | null = null;
+	if (desktop) {
+		const runtime = await resolveDesktopAuthRuntime(signal);
+		snapshot = runtime.snapshot;
+		initialInput = runtime.initialInput;
+	} else {
+		snapshot = await resolveBrowserAuthRuntime(signal);
+	}
+	warmAuthRuntime = {desktop, runtime: snapshot, initialInput, resolvedAt: Date.now()};
+	return snapshot;
 }
 
-function readWarmDesktopAuthRuntime(): {readonly runtime: RuntimeConfigSnapshot | null} | null {
-	return readWarmAuthRuntime(true);
+function readWarmDesktopAuthRuntime(): {readonly runtime: DesktopAuthRuntime} | null {
+	const warm = readWarmAuthRuntime(true);
+	return warm === null ? null : {runtime: {snapshot: warm.runtime, initialInput: warm.initialInput}};
 }
 
 function readWarmBrowserAuthRuntime(): {readonly runtime: RuntimeConfigSnapshot} | null {
@@ -185,12 +215,14 @@ function readWarmBrowserAuthRuntime(): {readonly runtime: RuntimeConfigSnapshot}
 
 function ResolvedDesktopAuthRuntimeTargetBoundary({
 	snapshot,
+	initialInput,
 	children,
 }: {
 	readonly snapshot: RuntimeConfigSnapshot | null;
+	readonly initialInput: string | null;
 	readonly children: ReactNode;
 }) {
-	const [target] = useState(() => AuthRuntimeTarget.forInstanceSelection(snapshot));
+	const [target] = useState(() => AuthRuntimeTarget.forInstanceSelection(snapshot, initialInput));
 	return (
 		<AuthRuntimeTargetProvider
 			target={target}
@@ -221,6 +253,14 @@ function ResolvedBrowserAuthRuntimeTargetBoundary({
 
 function DesktopAuthRuntimeTargetBoundary({children}: {readonly children: ReactNode}) {
 	const {state, retry} = useAuthRuntimeResolution(resolveDesktopAuthRuntime, readWarmDesktopAuthRuntime);
+	const [choosingInstanceInput, setChoosingInstanceInput] = useState<string | null | undefined>(undefined);
+	if (choosingInstanceInput !== undefined) {
+		return (
+			<ResolvedDesktopAuthRuntimeTargetBoundary snapshot={null} initialInput={choosingInstanceInput}>
+				{children}
+			</ResolvedDesktopAuthRuntimeTargetBoundary>
+		);
+	}
 	if (state.status === AuthRuntimeResolutionStatus.LOADING) {
 		return <AuthShellLoadingState data-flx="auth.flow.auth-runtime-target-boundary.desktop-loading" />;
 	}
@@ -229,13 +269,19 @@ function DesktopAuthRuntimeTargetBoundary({children}: {readonly children: ReactN
 			<AuthRouteLoadError
 				error={state.error}
 				retry={retry}
+				onChooseDifferentInstance={() =>
+					setChoosingInstanceInput(
+						state.error instanceof DesktopAuthRuntimeResolutionError ? state.error.initialInput : null,
+					)
+				}
 				data-flx="auth.flow.auth-runtime-target-boundary.desktop-error"
 			/>
 		);
 	}
 	return (
 		<ResolvedDesktopAuthRuntimeTargetBoundary
-			snapshot={state.runtime}
+			snapshot={state.runtime.snapshot}
+			initialInput={state.runtime.initialInput}
 			data-flx="auth.flow.auth-runtime-target-boundary.desktop-auth-runtime-target-boundary.resolved-desktop-auth-runtime-target-boundary"
 		>
 			{children}

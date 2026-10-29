@@ -57,7 +57,6 @@ const SHOW_MEMBERS_DESCRIPTOR = msg({
 	message: 'Show members',
 	comment: 'Tooltip / aria label on the members-row toggle pill above the voice control bar (currently hidden).',
 });
-
 type LayoutMode = 'grid' | 'focus';
 
 interface VoiceCallLayoutContentProps {
@@ -109,9 +108,7 @@ export const VoiceCallLayoutContent = observer(function VoiceCallLayoutContent({
 	const focusLayoutStyle = useMemo(() => (compact ? COMPACT_FOCUS_STYLE : undefined), [compact]);
 	const focusMainAspectRatio = DEFAULT_FOCUS_MAIN_ASPECT_RATIO;
 	const focusMainStyle = useMemo<FocusMainStyle>(() => {
-		return {
-			'--focus-main-aspect-ratio-value': `${focusMainAspectRatio}`,
-		};
+		return {'--focus-main-aspect-ratio-value': `${focusMainAspectRatio}`};
 	}, [focusMainAspectRatio]);
 	const secondaryFocusTracks = useMemo(() => {
 		if (!focusMainTrack) return carouselTracks;

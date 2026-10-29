@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
-import {GuildJoinGates} from '@sidra/constants/src/AccountConfigConstants';
+import {InteractionTierModes} from '@sidra/constants/src/AccountConfigConstants';
 import {
 	type AccountTier,
 	AccountTiers,
@@ -41,11 +41,11 @@ export function canPerform(
 	const hasEmail = user?.email != null;
 	const result = evaluateTierGate({
 		tier,
-		mode: RuntimeConfig.interactionTier,
+		mode: InteractionTierModes.LEGACY,
 		action,
 		identityMode: RuntimeConfig.accountIdentity,
 		hasEmail,
-		guildJoinGateApplies: RuntimeConfig.guildJoinGate !== GuildJoinGates.OFF,
+		guildJoinGateApplies: false,
 		exemptions: ctx.isGuildOwner ? [TierExemptions.GUILD_OWNER] : [],
 	});
 	if (!result.allowed) return result;

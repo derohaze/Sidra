@@ -42,12 +42,12 @@ export function setCustomThemeCss(css: string | null, target: ThemeTarget): void
 	AccessibilityCommands.update({customThemeCss: css});
 }
 
-export async function setThemeEnabled(id: string, enabled: boolean, target: ThemeTarget): Promise<void> {
-	await ThemeLibrary.setThemeEnabled(id, enabled, target);
+export async function setThemeEnabled(id: string, enabled: boolean): Promise<void> {
+	await ThemeLibrary.setThemeEnabled(id, enabled);
 }
 
-export async function moveEnabledTheme(id: string, offset: -1 | 1, target: ThemeTarget): Promise<void> {
-	await ThemeLibrary.moveEnabledTheme(id, offset, target);
+export async function moveEnabledTheme(id: string, offset: -1 | 1): Promise<void> {
+	await ThemeLibrary.moveEnabledTheme(id, offset);
 }
 
 export function setFollowDesktopTheme(value: boolean): void {

@@ -51,6 +51,8 @@ export const AdminACLs = {
 	GATEWAY_MEMORY_STATS: 'gateway:memory_stats',
 	GATEWAY_RELOAD_ALL: 'gateway:reload_all',
 	GIFT_CODES_GENERATE: 'gift_codes:generate',
+	COSMETIC_CATALOG_VIEW: 'cosmetic_catalog:view',
+	COSMETIC_CATALOG_MANAGE: 'cosmetic_catalog:manage',
 	GUILD_AUDIT_LOG_VIEW: 'guild:audit_log:view',
 	GUILD_BAN_MEMBER: 'guild:ban_member',
 	GUILD_DELETE: 'guild:delete',

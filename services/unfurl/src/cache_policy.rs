@@ -16,12 +16,20 @@ pub fn nsfw_scan_token(nsfw_mode: NsfwMode) -> &'static str {
     }
 }
 
-pub fn provider_capability(has_youtube_key: bool, has_klipy_key: bool) -> &'static str {
-    match (has_youtube_key, has_klipy_key) {
+pub fn provider_capability(
+    has_youtube_key: bool,
+    has_klipy_key: bool,
+    activity_pub_key_id: Option<&str>,
+) -> String {
+    let providers = match (has_youtube_key, has_klipy_key) {
         (true, true) => "youtube+klipy",
         (true, false) => "youtube",
         (false, true) => "klipy",
         (false, false) => "none",
+    };
+    match activity_pub_key_id {
+        Some(key_id) => format!("{providers}+activity-pub:{key_id}"),
+        None => providers.to_owned(),
     }
 }
 
@@ -141,16 +149,25 @@ mod tests {
     #[test]
     fn capability_distinguishes_every_key_combination() {
         let all = [
-            provider_capability(false, false),
-            provider_capability(true, false),
-            provider_capability(false, true),
-            provider_capability(true, true),
+            provider_capability(false, false, None),
+            provider_capability(true, false, None),
+            provider_capability(false, true, None),
+            provider_capability(true, true, None),
         ];
-        let unique: std::collections::HashSet<&str> = all.iter().copied().collect();
-        assert_eq!(unique.len(), all.len());
+        let count = all.len();
+        let unique: std::collections::HashSet<String> = all.iter().cloned().collect();
+        assert_eq!(unique.len(), count);
+        assert_ne!(
+            provider_capability(false, false, None),
+            provider_capability(
+                false,
+                false,
+                Some("https://sidra.example/api/activitypub/actor#main-key")
+            )
+        );
         for capability in all {
             assert_ne!(
-                unfurl_cache_key(URL, NsfwMode::Block, capability),
+                unfurl_cache_key(URL, NsfwMode::Block, &capability),
                 unfurl_cache_key(URL, NsfwMode::Block, "unrelated")
             );
         }

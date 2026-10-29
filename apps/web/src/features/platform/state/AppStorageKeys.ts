@@ -30,6 +30,7 @@ export const AppStorageKey = Object.freeze({
 	THEME_PREBOOT_MIRROR: 'theme',
 	UI_CHANNEL_PINS_POPOUT_SIZE: 'sidra:ui:channel-pins-popout-size',
 	UI_EXPRESSION_PICKER_SIZE: 'sidra:ui:expression-picker-size',
+	UI_EXPRESSION_PICKER_SIZE_V3: 'sidra:ui:expression-picker-size:v3',
 	UI_INBOX_POPOUT_SIZE: 'sidra:ui:inbox-popout-size',
 	UI_SIDEBAR_WIDTH: 'sidra:ui:sidebar-width',
 	VOICE_SETTINGS: 'VoiceSettings',

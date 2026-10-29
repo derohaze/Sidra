@@ -9,6 +9,7 @@ import {
 	StarlitOverlay,
 } from '@app/features/user/components/profile_frames/overlays';
 import {PROFILE_FRAME_IDS, type ProfileFrameId} from '@app/features/user/utils/ProfileFrameIds';
+import CosmeticCatalogStore from '@app/features/user/state/CosmeticCatalogStore';
 import {sidraServiceBaseUrl} from '@app/features/user/utils/SidraService';
 import type {MessageDescriptor} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
@@ -32,6 +33,7 @@ const ASSET_VERSION = 3;
 export interface FramePiece {
 	/** File name in services/profile/frames/<id>/, without `.webp`. */
 	name: string;
+	role?: string;
 	/** 'top': `y` is measured from the card's top edge; 'bottom': from its bottom edge. */
 	anchor: 'top' | 'bottom';
 	/** Position and size in card widths, relative to the card's left edge and the anchor edge (negative = up/left). */
@@ -64,9 +66,9 @@ const VIDEO_FRAME_SPILL = {
 	spillTop: 0.22,
 	spillBottom: 0.06,
 	spillSides: 0.045,
-	innerTop: 0.12,
-	innerBottom: 0.04,
-	innerSides: 0.1,
+	innerTop: 0.04,
+	innerBottom: 0.02,
+	innerSides: 0.02,
 } as const;
 
 const DEFINITIONS: Record<ProfileFrameId, Omit<ProfileFrameDefinition, 'id'>> = {
@@ -194,9 +196,9 @@ export function profileFrameAssetUrl(id: ProfileFrameId, piece: string): string 
 	return `${sidraServiceBaseUrl()}/frame-assets/${id}/${piece}.webp?v=${ASSET_VERSION}`;
 }
 
-const VIDEO_ASSET_VERSION = 1;
+const VIDEO_ASSET_VERSION = 2;
 
-export function profileFrameVideoAssetUrl(id: ProfileFrameId, file: 'loop.webm' | 'loop.mp4' | 'poster.webp'): string {
+export function profileFrameVideoAssetUrl(id: string, file: 'loop.webm' | 'loop.mp4' | 'poster.webp'): string {
 	return `${sidraServiceBaseUrl()}/effect-assets/${id}/${file}?v=${VIDEO_ASSET_VERSION}`;
 }
 
@@ -208,17 +210,45 @@ const OVERLAY_MARGIN = 0.03;
  * bottom edge. Hosts pad by this so popouts are positioned (and kept on screen) with the frame included.
  */
 export function getProfileFrameSpill(
-	id: ProfileFrameId | null | undefined,
+	id: string | null | undefined,
 	cardWidth: number,
 ): {top: number; bottom: number} {
 	if (!id) return {top: 0, bottom: 0};
+	if (!PROFILE_FRAME_IDS.includes(id as ProfileFrameId)) {
+		const item = CosmeticCatalogStore.getItem('avatar_frame', id);
+		if (!item) return {top: 0, bottom: 0};
+		const config = item.renderer_config;
+		const pieces = Array.isArray(config.pieces) ? config.pieces : [];
+		let top = 0;
+		let bottom = 0;
+		for (const value of pieces) {
+			if (!value || typeof value !== 'object') continue;
+			const piece = value as Record<string, unknown>;
+			const y = piece.y;
+			const h = piece.h;
+			if (typeof y !== 'number' || !Number.isFinite(y) || typeof h !== 'number' || !Number.isFinite(h)) continue;
+			if (piece.anchor === 'top') top = Math.max(top, Math.max(0, -y));
+			else if (piece.anchor === 'bottom') bottom = Math.max(bottom, Math.max(0, y + h));
+		}
+		if (item.renderer === 'video_frame') {
+			const spillTop = config.spillTop;
+			const spillBottom = config.spillBottom;
+			if (typeof spillTop === 'number' && spillTop >= 0 && spillTop <= 1) top = Math.max(top, spillTop);
+			if (typeof spillBottom === 'number' && spillBottom >= 0 && spillBottom <= 1) bottom = Math.max(bottom, spillBottom);
+		}
+		return {
+			top: Math.ceil(Math.min(2, top + OVERLAY_MARGIN) * cardWidth),
+			bottom: Math.ceil(Math.min(2, bottom + (bottom > 0 ? OVERLAY_MARGIN : 0)) * cardWidth),
+		};
+	}
+	const frameId = id as ProfileFrameId;
 	let top = 0;
 	let bottom = 0;
-	for (const piece of DEFINITIONS[id].pieces) {
+	for (const piece of DEFINITIONS[frameId].pieces) {
 		if (piece.anchor === 'top') top = Math.max(top, -piece.y);
 		else bottom = Math.max(bottom, piece.y + piece.h);
 	}
-	const video = DEFINITIONS[id].video;
+	const video = DEFINITIONS[frameId].video;
 	if (video) {
 		top = Math.max(top, video.spillTop);
 		bottom = Math.max(bottom, video.spillBottom);

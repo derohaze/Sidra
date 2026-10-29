@@ -16,6 +16,11 @@
 	word-break: break-word;
 	caret-color: var(--text-chat);
 	scrollbar-gutter: stable;
+	text-align: start;
+}
+
+.editable[data-composer-empty] {
+	direction: inherit;
 }
 
 .richInputHost {
@@ -107,6 +112,7 @@
 }
 
 .editable code {
+	direction: ltr;
 	font-family: var(--font-mono, ui-monospace, monospace);
 	font-size: 0.85em;
 	line-height: inherit;
@@ -116,12 +122,14 @@
 	border-radius: 0;
 	background: none;
 	color: var(--text-code);
+	unicode-bidi: isolate;
 	white-space: inherit;
 }
 
 .mentionHost {
 	--markup-inline-icon-baseline-shift: -0.125em;
 	display: inline;
+	unicode-bidi: plaintext;
 	white-space: normal;
 }
 

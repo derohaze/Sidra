@@ -6,10 +6,10 @@ mod router_impl;
 mod shard_impl;
 mod types;
 
-use sidra_svc::config::{Mode, ServiceConfig};
-use sidra_svc::transport::NatsTransport;
 use router_impl::GifsRouter;
 use shard_impl::GifsShard;
+use sidra_svc::config::{Mode, ServiceConfig};
+use sidra_svc::transport::NatsTransport;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {

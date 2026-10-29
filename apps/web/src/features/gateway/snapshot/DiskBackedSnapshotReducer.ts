@@ -2,7 +2,7 @@
 
 import type {ReadyPayload} from '@app/features/gateway/events/GatewayReady';
 import {
-	type InMemorySnapshotStore,
+	type SnapshotStorage,
 	MAX_SNAPSHOT_ACCOUNT_ENTRIES,
 	MAX_SNAPSHOT_EVENT_OPERATIONS,
 	SnapshotCapacityError,
@@ -394,7 +394,7 @@ class WorkingSet {
 		return {missed, needsFull, isEmpty: missed.size === 0 && needsFull.length === 0};
 	}
 
-	loadFaults(store: InMemorySnapshotStore, storageKey: string, faults: CollectedFaults): void {
+	loadFaults(store: SnapshotStorage, storageKey: string, faults: CollectedFaults): void {
 		for (const [entity, keys] of faults.missed) {
 			this.loadFaultRows(store, storageKey, entity, keys);
 		}
@@ -403,7 +403,7 @@ class WorkingSet {
 		}
 	}
 
-	loadAll(store: InMemorySnapshotStore, storageKey: string): void {
+	loadAll(store: SnapshotStorage, storageKey: string): void {
 		if (!store.has(storageKey)) {
 			throw new Error(`Snapshot ${storageKey} is unavailable during full fault recovery`);
 		}
@@ -419,7 +419,7 @@ class WorkingSet {
 	}
 
 	private loadFaultRows(
-		store: InMemorySnapshotStore,
+		store: SnapshotStorage,
 		storageKey: string,
 		entity: HeavyEntity,
 		keys: ReadonlyArray<string>,
@@ -429,7 +429,7 @@ class WorkingSet {
 		}
 	}
 
-	private loadFullEntity(store: InMemorySnapshotStore, storageKey: string, entity: HeavyEntity): void {
+	private loadFullEntity(store: SnapshotStorage, storageKey: string, entity: HeavyEntity): void {
 		this.entities[entity].applyFullLoad(store.entriesByPrefix(storageKey, entity, ''));
 	}
 }
@@ -452,7 +452,7 @@ class SnapshotOperationCollector {
 
 export interface DiskBackedSnapshotReducerOptions {
 	readonly storageKey: string;
-	readonly store: InMemorySnapshotStore;
+	readonly store: SnapshotStorage;
 	readonly writer: SnapshotWriter;
 	readonly onInvalid: (error: Error) => void;
 }
@@ -466,7 +466,7 @@ function snapshotReducerError(error: unknown): Error {
 
 export class DiskBackedSnapshotReducer {
 	private readonly storageKey: string;
-	private readonly store: InMemorySnapshotStore;
+	private readonly store: SnapshotStorage;
 	private readonly writer: SnapshotWriter;
 	private readonly onInvalid: (error: Error) => void;
 	private readonly workingSet = new WorkingSet();

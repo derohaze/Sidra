@@ -9,44 +9,50 @@
 
 ## التشغيل المحلي للتطوير
 
-على Windows ثبّت Node.js وpnpm وDocker Desktop. يشغّل الأمر Docker Desktop إذا لم يكن المحرك يعمل بالفعل. من جذر المشروع:
+أول مرة، من نسخة Windows الحالية شغّل:
 
 ```powershell
-pnpm dev
+pnpm dev:setup
 ```
 
-الأمر يشغّل حاويات بيئة التطوير والبنية، ثم الـAPI والخدمات والـgateway والـproxy وواجهة المنصة وخدمة الأدمن وواجهة React. ينتظر جاهزية الخدمات، يطبع روابطها، ثم يفتح تطبيق Sidra Desktop على Windows. الاعتماديات تُجهّز عند الحاجة وتُعاد الاستفادة منها في التشغيلات التالية؛ أول تشغيل قد يستغرق وقتاً لبناء صورة بيئة التطوير وبناء الخدمات. أبقِ الطرفية مفتوحة وأوقف عمليات التطوير بـ`Ctrl+C`. بيانات PostgreSQL وNATS والبحث محفوظة في Docker volumes.
+ينشئ الإعداد نسخة العمل النشطة في `~/projects/sidra` داخل Debian على WSL2، ويجهز أدواتها وخدماتها المحلية مرة واحدة. اترك `D:\Haze\sidra` كنسخة محفوظة، وافتح نسخة WSL في محررك عبر تكامل WSL حتى يراقب Rspack ملفات Linux مباشرة. تظل البيانات داخل `.sidra/dev`، ويبدأ LiveKit مع تشغيل الواجهة أو الملف الكامل فقط.
+
+في طرفيتين داخل نسخة WSL شغّل:
+
+```sh
+pnpm dev:frontend
+```
+
+```sh
+pnpm dev:admin
+```
+
+منصة SIDRA متاحة على `http://localhost:8088` ولوحة الأدمن React على `http://localhost:3020`. الأمران يعيدان استخدام خدمات backend والبنية الموجودة. التشغيل لا يفتح Docker Desktop ولا يبني نسخة production؛ أول إعداد فقط يثبت الأدوات والاعتماديات.
 
 | الخدمة | العنوان المحلي الافتراضي |
 | --- | --- |
 | المنصة عبر الـproxy | http://localhost:8088 |
-| واجهة الأدمن React | http://localhost:5173 |
-| خدمة الأدمن والجلسات | http://localhost:3020 |
+| واجهة الأدمن React | http://localhost:3020 |
+| خدمة الأدمن والجلسات | http://localhost:3021 (داخلية) |
 | API مباشرة | http://localhost:8080 |
-| واجهة المنصة التطويرية | http://localhost:3000 |
 | gateway | http://localhost:8771 |
 | media proxy | http://localhost:8082 |
 | app proxy | http://localhost:8773 |
 | Mailpit لمعاينة البريد | http://localhost:8088/devmail/ |
 | PostgreSQL / Valkey / NATS | 5432 / 16379 / 4222 |
-| Meilisearch / LiveKit / تخزين S3 المحلي | 7700 / 7880 / 3900 |
+| Meilisearch / LiveKit / تخزين S3 المحلي | 7700 / 7880 / 8333 |
 
-استخدم `localhost` للأدمن حتى تتشارك الواجهة وخدمة الجلسات ملفات الارتباط. المنصة هي الصفحة الرئيسية على 8088؛ لا يتطلب التشغيل صفحة landing.
+استخدم `localhost` للأدمن حتى تتشارك الواجهة وخدمة الجلسات ملفات الارتباط. المنصة هي الصفحة الرئيسية على 8088؛ لا يتطلب التشغيل صفحة landing. `pnpm dev:stop` يوقف عمليات التطبيق ويترك البنية المحلية عاملة، و`pnpm dev:infra:stop` يوقف البنية مع الاحتفاظ بملفاتها.
 
-يمكن تشغيل مكونات بعينها في طرفيات منفصلة، بشرط تشغيل اعتمادياتها أولاً وتجنّب تشغيل نسختين على المنفذ نفسه:
+أوامر التطوير اليومية:
 
 ```powershell
-pnpm dev:infra:start    # إنشاء وتشغيل خدمات البنية
-pnpm dev:infra:status   # حالة خدمات البنية
-pnpm dev:infra:stop     # إيقاف خدمات البنية دون حذف البيانات
-pnpm dev:services       # خدمات Rust
-pnpm dev:api            # API فقط
-pnpm dev:gateway        # gateway واحد
-pnpm dev:proxy          # الـproxy العام
-pnpm dev:platform       # واجهة المنصة وapp proxy
-pnpm dev:admin          # خدمة الأدمن وواجهة React
-pnpm dev worker         # العامل الخلفي
-pnpm dev media push     # خدمة الوسائط والإشعارات
+pnpm dev:backend        # backend وخدماته
+pnpm dev:full           # كل خدمات التطوير، بما فيها LiveKit
+pnpm dev:status         # الحالة والمنافذ والصحة
+pnpm dev:stop           # إيقاف عمليات SIDRA المدارة
+pnpm dev:infra:status   # حالة البنية المحلية
+pnpm dev:infra:stop     # إيقاف البنية المحلية
 ```
 
 ## الخريطة التقنية
@@ -56,7 +62,7 @@ flowchart LR
   subgraph Clients[التطبيقات]
     Web["Web<br/>TypeScript · React"]
     Desktop["Desktop<br/>Electron · واجهة مشتركة مع Web"]
-    Admin["لوحة الإدارة<br/>Rust · Axum · Maud · Tailwind CSS"]
+    Admin["لوحة الإدارة<br/>React · Vite · Rust sessions"]
   end
 
   subgraph Backend[الخلفية]
@@ -96,7 +102,7 @@ flowchart LR
 
 - **الويب:** TypeScript وReact وHTML/CSS، مع Rspack للبناء وMobX لإدارة الحالة.
 - **سطح المكتب:** Electron وTypeScript؛ يعيد استخدام واجهة الويب ويضم وحدات أصلية بـRust.
-- **لوحة الإدارة:** Rust وAxum وMaud، مع Tailwind CSS للتنسيق.
+- **لوحة الإدارة:** React وVite للواجهة، وRust وAxum للجلسات وCSRF وتمرير طلبات API.
 - **موقع التوثيق:** Astro وStarlight وMDX.
 
 ## الخلفية والخدمات

@@ -271,6 +271,7 @@ export function AdminPageFrame({
   actions,
   eyebrow,
   meta,
+  contentClassName,
 }: {
   title: string;
   description?: string;
@@ -278,6 +279,7 @@ export function AdminPageFrame({
   actions?: ReactNode;
   eyebrow?: string;
   meta?: ReactNode;
+  contentClassName?: string;
 }) {
   return (
     <div className="mx-auto w-full max-w-[1560px] space-y-4">
@@ -288,7 +290,7 @@ export function AdminPageFrame({
         eyebrow={eyebrow}
         meta={meta}
       />
-      {children}
+      {contentClassName ? <div className={contentClassName}>{children}</div> : children}
     </div>
   );
 }

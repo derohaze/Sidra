@@ -3,8 +3,8 @@
 use sidra_common::config::{parse_bool, parse_number};
 
 use anyhow::Context as _;
-use sidra_common::secret::SecretString;
 use serde::Deserialize;
+use sidra_common::secret::SecretString;
 use std::net::{IpAddr, SocketAddr};
 
 pub const RPC_AUTH_HEADER: &str = "x-sidra-rpc-auth";
@@ -358,10 +358,7 @@ impl RelayConfig {
                 "SIDRA_PUSH_APNS_APPS",
                 cfg.apns.as_ref().map(|apns| &apns.apps),
             ),
-            (
-                "SIDRA_PUSH_FCM_APPS",
-                cfg.fcm.as_ref().map(|fcm| &fcm.apps),
-            ),
+            ("SIDRA_PUSH_FCM_APPS", cfg.fcm.as_ref().map(|fcm| &fcm.apps)),
         ] {
             anyhow::ensure!(
                 apps.is_none_or(|apps| !apps.is_empty()),
@@ -513,12 +510,7 @@ fn apns_config(env: &Env) -> anyhow::Result<Option<ApnsConfig>> {
 }
 
 fn fcm_config(env: &Env) -> anyhow::Result<Option<FcmConfig>> {
-    if !parse_bool(
-        "SIDRA_PUSH_FCM_ENABLED",
-        env.get("SIDRA_PUSH_FCM_ENABLED"),
-    )?
-    .unwrap_or(false)
-    {
+    if !parse_bool("SIDRA_PUSH_FCM_ENABLED", env.get("SIDRA_PUSH_FCM_ENABLED"))?.unwrap_or(false) {
         return Ok(None);
     }
     let service_account = match env.get("SIDRA_PUSH_FCM_SERVICE_ACCOUNT_JSON_PATH") {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import Accessibility from '@app/features/accessibility/state/Accessibility';
+import {GuildSettingsModal} from '@app/features/app/components/dialogs/LoadableSettingsModals';
 import {useSearchInputAutofocus} from '@app/features/app/hooks/useSearchInputAutofocus';
 import {useShouldAnimate} from '@app/features/app/hooks/useShouldAnimate';
 import styles from '@app/features/channel/components/EmojiPicker.module.css';
@@ -32,6 +33,7 @@ import {
 import Channels from '@app/features/channel/state/Channels';
 import Emoji, {normalizeEmojiSearchQuery} from '@app/features/emoji/state/Emoji';
 import EmojiPickerState from '@app/features/emoji/state/EmojiPicker';
+import GuildEmojiUploadRequest from '@app/features/emoji/state/GuildEmojiUploadRequest';
 import type {FlatEmoji} from '@app/features/emoji/types/EmojiTypes';
 import {
 	ExpressionPickerHeaderContext,
@@ -41,16 +43,21 @@ import {
 	checkEmojiAvailability,
 	shouldShowEmojiPremiumUpsell,
 } from '@app/features/expressions/utils/ExpressionPermissionUtils';
-
+import GuildSettingsModalState from '@app/features/guild/state/GuildSettingsModal';
+import {openFilePicker} from '@app/features/messaging/utils/FilePickerUtils';
 import Permission from '@app/features/permissions/state/Permission';
 import {ComponentBus} from '@app/features/platform/utils/ComponentBus';
 import {usePremiumUpsellData} from '@app/features/premium/hooks/usePremiumUpsellData';
 import {getPremiumProductName, shouldShowPremiumFeatures} from '@app/features/premium/utils/PremiumUtils';
+import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
+import {modal} from '@app/features/ui/commands/ModalCommands';
 import {Scroller, type ScrollerHandle} from '@app/features/ui/components/Scroller';
 import {getAppRemScale} from '@app/features/ui/utils/AppZoomUtils';
 import {msg} from '@lingui/core/macro';
 import {Plural, Trans, useLingui} from '@lingui/react/macro';
 import {SmileySadIcon} from '@phosphor-icons/react';
+import {getAcceptString} from '@sidra/constants/src/AssetFormatPolicy';
+import {Permissions} from '@sidra/constants/src/ChannelConstants';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
@@ -60,7 +67,15 @@ const NO_EMOJIS_MATCH_YOUR_SEARCH_DESCRIPTOR = msg({
 	comment: 'Empty-state text in the channel and chat emoji picker.',
 });
 export const EmojiPicker = observer(
-	({channelId, handleSelect}: {channelId?: string; handleSelect: (emoji: FlatEmoji, shiftKey?: boolean) => void}) => {
+	({
+		channelId,
+		handleSelect,
+		showAddEmoji = false,
+	}: {
+		channelId?: string;
+		handleSelect: (emoji: FlatEmoji, shiftKey?: boolean) => void;
+		showAddEmoji?: boolean;
+	}) => {
 		const PREMIUM_PRODUCT_NAME = getPremiumProductName();
 		const headerContext = useContext(ExpressionPickerHeaderContext);
 		if (!headerContext) {
@@ -78,6 +93,28 @@ export const EmojiPicker = observer(
 		const normalizedSearchTerm = useMemo(() => normalizeEmojiSearchQuery(searchTerm), [searchTerm]);
 		const {i18n} = useLingui();
 		const channel = channelId ? (Channels.getChannel(channelId) ?? null) : null;
+		const guildId = channel?.guildId ?? null;
+		const canAddEmoji = Boolean(showAddEmoji && guildId && Permission.can(Permissions.CREATE_EXPRESSIONS, {guildId}));
+		const handleAddEmoji = useCallback(async () => {
+			if (!guildId) return;
+			const files = await openFilePicker({multiple: false, accept: getAcceptString('emoji')});
+			const file = files[0];
+			if (!file) return;
+			GuildEmojiUploadRequest.requestUpload(guildId, [file]);
+			if (GuildSettingsModalState.navigateToTab(guildId, 'emoji')) return;
+			ModalCommands.push(
+				modal(
+					() => (
+						<GuildSettingsModal
+							guildId={guildId}
+							initialTab="emoji"
+							data-flx="channel.emoji-picker.add-emoji.guild-settings-modal"
+						/>
+					),
+					'guild-settings',
+				),
+			);
+		}, [guildId]);
 		const rowListRef = useRef<HTMLDivElement>(null);
 		const listMetrics = usePickerListMetrics(scrollerRef, rowListRef);
 		const [emojiDataVersion, setEmojiDataVersion] = useState(0);
@@ -223,6 +260,8 @@ export const EmojiPicker = observer(
 						setSearchTerm={setSearchTerm}
 						hoveredEmoji={hoveredEmoji}
 						inputRef={searchInputRef}
+						canAddEmoji={canAddEmoji}
+						onAddEmoji={handleAddEmoji}
 						selectedRow={selectedRow}
 						selectedColumn={selectedColumn}
 						sections={sections}
@@ -315,6 +354,7 @@ export const EmojiPicker = observer(
 					customEmojisByGuildId={customEmojisByGuildId}
 					unicodeEmojisByCategory={unicodeEmojisByCategory}
 					handleCategoryClick={handleCategoryClick}
+					showFavoritesButton={favoriteEmojis.length > 0 && !normalizedSearchTerm}
 					showFrequentlyUsedButton={showFrequentlyUsedButton}
 					data-flx="channel.emoji-picker.emoji-picker-category-list"
 				/>

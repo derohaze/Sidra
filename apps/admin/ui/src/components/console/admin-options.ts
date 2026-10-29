@@ -1,3 +1,10 @@
+import {
+	PremiumFlags,
+	PremiumFlagsDescriptions,
+	UserFlags,
+	UserFlagsDescriptions,
+} from "@sidra/constants/src/UserConstants.ts";
+
 export const GUILD_FEATURE_OPTIONS = [
 	"ANIMATED_ICON", "ANIMATED_BANNER", "AUDIO_BITRATE_128_KBPS", "AUDIO_BITRATE_256_KBPS", "AUDIO_BITRATE_384_KBPS",
 	"BANNER", "CLONE_EMOJI_DISABLED", "CLONE_EMOJI_ENABLED", "CLONE_STICKER_DISABLED", "CLONE_STICKER_ENABLED",
@@ -26,6 +33,13 @@ export const USER_FLAG_LABELS: Record<string, string> = {
 	"1152921504606846976": "Adult age verified", "4611686018427387904": "Limit exempt",
 };
 
+export const USER_FLAG_DESCRIPTIONS: Record<string, string> = Object.fromEntries(
+	Object.entries(UserFlags).map(([name, value]) => [
+		String(value),
+		UserFlagsDescriptions[name as keyof typeof UserFlagsDescriptions],
+	]),
+);
+
 export const USER_FLAGS_ADDABLE = USER_FLAG_VALUES.filter(
 	(value) => !["64", "17179869184", "274877906944", "281474976710656"].includes(value),
 );
@@ -44,3 +58,10 @@ export const PREMIUM_FLAG_OPTIONS = [
 	["128", "Enable premium override"],
 	["256", "Disable premium perks"],
 ] as const;
+
+export const PREMIUM_FLAG_DESCRIPTIONS: Record<string, string> = Object.fromEntries(
+	Object.entries(PremiumFlags).map(([name, value]) => [
+		String(value),
+		PremiumFlagsDescriptions[name as keyof typeof PremiumFlagsDescriptions],
+	]),
+);

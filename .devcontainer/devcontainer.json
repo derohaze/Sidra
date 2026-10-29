@@ -24,7 +24,7 @@
 			"label": "Rspack dev server"
 		},
 		"3020": {
-			"label": "Sidra admin"
+			"label": "Sidra admin React UI"
 		},
 		"8333": {
 			"label": "SeaweedFS S3"

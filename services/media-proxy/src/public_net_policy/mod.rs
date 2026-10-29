@@ -5,9 +5,9 @@ mod resolver;
 #[cfg(test)]
 mod tests;
 
+pub use resolver::{PinnedDnsResolver, is_pinned_dns_failure};
 use sidra_common::public_ip::is_public_ip;
 pub use sidra_common::public_ip::is_valid_public_hostname;
-pub use resolver::{PinnedDnsResolver, is_pinned_dns_failure};
 
 use std::net::IpAddr;
 use thiserror::Error;

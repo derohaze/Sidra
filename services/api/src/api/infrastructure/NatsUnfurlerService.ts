@@ -11,6 +11,7 @@ import {
 import {requestSvcJson} from '@app/api/infrastructure/SvcErrorReply';
 import {Logger} from '@app/api/Logger';
 import {isJsonRecord} from '@app/api/utils/JsonBoundaryUtils';
+import {createPublicKey} from 'node:crypto';
 import {BadGatewayError} from '@sidra/errors/src/domains/core/BadGatewayError';
 import {GatewayTimeoutError} from '@sidra/errors/src/domains/core/GatewayTimeoutError';
 import {ServiceUnavailableError} from '@sidra/errors/src/domains/core/ServiceUnavailableError';
@@ -25,6 +26,8 @@ const NATS_UNFURL_CACHE_ONLY_TIMEOUT_MS = 1000;
 const NATS_VERIFY_DOMAIN_TIMEOUT_MS = 8000;
 const NATS_FETCH_TIMEOUT_MS = 6000;
 const NATS_RESOLVE_TXT_TIMEOUT_MS = 4000;
+const NATS_ACTIVITY_PUB_KEY_TIMEOUT_MS = 2000;
+const ACTIVITY_PUB_KEY_CACHE_TTL_MS = 5 * 60 * 1000;
 
 interface NatsUnfurlRequest {
 	op: 'Unfurl';
@@ -34,6 +37,7 @@ interface NatsUnfurlRequest {
 	cache_only: boolean;
 	youtube_api_key: string | null;
 	klipy_api_key: string | null;
+	activity_pub_key_id: string | null;
 }
 
 interface NatsUnfurlInnerResult {
@@ -120,6 +124,15 @@ function isNatsTxtResponse(value: unknown): value is NatsTxtResponse {
 	return false;
 }
 
+type NatsActivityPubKeyResponse = {ActivityPubKey: string | null} | {Failed: {message: string}};
+
+function isNatsActivityPubKeyResponse(value: unknown): value is NatsActivityPubKeyResponse {
+	if (!isJsonRecord(value)) return false;
+	if ('ActivityPubKey' in value) return value.ActivityPubKey === null || typeof value.ActivityPubKey === 'string';
+	if ('Failed' in value) return isJsonRecord(value.Failed) && typeof value.Failed.message === 'string';
+	return false;
+}
+
 function mapUnfurlTransportError(error: unknown): Error {
 	if (error instanceof SidraError) {
 		return error;
@@ -135,11 +148,13 @@ function mapUnfurlTransportError(error: unknown): Error {
 
 export class NatsUnfurlerService extends IUnfurlerService {
 	private readonly connectionManager: INatsConnectionManager;
+	private activityPubKeyCache: {pem: string | null; expiresAt: number} | null = null;
 
 	constructor(
 		connectionManager: INatsConnectionManager,
 		private readonly resolveYoutubeApiKey: (() => Promise<string | null>) | null = null,
 		private readonly resolveKlipyApiKey: (() => Promise<string | null>) | null = null,
+		private readonly activityPubPublicEndpoint: string | null = null,
 	) {
 		super();
 		this.connectionManager = connectionManager;
@@ -159,6 +174,9 @@ export class NatsUnfurlerService extends IUnfurlerService {
 				cache_only: options.cacheOnly === true,
 				youtube_api_key: this.resolveYoutubeApiKey ? await this.resolveYoutubeApiKey() : null,
 				klipy_api_key: this.resolveKlipyApiKey ? await this.resolveKlipyApiKey() : null,
+				activity_pub_key_id: this.activityPubPublicEndpoint
+					? `${this.activityPubPublicEndpoint.replace(/\/+$/u, '')}/activitypub/actor#main-key`
+					: null,
 			};
 			const response = await requestSvcJson(this.connectionManager, NATS_UNFURL_SUBJECT, request, {
 				timeoutMs: options.cacheOnly === true ? NATS_UNFURL_CACHE_ONLY_TIMEOUT_MS : NATS_UNFURL_TIMEOUT_MS,
@@ -239,4 +257,34 @@ export class NatsUnfurlerService extends IUnfurlerService {
 		if ('Txt' in response) return response.Txt;
 		throw new BadGatewayError({message: `[nats-unfurl] TXT lookup failed: ${response.Failed.message}`});
 	}
+
+	async activityPubPublicKey(): Promise<string | null> {
+		const cached = this.activityPubKeyCache;
+		if (cached !== null && cached.expiresAt > Date.now()) return cached.pem;
+		const response = await requestSvcJson(
+			this.connectionManager,
+			NATS_UNFURL_SUBJECT,
+			{op: 'ActivityPubKey'},
+			{
+				timeoutMs: NATS_ACTIVITY_PUB_KEY_TIMEOUT_MS,
+				guard: isNatsActivityPubKeyResponse,
+				service: 'nats-unfurl',
+				invalidPayloadError: () => new BadGatewayError({message: '[nats-unfurl] invalid response payload'}),
+			},
+		).catch((error: unknown) => {
+			throw mapUnfurlTransportError(error);
+		});
+		if ('Failed' in response) {
+			throw new BadGatewayError({message: `[nats-unfurl] service error: ${response.Failed.message}`});
+		}
+		const pem = response.ActivityPubKey === null ? null : activityPubPublicKeyPem(response.ActivityPubKey);
+		this.activityPubKeyCache = {pem, expiresAt: Date.now() + ACTIVITY_PUB_KEY_CACHE_TTL_MS};
+		return pem;
+	}
+}
+
+function activityPubPublicKeyPem(pkcs1Base64: string): string {
+	return createPublicKey({key: Buffer.from(pkcs1Base64, 'base64'), format: 'der', type: 'pkcs1'})
+		.export({type: 'spki', format: 'pem'})
+		.toString();
 }

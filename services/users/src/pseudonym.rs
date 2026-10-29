@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-use sidra_svc::config::optional_env;
 use hmac::{KeyInit, Mac};
+use sidra_svc::config::optional_env;
 use std::sync::{LazyLock, OnceLock};
 
 type HmacSha256 = hmac::Hmac<sha2::Sha256>;

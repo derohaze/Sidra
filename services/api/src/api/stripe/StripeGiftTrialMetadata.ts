@@ -44,6 +44,10 @@ export function getGiftTrialSeconds(subscription: Stripe.Subscription, giftCode:
 	return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
 }
 
+export function hasGiftTrialExtension(subscription: Stripe.Subscription, giftCode: string): boolean {
+	return getGiftTrialSeconds(subscription, giftCode) !== null;
+}
+
 export function getGiftTrialPaidUntil(subscription: Stripe.Subscription, nowMs: number): Date | null {
 	if (!isGiftTrialRunning(subscription, nowMs)) {
 		return null;

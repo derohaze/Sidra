@@ -134,6 +134,7 @@ export const DiscoveryGuildCard = observer(function DiscoveryGuildCard({
 							</span>
 							<GuildBadge
 								features={nameBadgeFeatures}
+								guildId={guild.id}
 								tooltipPosition="bottom"
 								data-flx="discovery.discovery.discovery-guild-card.guild-badge"
 							/>

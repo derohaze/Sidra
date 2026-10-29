@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 
 const uiRoot = fileURLToPath(new URL(".", import.meta.url));
-const adminTarget = process.env.SIDRA_ADMIN_UI_TARGET ?? "http://localhost:3020";
+const adminTarget = process.env.SIDRA_ADMIN_UI_TARGET ?? "http://localhost:3021";
+const adminUiPort = Number(process.env.SIDRA_ADMIN_UI_PORT) || 3020;
 const runtimeConfigPattern = /<script id="sidra-admin-runtime-config" type="application\/json">([\s\S]*?)<\/script>/;
 
 function adminSessionGate(): Plugin {
@@ -86,8 +87,8 @@ export default defineConfig(({ command }) => ({
     emptyOutDir: true,
   },
   server: {
-    host: process.env.SIDRA_ADMIN_UI_HOST ?? "0.0.0.0",
-    port: 5173,
+    host: process.env.SIDRA_ADMIN_UI_HOST ?? "127.0.0.1",
+    port: adminUiPort,
     strictPort: true,
     proxy: {
       "/api/admin": { target: adminTarget, changeOrigin: false },
