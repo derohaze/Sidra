@@ -904,6 +904,7 @@ services:
       SIDRA_SVC_MODE: shard
       SIDRA_SVC_SHARD_ID: "0"
       SIDRA_MEDIA_PROXY_ENDPOINT: http://media-proxy:8080
+      SIDRA_ACTIVITY_PUB_PRIVATE_KEY_BASE64: ${SIDRA_ACTIVITY_PUB_PRIVATE_KEY_BASE64:-}
     healthcheck: *sidra-svc-healthcheck
     depends_on:
       nats: {condition: service_healthy}

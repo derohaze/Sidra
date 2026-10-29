@@ -86,7 +86,7 @@ export type AuthLoginFlowAction =
 	| {type: 'backFromBrowser'}
 	| {type: 'setError'; error: string | null};
 
-function reduceAuthLoginFlow(state: AuthLoginFlowState, action: AuthLoginFlowAction): AuthLoginFlowState {
+export function reduceAuthLoginFlow(state: AuthLoginFlowState, action: AuthLoginFlowAction): AuthLoginFlowState {
 	switch (action.type) {
 		case 'syncFromProps': {
 			const {sync} = action;

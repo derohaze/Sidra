@@ -28,6 +28,7 @@ import {
 } from '@app/features/app/utils/AccountIdentityFeatures';
 import {discoveryEnabledOf, isDiscoveryAvailable} from '@app/features/app/utils/DiscoveryFeatures';
 import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
+import {IS_DEV} from '@app/features/platform/types/Env';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {getElectronAPI} from '@app/features/ui/utils/NativeUtils';
 import {
@@ -868,6 +869,9 @@ class RuntimeConfig {
 	}
 
 	requiresSelfHostedSetup(): boolean {
+		if (IS_DEV) {
+			return false;
+		}
 		if (getElectronAPI() != null) {
 			return false;
 		}

@@ -7,6 +7,35 @@
 	padding-bottom: 1rem;
 }
 
+.contentWithSidePanel {
+	padding-bottom: 0;
+}
+
+.splitContent {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(16rem, 19rem);
+	min-height: 30rem;
+}
+
+.editorMain {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	min-width: 0;
+	padding: 1rem;
+}
+
+.sidePanel {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	min-width: 0;
+	padding: 1.25rem;
+	background-color: var(--background-secondary);
+	border-inline-start: 0.0625rem solid var(--background-modifier-accent);
+	border-radius: 0 1rem 1rem 0;
+}
+
 .description {
 	color: var(--text-primary-muted);
 	font-size: 0.875rem;
@@ -23,6 +52,10 @@
 	overflow: hidden;
 	border-radius: var(--radius-sm);
 	background-color: var(--background-primary);
+}
+
+.cropperContainerRounded {
+	border-radius: 1rem;
 }
 
 @media screen and (max-height: 800px) {
@@ -181,6 +214,16 @@
 }
 
 @media screen and (max-width: 640px) {
+	.splitContent {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.sidePanel {
+		border-inline-start: 0;
+		border-top: 0.0625rem solid var(--background-modifier-accent);
+		border-radius: 0 0 1rem 1rem;
+	}
+
 	.controlsContainer {
 		flex-direction: column;
 		align-items: stretch;

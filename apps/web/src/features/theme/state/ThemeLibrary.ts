@@ -579,6 +579,20 @@ class ThemeLibrary {
 		});
 	}
 
+	async moveEnabledTheme(id: string, offset: -1 | 1): Promise<void> {
+		const currentIndex = this.enabledThemeIds.indexOf(id);
+		const targetIndex = currentIndex + offset;
+		if (currentIndex < 0 || targetIndex < 0 || targetIndex >= this.enabledThemeIds.length) return;
+		await this.mutate(async () => {
+			const next = this.enabledThemeIds.slice();
+			[next[currentIndex], next[targetIndex]] = [next[targetIndex]!, next[currentIndex]!];
+			await setEnabledThemeIds(next);
+			runInAction(() => {
+				this.enabledThemeIds = next;
+			});
+		});
+	}
+
 	async uploadAssets(files: ReadonlyArray<File>): Promise<Array<ThemeLibraryAsset>> {
 		return await this.mutate(async () => {
 			const assets: Array<ThemeLibraryAsset> = [];

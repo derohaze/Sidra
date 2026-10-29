@@ -5,6 +5,11 @@
 	align-items: center;
 }
 
+.customBadge {
+	flex-shrink: 0;
+	object-fit: contain;
+}
+
 .badge {
 	flex-shrink: 0;
 	--guild-badge-seal: var(--brand-primary-fill);

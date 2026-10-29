@@ -9,7 +9,7 @@ import {
 	upsertOne,
 } from '@app/api/database/CassandraQueryExecution';
 import {Db} from '@app/api/database/CassandraTypes';
-import type {GiftCodeRow} from '@app/api/database/types/PaymentTypes';
+import type {GiftCodeRedemptionMode, GiftCodeRow} from '@app/api/database/types/PaymentTypes';
 import {GiftCode, mapGiftCodeDurationToMonths, mapGiftDurationMonthsToFields} from '@app/api/models/GiftCode';
 import {GiftCodes, GiftCodesByCreator, GiftCodesByPaymentIntent, GiftCodesByRedeemer} from '@app/api/Tables';
 
@@ -55,6 +55,10 @@ function normaliseGiftCodeRowForWrite(data: GiftCodeRow): GiftCodeRow {
 		duration_months: durationMonths,
 		revoked_at: data.revoked_at ?? null,
 		premium_reversed_seconds: data.premium_reversed_seconds ?? null,
+		redemption_status: data.redemption_status ?? null,
+		redemption_mode: data.redemption_mode ?? null,
+		redemption_premium_target_until: data.redemption_premium_target_until ?? null,
+		redemption_completed_at: data.redemption_completed_at ?? null,
 	};
 }
 
@@ -146,22 +150,93 @@ export class GiftCodeRepository {
 		return gifts;
 	}
 
-	async redeemGiftCode(code: string, userId: UserID): Promise<void> {
-		await upsertOne(
-			GiftCodes.patchByPk(
-				{code},
-				{
-					redeemed_by_user_id: Db.set(userId),
-					redeemed_at: Db.set(new Date()),
-				},
-			),
-		);
+	async redeemGiftCode(code: string, userId: UserID): Promise<boolean> {
+		const giftCode = await this.findGiftCode(code);
+		if (!giftCode) return false;
+		const claimed = giftCode.redeemedByUserId === null
+			? await executeConditional(
+					GiftCodes.conditionalPatchByPk(
+						{code},
+						{
+							redeemed_by_user_id: Db.set(userId),
+							redeemed_at: Db.set(new Date()),
+							redemption_status: Db.set('pending'),
+							version: Db.set(giftCode.version + 1),
+						},
+						{version: giftCode.version},
+					),
+				)
+			: false;
+		const currentGift = claimed ? null : await this.findGiftCode(code);
+		if (
+			!claimed &&
+			(currentGift?.redeemedByUserId !== userId || currentGift.redemptionStatus !== 'pending')
+		) {
+			return false;
+		}
 		await upsertOne(
 			GiftCodesByRedeemer.upsertAll({
 				redeemed_by_user_id: userId,
 				code,
 			}),
 		);
+		return true;
+	}
+
+	async prepareGiftCodeRedemption(
+		code: string,
+		userId: UserID,
+		mode: GiftCodeRedemptionMode,
+		targetUntil: Date | null,
+	): Promise<boolean> {
+		const currentGift = await this.findGiftCode(code);
+		if (currentGift?.redeemedByUserId !== userId || currentGift.redemptionStatus !== 'pending') return false;
+		if (currentGift.redemptionMode !== null) {
+			return (
+				currentGift.redemptionMode === mode &&
+				currentGift.redemptionPremiumTargetUntil?.getTime() === targetUntil?.getTime()
+			);
+		}
+		const prepared = await executeConditional(
+			GiftCodes.conditionalPatchByPk(
+				{code},
+				{
+					redemption_mode: Db.set(mode),
+					redemption_premium_target_until: Db.set(targetUntil),
+					version: Db.set(currentGift.version + 1),
+				},
+				{version: currentGift.version},
+			),
+		);
+		if (prepared) return true;
+		const giftCode = await this.findGiftCode(code);
+		return (
+			giftCode?.redeemedByUserId === userId &&
+			giftCode.redemptionStatus === 'pending' &&
+			giftCode.redemptionMode === mode &&
+			giftCode.redemptionPremiumTargetUntil?.getTime() === targetUntil?.getTime()
+		);
+	}
+
+	async completeGiftCodeRedemption(code: string, userId: UserID): Promise<boolean> {
+		const currentGift = await this.findGiftCode(code);
+		if (currentGift?.redeemedByUserId !== userId) return false;
+		if (currentGift.redemptionStatus === 'completed') return true;
+		if (currentGift.redemptionStatus !== 'pending') return false;
+		const completed = await executeConditional(
+			GiftCodes.conditionalPatchByPk(
+				{code},
+				{
+					redemption_status: Db.set('completed'),
+					redemption_completed_at: Db.set(new Date()),
+					version: Db.set(currentGift.version + 1),
+				},
+				{version: currentGift.version},
+			),
+		);
+		if (completed) return true;
+		const giftCode = await this.findGiftCode(code);
+		return giftCode?.redeemedByUserId === userId && giftCode.redemptionStatus === 'completed';
 	}
 
 	async unredeemGiftCode(code: string, userId: UserID): Promise<void> {

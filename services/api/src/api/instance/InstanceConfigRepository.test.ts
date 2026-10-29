@@ -387,6 +387,17 @@ describe("InstanceConfigRepository", () => {
 		expect(policy.premium_mode).toBe("everyone");
 	});
 
+	it("defaults Personal Notes to the inverse of the direct-message disable policy", async () => {
+		setCassandraQueryExecutorForTesting(new InMemoryCassandraQueryExecutor());
+		const repository = createRepository(new MockKVProvider());
+
+		await repository.setConfig(INSTANCE_POLICY_CONFIG_KEY, JSON.stringify({ direct_messages_disabled: true }));
+		expect((await repository.getInstancePolicyConfig()).personal_notes_enabled).toBe(false);
+
+		await repository.setConfig(INSTANCE_POLICY_CONFIG_KEY, JSON.stringify({ direct_messages_disabled: false }));
+		expect((await repository.getInstancePolicyConfig()).personal_notes_enabled).toBe(true);
+	});
+
 	it("publishes friend-request policy independently from direct messages", async () => {
 		const executor = new InMemoryCassandraQueryExecutor();
 		setCassandraQueryExecutorForTesting(executor);

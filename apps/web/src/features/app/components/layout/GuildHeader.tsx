@@ -154,6 +154,7 @@ export const GuildHeader = observer(({guild, banner}: {guild: Guild; banner: Gui
 						<>
 							<GuildBadge
 								features={guild.features}
+								guildId={guild.id}
 								variant={onBanner ? 'banner' : 'default'}
 								tooltipPosition="bottom"
 								data-flx="app.guild-header.guild-badge"

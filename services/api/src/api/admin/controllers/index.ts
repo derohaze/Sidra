@@ -8,6 +8,7 @@ import {AuditLogAdminController} from '@app/api/admin/controllers/AuditLogAdminC
 import {BanAdminController} from '@app/api/admin/controllers/BanAdminController';
 import {BulkAdminController} from '@app/api/admin/controllers/BulkAdminController';
 import {CodesAdminController} from '@app/api/admin/controllers/CodesAdminController';
+import {CosmeticAdminController} from '@app/api/admin/controllers/CosmeticAdminController';
 import {DiscoveryAdminController} from '@app/api/admin/controllers/DiscoveryAdminController';
 import {EnforcementAdminController} from '@app/api/admin/controllers/EnforcementAdminController';
 import {GatewayAdminController} from '@app/api/admin/controllers/GatewayAdminController';
@@ -32,6 +33,7 @@ export function registerAdminControllers(app: HonoApp) {
 	EnforcementAdminController(app);
 	StoreBillingAdminController(app);
 	CodesAdminController(app);
+	CosmeticAdminController(app);
 	GuildAdminController(app);
 	ThreadAdminController(app);
 	AssetAdminController(app);

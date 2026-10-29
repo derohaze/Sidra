@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {createTestAccount} from '@app/api/auth/tests/AuthTestUtils';
-import {createGuild, getChannel, sendChannelMessage} from '@app/api/channel/tests/ChannelTestUtils';
+import {createGuild, getChannel, sendChannelMessage, setupTestGuildWithMembers} from '@app/api/channel/tests/ChannelTestUtils';
 import {createEmoji, getGifDataUrl, getPngDataUrl} from '@app/api/emoji/tests/EmojiTestUtils';
 import {type ApiTestHarness, createApiTestHarness} from '@app/api/test/ApiTestHarness';
+import {HTTP_STATUS} from '@app/api/test/TestConstants';
+import {createBuilder} from '@app/api/test/TestRequestBuilder';
 import {afterAll, beforeAll, beforeEach, describe, expect, it} from 'vitest';
 
 describe('Message custom emoji sanitization', () => {
@@ -51,5 +53,20 @@ describe('Message custom emoji sanitization', () => {
 		const content = `External <:${externalEmoji.name}:${externalEmoji.id}>`;
 		const message = await sendChannelMessage(harness, account.token, destinationChannel.id, content);
 		expect(message.content).toBe('External :external_emoji:');
+	});
+	it('allows a member to react with a custom emoji from the same guild', async () => {
+		const {owner, members, systemChannel, guild} = await setupTestGuildWithMembers(harness, 1);
+		const member = members[0]!;
+		const emoji = await createEmoji(harness, owner.token, guild.id, {
+			name: 'guild_reaction',
+			image: getPngDataUrl(),
+		});
+		const message = await sendChannelMessage(harness, owner.token, systemChannel.id, 'react with the guild emoji');
+
+		await createBuilder(harness, member.token)
+			.put(`/channels/${systemChannel.id}/messages/${message.id}/reactions/${encodeURIComponent(`${emoji.name}:${emoji.id}`)}/@me`)
+			.body(null)
+			.expect(HTTP_STATUS.NO_CONTENT)
+			.execute();
 	});
 });

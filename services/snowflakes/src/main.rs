@@ -5,9 +5,9 @@ mod router_impl;
 mod shard_impl;
 mod types;
 
+use shard_impl::SnowflakesShard;
 use sidra_svc::config::{Mode, ServiceConfig};
 use sidra_svc::transport::NatsTransport;
-use shard_impl::SnowflakesShard;
 use types::SERVICE_NAME;
 
 #[tokio::main]

@@ -4,6 +4,7 @@
 
 import type {Database} from 'bun:sqlite';
 import {SIDRA_BADGE_IDS} from '../../../packages/constants/src/SidraBadgeConstants';
+import {catalogBadgeOrder} from './cosmetics-db';
 
 /** Canonical order shared with the client and badge artwork catalog. */
 export const BADGE_ORDER = SIDRA_BADGE_IDS;
@@ -29,32 +30,51 @@ export function openBadgeDb(db: Database) {
 		'INSERT INTO known_users (user_id, username, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT(user_id) DO UPDATE SET username = ?2, updated_at = ?3',
 	);
 	const byName = db.prepare('SELECT user_id FROM known_users WHERE lower(username) = lower(?1)');
+	const activeIds = () => catalogBadgeOrder(db);
+	const sortCatalogBadges = (ids: Iterable<string>) => {
+		const order = activeIds();
+		const rank = new Map(order.map((id, index) => [id, index]));
+		return [...new Set(ids)].filter((id) => rank.has(id)).sort((a, b) => rank.get(a)! - rank.get(b)!);
+	};
 
 	return {
 		/** userId → badge ids (display order); users without badges are left out. */
 		lookup(userIds: ReadonlyArray<string>): Record<string, Array<string>> {
 			if (userIds.length === 0) return {};
 			const rows = db
-				.query(`SELECT user_id, badge_id FROM user_badges WHERE user_id IN (${userIds.map(() => '?').join(',')})`)
-				.all(...userIds) as Array<{user_id: string; badge_id: string}>;
+				.query(`
+					SELECT user_id, badge_id FROM user_badges WHERE user_id IN (${userIds.map(() => '?').join(',')})
+					UNION
+					SELECT a.user_id, c.id AS badge_id FROM cosmetic_user_assignments a
+					JOIN cosmetic_catalog c ON c.internal_id = a.cosmetic_internal_id
+					WHERE a.user_id IN (${userIds.map(() => '?').join(',')}) AND a.revoked_at IS NULL AND c.kind = 'badge'
+				`)
+				.all(...userIds, ...userIds) as Array<{user_id: string; badge_id: string}>;
 			const grouped: Record<string, Array<string>> = {};
 			for (const row of rows) (grouped[row.user_id] ??= []).push(row.badge_id);
-			for (const id of Object.keys(grouped)) grouped[id] = sortBadges(grouped[id]);
+			for (const id of Object.keys(grouped)) grouped[id] = sortCatalogBadges(grouped[id]);
 			return grouped;
 		},
 		grant(userId: string, badgeId: string): void {
-			insert.run(userId, badgeId, Date.now());
+			const now = Date.now();
+			insert.run(userId, badgeId, now);
+			db.query(`INSERT INTO cosmetic_user_assignments (cosmetic_internal_id, user_id, assigned_at, source)
+				SELECT c.internal_id, ?, ?, 'legacy' FROM cosmetic_catalog c WHERE c.kind = 'badge' AND c.id = ?
+				AND NOT EXISTS (SELECT 1 FROM cosmetic_user_assignments a WHERE a.cosmetic_internal_id = c.internal_id AND a.user_id = ? AND a.revoked_at IS NULL)`)
+				.run(userId, now, badgeId, userId);
 		},
 		revoke(userId: string, badgeId: string): void {
 			remove.run(userId, badgeId);
+			db.query(`UPDATE cosmetic_user_assignments SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL
+				AND cosmetic_internal_id IN (SELECT internal_id FROM cosmetic_catalog WHERE kind = 'badge' AND id = ?)`).run(Date.now(), userId, badgeId);
 		},
 		/** Replace a user's whole badge set (keeps the original grant time of badges they already had). */
 		set(userId: string, badgeIds: ReadonlyArray<string>): void {
 			const wanted = new Set(badgeIds);
 			db.transaction(() => {
 				const current = (this.lookup([userId])[userId] ?? []) as Array<string>;
-				for (const id of current) if (!wanted.has(id)) remove.run(userId, id);
-				for (const id of wanted) insert.run(userId, id, Date.now());
+				for (const id of current) if (!wanted.has(id)) this.revoke(userId, id);
+				for (const id of wanted) this.grant(userId, id);
 			})();
 		},
 		rememberName(userId: string, username: string): void {
@@ -69,6 +89,12 @@ export function openBadgeDb(db: Database) {
 				badge_id: string;
 				granted_at: number;
 			}>;
+		},
+		validIds(): ReadonlySet<string> {
+			return new Set(activeIds());
+		},
+		order(): Array<string> {
+			return activeIds();
 		},
 	};
 }

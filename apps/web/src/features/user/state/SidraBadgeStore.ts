@@ -40,7 +40,7 @@ class SidraBadgeStore {
 	constructor() {
 		makeAutoObservable<
 			SidraBadgeStore,
-			'badges' | 'fetchedAt' | 'pending' | 'inFlight' | 'timer' | 'canManageFor'
+			'badges' | 'resolvedUsers' | 'fetchedAt' | 'pending' | 'inFlight' | 'timer' | 'canManageFor'
 		>(
 			this,
 			{
@@ -112,7 +112,7 @@ class SidraBadgeStore {
 				if (!result) continue;
 				const raw = result[id];
 				const next = Array.isArray(raw)
-					? sortSidraBadgeIds(raw.filter((v): v is string => typeof v === 'string'))
+					? [...new Set(raw.filter((v): v is string => typeof v === 'string'))]
 					: [];
 				const prev = this.badges.get(id);
 				if (!prev || prev.length !== next.length || prev.some((v, i) => v !== next[i])) {

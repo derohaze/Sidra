@@ -6,7 +6,6 @@ import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import Authentication from '@app/features/auth/state/Authentication';
 import Channels from '@app/features/channel/state/Channels';
 import * as VoiceStateCommands from '@app/features/devtools/commands/VoiceStateCommands';
-import {RecordDebugModal, USER_RECORD_DESCRIPTOR} from '@app/features/devtools/components/debug/RecordDebugModal';
 import type {VoiceState} from '@app/features/gateway/types/GatewayVoiceTypes';
 import {useGuildMemberModerationCapabilities} from '@app/features/guild/utils/GuildModerationCapabilityUtils';
 import {
@@ -14,12 +13,10 @@ import {
 	CHANGE_FRIEND_NICKNAME_DESCRIPTOR,
 	CHANGE_NICKNAME_DESCRIPTOR,
 	COPY_USER_ID_DESCRIPTOR,
-	DEBUG_USER_DESCRIPTOR,
 	KICK_MEMBER_DESCRIPTOR,
 	OPEN_DM_DESCRIPTOR,
 	START_VOICE_CALL_DESCRIPTOR,
 	TURN_OFF_CAMERA_DESCRIPTOR,
-	USER_DEBUG_DESCRIPTOR,
 	VIEW_PROFILE_DESCRIPTOR,
 } from '@app/features/i18n/utils/CommonMessageDescriptors';
 import * as GuildMemberCommands from '@app/features/member/commands/GuildMemberCommands';
@@ -58,7 +55,6 @@ import {
 	ChangeNicknameIcon,
 	CollapseIcon,
 	CopyIdIcon,
-	DebugIcon,
 	DisconnectIcon,
 	ExpandIcon,
 	FocusIcon,
@@ -1311,25 +1307,6 @@ export function useVoiceParticipantMenuData(options: VoiceParticipantMenuDataOpt
 			if (nextModerationActions.length > 0) {
 				moderationActions.push(...nextModerationActions);
 			}
-		}
-		if (developerMode) {
-			advancedActions.push({
-				icon: <DebugIcon size={16} data-flx="ui.action-menu.items.voice-participant-menu-data.groups.debug-icon" />,
-				label: i18n._(DEBUG_USER_DESCRIPTOR),
-				onClick: () => {
-					ModalCommands.pushAfterBottomSheetClose(
-						onClose,
-						modal(() => (
-							<RecordDebugModal
-								label={i18n._(USER_RECORD_DESCRIPTOR)}
-								title={i18n._(USER_DEBUG_DESCRIPTOR)}
-								record={user}
-								data-flx="ui.action-menu.items.voice-participant-menu-data.on-click.user-debug-modal"
-							/>
-						)),
-					);
-				},
-			});
 		}
 		advancedActions.push({
 			icon: <CopyIdIcon size={16} data-flx="ui.action-menu.items.voice-participant-menu-data.groups.copy-id-icon" />,

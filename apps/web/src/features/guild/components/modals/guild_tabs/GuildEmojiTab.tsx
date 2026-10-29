@@ -5,6 +5,7 @@ import {ConfirmModal} from '@app/features/app/components/dialogs/ConfirmModal';
 import {EmojiListHeader, EmojiListItem} from '@app/features/emoji/components/emojis/EmojiListItem';
 import {EmojiUploadModal} from '@app/features/emoji/components/modals/EmojiUploadModal';
 import EmojiStickerLayout from '@app/features/emoji/state/EmojiStickerLayout';
+import GuildEmojiUploadRequest from '@app/features/emoji/state/GuildEmojiUploadRequest';
 import * as GuildEmojiCommands from '@app/features/expressions/commands/GuildEmojiCommands';
 import {
 	seedGuildEmojiCache,
@@ -14,6 +15,7 @@ import {getAssetFormatErrorMessage} from '@app/features/expressions/utils/AssetF
 import * as ImageCropUtils from '@app/features/expressions/utils/ImageCropUtils';
 import {isSvgFile} from '@app/features/expressions/utils/ImageUploadFileUtils';
 import {CloneAllowedToggle} from '@app/features/guild/components/modals/guild_tabs/CloneAllowedToggle';
+import {EmojiUploadEditorModal} from '@app/features/guild/components/modals/guild_tabs/EmojiUploadEditorModal';
 import styles from '@app/features/guild/components/modals/guild_tabs/GuildEmojiTab.module.css';
 import {UploadDropZone} from '@app/features/guild/components/UploadDropZone';
 import {UploadSlotInfo} from '@app/features/guild/components/UploadSlotInfo';
@@ -30,14 +32,14 @@ import {Input} from '@app/features/ui/components/form/FormInput';
 import {Spinner} from '@app/features/ui/components/Spinner';
 import Users from '@app/features/user/state/Users';
 import {canCropFormat} from '@app/features/voice/utils/MediaCapabilities';
+import {msg} from '@lingui/core/macro';
+import {Trans, useLingui} from '@lingui/react/macro';
+import {MagnifyingGlassIcon, WarningCircleIcon} from '@phosphor-icons/react';
 import {getAcceptString} from '@sidra/constants/src/AssetFormatPolicy';
 import {Permissions} from '@sidra/constants/src/ChannelConstants';
 import {EMOJI_MAX_SIZE, MAX_GUILD_EMOJIS} from '@sidra/constants/src/LimitConstants';
 import type {GuildEmojiWithUser} from '@sidra/schema/src/domains/guild/GuildEmojiSchemas';
 import {sortBySnowflakeDesc} from '@sidra/snowflake/src/SnowflakeUtils';
-import {msg} from '@lingui/core/macro';
-import {Trans, useLingui} from '@lingui/react/macro';
-import {MagnifyingGlassIcon, WarningCircleIcon} from '@phosphor-icons/react';
 import {clsx} from 'clsx';
 import {matchSorter} from 'match-sorter';
 import {observer} from 'mobx-react-lite';
@@ -124,6 +126,7 @@ const GuildEmojiTab: React.FC<{guildId: string}> = observer(function GuildEmojiT
 	const guild = Guilds.getGuild(guildId);
 	const canCreateExpressions = Permission.can(Permissions.CREATE_EXPRESSIONS, {guildId});
 	const canManageExpressions = Permission.can(Permissions.MANAGE_EXPRESSIONS, {guildId});
+	const pendingUpload = GuildEmojiUploadRequest.pendingUpload;
 	const currentUserId = Users.currentUserId;
 	const setEmojisWithCache = useCallback(
 		(updater: React.SetStateAction<ReadonlyArray<GuildEmojiWithUser>>) => {
@@ -391,14 +394,45 @@ const GuildEmojiTab: React.FC<{guildId: string}> = observer(function GuildEmojiT
 		},
 		[guildId, fetchEmojis, maxEmojis, maxEmojiSize, currentEmojiCount, i18n, renderEmojiFailureDescription],
 	);
+	const openEmojiUploadEditor = useCallback(
+		async (file: File) => {
+			if (maxEmojis - currentEmojiCount <= 0 || (!isSvgFile(file) && !(await canCropFormat(file.type)))) {
+				void handleFileSelect([file]);
+				return;
+			}
+			ModalCommands.push(
+				modal(() => (
+					<EmojiUploadEditorModal
+						file={file}
+						guildName={guild?.name ?? 'Community'}
+						maxSizeBytes={maxEmojiSize}
+						onComplete={(croppedFile) => void handleFileSelect([croppedFile])}
+					/>
+				)),
+			);
+		},
+		[currentEmojiCount, guild?.name, handleFileSelect, maxEmojiSize, maxEmojis],
+	);
 	const handleDrop = useCallback(
 		async (files: Array<File>) => {
-			if (files.length > 0) {
+			if (files.length === 1) {
+				void openEmojiUploadEditor(files[0]);
+			} else if (files.length > 1) {
 				void handleFileSelect(files);
 			}
 		},
-		[handleFileSelect],
+		[handleFileSelect, openEmojiUploadEditor],
 	);
+	useEffect(() => {
+		if (pendingUpload?.guildId !== guildId) return;
+		if (!canCreateExpressions) {
+			GuildEmojiUploadRequest.clearPendingUpload(guildId);
+			return;
+		}
+		const files = GuildEmojiUploadRequest.takePendingUpload(guildId);
+		if (!files?.[0]) return;
+		void openEmojiUploadEditor(files[0]);
+	}, [canCreateExpressions, guildId, openEmojiUploadEditor, pendingUpload]);
 	return (
 		<div className={styles.container} data-flx="guild.guild-tabs.guild-emoji-tab.container">
 			<CloneAllowedToggle
@@ -444,12 +478,10 @@ const GuildEmojiTab: React.FC<{guildId: string}> = observer(function GuildEmojiT
 						uploadButtonText={<Trans>Upload emoji</Trans>}
 						onUploadClick={async () => {
 							const files = await openFilePicker({
-								multiple: true,
+								multiple: false,
 								accept: getAcceptString('emoji'),
 							});
-							if (files.length > 0) {
-								void handleFileSelect(files);
-							}
+							if (files[0]) void openEmojiUploadEditor(files[0]);
 						}}
 						description={i18n._(EMOJI_UPLOAD_REQUIREMENTS_DESCRIPTOR, {
 							maxSize: emojiMaxSizeLabel,

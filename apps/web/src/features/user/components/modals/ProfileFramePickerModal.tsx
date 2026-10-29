@@ -10,10 +10,12 @@ import styles from '@app/features/user/components/profile_frames/ProfileFramePic
 import {ProfileFrameThumbnail} from '@app/features/user/components/profile_frames/ProfileFrameThumbnail';
 import {getProfileFrameDefinition, PROFILE_FRAMES} from '@app/features/user/components/profile_frames/registry';
 import type {User} from '@app/features/user/models/User';
+import CosmeticCatalogStore from '@app/features/user/state/CosmeticCatalogStore';
 import ProfileFrameStore from '@app/features/user/state/ProfileFrameStore';
 import SidraBadgeStore from '@app/features/user/state/SidraBadgeStore';
 import * as AvatarUtils from '@app/features/user/utils/AvatarUtils';
 import {hasPremiumBadge} from '@app/features/user/utils/ProfileEffectIds';
+import {isProfileFrameId} from '@app/features/user/utils/ProfileFrameIds';
 import {
 	getOwnProfileFrameChoice,
 	isPremiumProfileFrame,
@@ -65,10 +67,17 @@ export const ProfileFramePickerModal: React.FC<ProfileFramePickerModalProps> = o
 	const [hovered, setHovered] = useState<ProfileFrameChoice | null>(null);
 	const saving = ProfileFrameStore.saving;
 	const avatarUrl = AvatarUtils.getUserAvatarURL({id: user.id, avatar: user.avatar}, false, 80);
-	const selectedDefinition = selected === 'none' ? null : getProfileFrameDefinition(selected);
+	const selectedStatic = selected !== 'none' && isProfileFrameId(selected) ? getProfileFrameDefinition(selected) : null;
+	const selectedCatalog = selected !== 'none' ? CosmeticCatalogStore.getItem('avatar_frame', selected) : undefined;
+	const selectedName = selectedStatic ? i18n._(selectedStatic.name) : selectedCatalog?.name ?? i18n._(NONE_DESCRIPTOR);
+	const selectedDescription = selectedStatic ? i18n._(selectedStatic.description) : selectedCatalog?.description ?? i18n._(NO_FRAME_DESCRIPTION_DESCRIPTOR);
 	const isPremiumUser = user.isPremium() || hasPremiumBadge(SidraBadgeStore.getBadges(user.id));
-	const isLocked = (choice: ProfileFrameChoice) => choice !== 'none' && isPremiumProfileFrame(choice) && !isPremiumUser;
+	const isLocked = (choice: ProfileFrameChoice) => {
+		if (choice === 'none') return false;
+		return (CosmeticCatalogStore.getItem('avatar_frame', choice)?.premium_required || isPremiumProfileFrame(choice)) && !isPremiumUser;
+	};
 	const selectedLocked = isLocked(selected);
+	const dynamicFrames = CosmeticCatalogStore.getItems('avatar_frame').filter((item) => !isProfileFrameId(item.id));
 
 	const handleApply = async () => {
 		if (selected === current) {
@@ -148,6 +157,7 @@ export const ProfileFramePickerModal: React.FC<ProfileFramePickerModalProps> = o
 						<div className={styles.grid} role="group" data-flx="user.profile-frame-picker.grid">
 							{renderTile('none', i18n._(NONE_DESCRIPTOR))}
 							{PROFILE_FRAMES.map((definition) => renderTile(definition.id, i18n._(definition.name)))}
+							{dynamicFrames.map((item) => renderTile(item.id, item.name))}
 						</div>
 					</div>
 					<div className={styles.previewColumn} data-flx="user.profile-frame-picker.preview">
@@ -157,7 +167,7 @@ export const ProfileFramePickerModal: React.FC<ProfileFramePickerModalProps> = o
 						<div className={styles.previewStage}>
 							<ProfilePreview
 								user={user}
-								previewFrame={selectedDefinition?.id ?? null}
+								previewFrame={selected === 'none' ? null : selected}
 								showMembershipInfo={false}
 								showMessageButton={false}
 								showPreviewLabel={false}
@@ -166,10 +176,10 @@ export const ProfileFramePickerModal: React.FC<ProfileFramePickerModalProps> = o
 						</div>
 						<div className={styles.previewMeta}>
 							<span className={styles.previewName}>
-								{selectedDefinition ? i18n._(selectedDefinition.name) : i18n._(NONE_DESCRIPTOR)}
+								{selected === 'none' ? i18n._(NONE_DESCRIPTOR) : selectedName}
 							</span>
 							<span className={styles.previewDescription}>
-								{selectedDefinition ? i18n._(selectedDefinition.description) : i18n._(NO_FRAME_DESCRIPTION_DESCRIPTOR)}
+								{selected === 'none' ? i18n._(NO_FRAME_DESCRIPTION_DESCRIPTOR) : selectedDescription}
 							</span>
 							{selectedLocked && (
 								<span className={styles.previewLocked} data-flx="user.profile-frame-picker.locked-note">

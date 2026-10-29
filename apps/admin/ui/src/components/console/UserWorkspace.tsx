@@ -25,11 +25,12 @@ import { toast } from "sonner";
 import { AdminActionForm, AdminApiTablePage, type AdminRecord } from "@/components/console/AdminApiPage";
 import {
   PREMIUM_FLAG_OPTIONS,
+  PREMIUM_FLAG_DESCRIPTIONS,
   USER_FLAG_LABELS,
+  USER_FLAG_DESCRIPTIONS,
   USER_FLAG_VALUES,
 } from "@/components/console/admin-options";
 import { confirmAction } from "@/components/console/confirm";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -40,7 +41,7 @@ import {
   splitFormList,
 } from "@/components/console/moderation-form";
 import { ToggleGrid } from "@/components/console/controls";
-import { InlineAlert, Panel, Pill } from "@/components/console/primitives";
+import { InlineAlert, Panel, Pill, RelativeTime } from "@/components/console/primitives";
 import { StructuredData } from "@/components/console/StructuredData";
 import {
   getAdminApiErrorMessage,
@@ -48,7 +49,7 @@ import {
   useAdminMutation,
 } from "@/lib/use-admin-api";
 import { cn } from "@/lib/utils";
-import { canTogglePremiumFlag, canToggleUserFlag } from "@/lib/admin-values";
+import { canTogglePremiumFlag, canToggleUserFlag, encodePremiumFlagChanges } from "@/lib/admin-values";
 
 function splitIds(value = "") {
   return value
@@ -70,6 +71,44 @@ function flagSet(flags: unknown) {
   return selected;
 }
 
+const USER_FLAG_HELP: Record<string, string> = {
+  ...USER_FLAG_DESCRIPTIONS,
+  "1": "Marks this as a Sidra staff account and shows its Staff profile badge. Admin permissions are managed separately.",
+  "4": "Marks this account as a partner and shows the Partner profile badge.",
+  "8": "Marks this account as a bug hunter and shows the Bug Hunter profile badge.",
+  "8589934592": "Raises the account's global request limits. It reduces throttling but does not bypass limits entirely.",
+  "16": "Lets a friendly bot accept incoming friend requests automatically.",
+  "32": "Makes a friendly bot hold friend requests for manual approval.",
+  "64": "Marks this account for spam enforcement. Use Moderation so the decision and notice are recorded before setting or clearing it.",
+  "128": "Hides profile details from other users. Admins can still review the account.",
+  "17179869184": "Marks the account as deleted. Use the account deletion workflow to change this state.",
+  "68719476736": "Records that the user requested account deletion. The deletion workflow manages this lifecycle state.",
+  "274877906944": "Disables sign-in and account access. Suspension workflows own this flag.",
+  "549755813888": "Internal lifecycle marker set after the user's first session; the platform normally manages it automatically.",
+  "140737488355328": "Exempts this account from request rate limits. This is broader than the elevated rate limit flag.",
+  "281474976710656": "Blocks the account from filing reports. Enforcement decisions own this flag.",
+  "562949953421312": "Records that the account passed the age check for not-underage access. Change it only after verification.",
+  "1125899906842624": "Applies the platform's account limitations to this user. Use the moderation workflow to change it.",
+  "2251799813685248": "Hides the premium onboarding prompt after the user dismisses it.",
+  "9007199254740992": "Marks this account for app-store review flows and reviewer access.",
+  "144115188075855872": "Hides the public Staff marker without removing the account's staff status.",
+  "1152921504606846976": "Records adult age verification through the supported verification flow.",
+  "4611686018427387904": "Permanently exempts this account from account limitation checks.",
+};
+
+const PREMIUM_FLAG_HELP: Record<string, string> = {
+  ...PREMIUM_FLAG_DESCRIPTIONS,
+  "1": "Marks premium accounts whose legacy username discriminator is tracked by the platform.",
+  "2": "Hides the premium badge, its date, and its lifetime sequence from the user's profile.",
+  "4": "Shows a masked subscription-style badge for a lifetime premium account.",
+  "8": "Hides the date when the user became premium.",
+  "16": "Hides the lifetime premium sequence number.",
+  "32": "Records that expired premium member perks have already been sanitized.",
+  "64": "Blocks premium purchases. Use the purchase enforcement workflow to enable this restriction.",
+  "128": "Forces premium entitlement on for this account regardless of its subscription state.",
+  "256": "Disables premium entitlements and perks, even when the account has premium status.",
+};
+
 function ToggleFlagPanel({
   title,
   description,
@@ -77,9 +116,11 @@ function ToggleFlagPanel({
   current,
   options,
   optionLabels,
+  optionDescriptions,
   reload,
   icon,
   canToggle = () => true,
+  serializeChanges,
 }: {
   title: string;
   description: string;
@@ -87,16 +128,17 @@ function ToggleFlagPanel({
   current: unknown;
   options: string[];
   optionLabels?: Record<string, string>;
+  optionDescriptions?: Record<string, string>;
   reload: () => void;
   icon: typeof Flag;
   canToggle: (flag: string, enabled: boolean) => boolean;
+  serializeChanges?: (added: string[], removed: string[]) => { add_flags: unknown[]; remove_flags: unknown[] };
 }) {
   const initial = useMemo(() => {
     const set = flagSet(current);
     return new Set(options.filter((value) => set.has(value)));
   }, [current, options]);
   const [selected, setSelected] = useState<Set<string>>(() => new Set(initial));
-  const [auditReason, setAuditReason] = useState("");
   const { pending, run } = useAdminMutation();
 
   useEffect(() => {
@@ -113,24 +155,17 @@ function ToggleFlagPanel({
       toast.info("No flag changes to save.");
       return;
     }
-    if (!auditReason.trim()) {
-      toast.error("Add an audit reason before changing account flags.");
-      return;
-    }
     try {
       await run(
         "PATCH",
         endpoint,
         {
-          add_flags: added,
-          remove_flags: removed,
+          ...(serializeChanges?.(added, removed) ?? { add_flags: added, remove_flags: removed }),
         },
-        auditReason,
       );
       toast.success(`${title} updated`, {
         description: `${added.length} turned on · ${removed.length} turned off`,
       });
-      setAuditReason("");
       reload();
     } catch (error) {
       toast.error(getAdminApiErrorMessage(error));
@@ -153,30 +188,21 @@ function ToggleFlagPanel({
       <ToggleGrid
         options={options}
         optionLabels={optionLabels}
+        optionDescriptions={optionDescriptions}
         values={[...selected]}
-        columns={3}
-        maxHeight="19rem"
+        columns={2}
+        maxHeight="34rem"
         disabledOptions={disabledOptions}
         onChange={(next) => setSelected(new Set(next))}
       />
       {disabledOptions.length ? (
         <p className="mt-1.5 text-[13px] text-muted-foreground">
-          Some flags can only be changed through their moderation or purchase workflow.
+          Locked flags are controlled by their moderation or purchase workflow; their descriptions explain where to change them.
         </p>
       ) : null}
-      <div className="mt-2 flex flex-wrap items-end gap-2">
-        <label className="grid min-w-[180px] flex-1 gap-1">
-          <span className="text-[13px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-            Audit reason
-          </span>
-          <Input
-            value={auditReason}
-            onChange={(event) => setAuditReason(event.target.value)}
-            placeholder="Why are these flags changing?"
-          />
-        </label>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button size="sm" onClick={() => void save()} disabled={pending || !changed}>
-          {pending ? "Saving…" : "Save flag changes"}
+          {pending ? "Saving…" : "Save changes"}
         </Button>
         {changed ? (
           <Button size="sm" variant="ghost" onClick={() => setSelected(new Set(initial))} disabled={pending}>
@@ -224,6 +250,7 @@ export function UserWorkspace({
   const [tab, setTab] = useState("overview");
   const flags = record.flags;
   const premiumFlags = record.premium_flags;
+  const activeFlags = useMemo(() => flagSet(flags), [flags]);
   const hasMfa = record.has_totp === true;
   const emailVerified = record.email_verified === true;
   const premiumFlagValues = useMemo(
@@ -232,6 +259,19 @@ export function UserWorkspace({
   );
   const premiumFlagLabels = useMemo(() => Object.fromEntries(PREMIUM_FLAG_OPTIONS), []);
   const recordId = String(record.id ?? record.user_id ?? "");
+  const accountStatus = record.temp_banned_until
+    ? { label: "Suspended", tone: "rose" as const }
+    : activeFlags.has("17179869184")
+      ? { label: "Deleted", tone: "rose" as const }
+      : activeFlags.has("68719476736")
+        ? { label: "Self-deleted", tone: "rose" as const }
+        : record.pending_deletion_at
+          ? { label: "Deletion scheduled", tone: "ember" as const }
+          : activeFlags.has("274877906944")
+            ? { label: "Disabled", tone: "ember" as const }
+            : activeFlags.has("1125899906842624")
+              ? { label: "Limited", tone: "ember" as const }
+              : { label: "Active", tone: "mint" as const };
 
   return (
     <div className="space-y-3">
@@ -256,66 +296,84 @@ export function UserWorkspace({
         </TabsList>
 
         <TabsContent value="overview" className="mt-3 space-y-3">
-          <div className="grid gap-3 md:grid-cols-3">
-            <div className="rounded-xl border border-border/80 bg-card p-3 shadow-card">
-              <p className="text-[13px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                Account posture
-              </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                <Pill tone={emailVerified ? "mint" : "ember"} dot>
-                  {emailVerified ? "Email verified" : "Email unverified"}
-                </Pill>
-                <Pill tone={hasMfa ? "mint" : "neutral"} dot>
-                  {hasMfa ? "MFA enabled" : "MFA off"}
-                </Pill>
-                <Pill tone={record.bot === true ? "brand" : "neutral"}>
-                  {record.bot === true ? "Bot account" : "Human account"}
-                </Pill>
-                <Pill tone={record.system === true ? "violet" : "neutral"}>
-                  {record.system === true ? "System account" : "Standard account"}
-                </Pill>
-              </div>
-            </div>
-            <div className="rounded-xl border border-border/80 bg-card p-3 shadow-card">
-              <p className="text-[13px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                Moderation state
-              </p>
-              <dl className="mt-2 space-y-1 text-[13.5px]">
-                <div className="flex justify-between gap-2">
-                  <dt className="text-muted-foreground">Suspended until</dt>
-                  <dd className="font-medium">{String(record.temp_banned_until ?? "—")}</dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-muted-foreground">Pending deletion</dt>
-                  <dd className="font-medium">{String(record.pending_deletion_at ?? "None")}</dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-muted-foreground">Decision</dt>
-                  <dd className="truncate font-mono text-[13px]">{String(record.enforcement_decision_id ?? "—")}</dd>
-                </div>
+          <div className="grid gap-3 xl:grid-cols-[1.25fr_1fr]">
+            <Panel title="Profile details" subtitle="Identity and contact information" icon={UserRound} padded>
+              <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
+                {[
+                  ["Username", `@${String(record.username ?? "—")}`],
+                  ["Display name", String(record.global_name ?? "Not set")],
+                  ["Email", typeof record.email === "string" && record.email ? record.email : "Restricted or not set"],
+                  ["User ID", recordId || "—"],
+                  ["Locale", String(record.locale ?? "Not set")],
+                  ["Last active", record.last_active_at ? <RelativeTime value={record.last_active_at} /> : "No activity recorded"],
+                ].map(([label, value]) => (
+                  <div key={String(label)} className="min-w-0">
+                    <dt className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{label}</dt>
+                    <dd className="mt-1 break-words text-[14px] font-medium text-foreground">{value}</dd>
+                  </div>
+                ))}
               </dl>
-            </div>
-            <div className="rounded-xl border border-border/80 bg-card p-3 shadow-card">
-              <p className="text-[13px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                Access
+            </Panel>
+
+            <Panel title="Account security" subtitle="Sign-in and verification status" icon={ShieldCheck} padded>
+              <div className="flex flex-wrap gap-1.5">
+                <Pill tone={emailVerified ? "mint" : "ember"} dot>{emailVerified ? "Email verified" : "Email unverified"}</Pill>
+                <Pill tone={hasMfa ? "mint" : "neutral"} dot>{hasMfa ? "MFA enabled" : "MFA off"}</Pill>
+                <Pill tone={record.has_password === true ? "mint" : "neutral"} dot>
+                  {record.has_password === true ? "Password set" : "No password"}
+                </Pill>
+                <Pill tone={record.claimed === true ? "brand" : "neutral"}>
+                  {record.claimed === true ? "Claimed account" : "Unclaimed account"}
+                </Pill>
+                <Pill tone={record.bot === true ? "brand" : "neutral"}>{record.bot === true ? "Bot" : "Human"}</Pill>
+                {record.system === true ? <Pill tone="violet">System account</Pill> : null}
+              </div>
+              <p className="mt-3 text-[13.5px] text-muted-foreground">
+                {Array.isArray(record.authenticator_types) ? record.authenticator_types.length : 0} authenticator methods configured.
               </p>
-              <p className="mt-2 text-[14px] text-muted-foreground">
-                {Array.isArray(record.acls) ? record.acls.length : 0} admin permissions granted
+            </Panel>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-3">
+            <Panel title="Moderation" icon={AlertTriangle} padded>
+              <div className="space-y-2 text-[13.5px]">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-muted-foreground">Account state</span>
+                  <Pill tone={accountStatus.tone} dot>{accountStatus.label}</Pill>
+                </div>
+                <p><span className="text-muted-foreground">Suspended until:</span> {String(record.temp_banned_until ?? "—")}</p>
+                <p><span className="text-muted-foreground">Deletion scheduled:</span> {String(record.pending_deletion_at ?? "—")}</p>
+                <p className="break-all"><span className="text-muted-foreground">Decision:</span> {String(record.enforcement_decision_id ?? "—")}</p>
+              </div>
+            </Panel>
+            <Panel title="Premium" icon={Crown} padded>
+              <p className="text-[15px] font-semibold text-foreground">
+                {record.premium_type === 2 ? "Lifetime" : record.premium_type === 1 ? "Subscription" : "No premium"}
               </p>
-              <p className="mt-0.5 text-[14px] text-muted-foreground">
+              <p className="mt-1 text-[13.5px] text-muted-foreground">
+                {record.premium_since ? <>Since <RelativeTime value={record.premium_since} /></> : "No active premium start date"}
+              </p>
+              {record.premium_until ? <p className="mt-1 text-[13.5px] text-muted-foreground">Ends {String(record.premium_until)}</p> : null}
+            </Panel>
+            <Panel title="Admin access" icon={KeyRound} padded>
+              <p className="text-[15px] font-semibold text-foreground">
+                {Array.isArray(record.acls) ? record.acls.length : 0} permissions
+              </p>
+              <p className="mt-1 text-[13.5px] text-muted-foreground">
                 {Array.isArray(record.traits) ? record.traits.length : 0} account traits
               </p>
-              <p className="mt-0.5 text-[14px] text-muted-foreground">
-                {Array.isArray(record.authenticator_types) ? record.authenticator_types.length : 0}{" "}
-                {Array.isArray(record.authenticator_types) && record.authenticator_types.length === 1
-                  ? "authenticator type"
-                  : "authenticator types"}
+              <p className="mt-1 text-[13.5px] text-muted-foreground">
+                {USER_FLAG_VALUES.filter((value) => activeFlags.has(value)).length} account flags enabled
               </p>
-            </div>
+            </Panel>
           </div>
-          <Panel title="Account record" subtitle="Complete payload returned by the admin API" padded>
-            <StructuredData value={record} plain />
-          </Panel>
+
+          <details className="rounded-xl border border-border/80 bg-card shadow-card">
+            <summary className="cursor-pointer px-4 py-3 text-[13.5px] font-medium text-muted-foreground hover:text-foreground">
+              View raw API record
+            </summary>
+            <div className="border-t border-border/70 p-4"><StructuredData value={record} plain /></div>
+          </details>
         </TabsContent>
 
         <TabsContent value="account" className="mt-3">
@@ -777,6 +835,7 @@ export function UserWorkspace({
             current={flags}
             options={USER_FLAG_VALUES}
             optionLabels={USER_FLAG_LABELS}
+            optionDescriptions={USER_FLAG_HELP}
             reload={reload}
             icon={Flag}
             canToggle={(flag, enabled) => canToggleUserFlag(flag, enabled, Boolean(record.temp_banned_until))}
@@ -788,9 +847,13 @@ export function UserWorkspace({
             current={premiumFlags}
             options={premiumFlagValues}
             optionLabels={premiumFlagLabels}
+            optionDescriptions={PREMIUM_FLAG_HELP}
             reload={reload}
             icon={Crown}
             canToggle={canTogglePremiumFlag}
+            serializeChanges={(added, removed) =>
+              encodePremiumFlagChanges(added, removed, new Set(premiumFlagValues))
+            }
           />
         </TabsContent>
 

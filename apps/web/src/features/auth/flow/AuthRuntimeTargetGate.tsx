@@ -28,7 +28,7 @@ export const AuthRuntimeTargetGate = observer(function AuthRuntimeTargetGate({ch
 		<AuthLoginInstanceStep
 			extraTopContent={null}
 			title={i18n._(CHOOSE_INSTANCE_DESCRIPTOR)}
-			initialInstanceUrl={null}
+			initialInstanceUrl={runtimeTarget.initialInput}
 			onContinue={runtimeTarget.select}
 			onBackActionChange={null}
 			suppressInlineBackButton={false}

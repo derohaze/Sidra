@@ -57,6 +57,16 @@ export class SnapshotDataError extends Error {
 	}
 }
 
+export interface SnapshotStorage {
+	apply(storageKey: string, op: SnapshotRowOp): void;
+	writeCursor(storageKey: string, cursor: StateSyncCursor): void;
+	readCursor(storageKey: string): StateSyncCursor | null;
+	get(storageKey: string, entity: SnapshotEntity, key: string): string | null;
+	entriesByPrefix(storageKey: string, entity: SnapshotEntity, keyPrefix: string): IterableIterator<StateSnapshotEntry>;
+	has(storageKey: string): boolean;
+	evict(storageKey: string): void;
+}
+
 export function snapshotStringByteSize(value: string): number {
 	let byteSize = 0;
 	let index = 0;
@@ -151,7 +161,7 @@ export function assertSnapshotEntriesCapacity(entries: StateSnapshotEntries): vo
 	}
 }
 
-export class InMemorySnapshotStore {
+export class InMemorySnapshotStore implements SnapshotStorage {
 	private readonly accounts = new Map<string, SnapshotAccountState>();
 	private totalEntryCount = 0;
 	private totalByteSize = 0;

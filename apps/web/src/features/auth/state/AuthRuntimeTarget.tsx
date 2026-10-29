@@ -16,6 +16,7 @@ type AuthRuntimeTargetPolicy =
 	| {
 			readonly kind: 'instance-selection';
 			readonly initialSnapshot: RuntimeConfigSnapshot | null;
+			readonly initialInput: string | null;
 	  }
 	| {
 			readonly kind: 'browser-document';
@@ -26,6 +27,7 @@ type AuthRuntimeTargetPolicy =
 export class AuthRuntimeTarget {
 	snapshot: RuntimeConfigSnapshot | null;
 	readonly initialSnapshot: RuntimeConfigSnapshot | null;
+	readonly initialInput: string | null;
 	private readonly policy: AuthRuntimeTargetPolicy;
 
 	private constructor(policy: AuthRuntimeTargetPolicy) {
@@ -35,6 +37,7 @@ export class AuthRuntimeTarget {
 		}
 		this.snapshot = snapshot;
 		this.initialSnapshot = snapshot;
+		this.initialInput = policy.kind === 'instance-selection' ? policy.initialInput : null;
 		this.policy = policy;
 		makeAutoObservable<AuthRuntimeTarget, 'policy' | 'initialSnapshot'>(
 			this,
@@ -43,8 +46,8 @@ export class AuthRuntimeTarget {
 		);
 	}
 
-	static forInstanceSelection(snapshot: RuntimeConfigSnapshot | null = null): AuthRuntimeTarget {
-		return new AuthRuntimeTarget({kind: 'instance-selection', initialSnapshot: snapshot});
+	static forInstanceSelection(snapshot: RuntimeConfigSnapshot | null = null, initialInput: string | null = null): AuthRuntimeTarget {
+		return new AuthRuntimeTarget({kind: 'instance-selection', initialSnapshot: snapshot, initialInput});
 	}
 
 	static forBrowserDocument(snapshot: RuntimeConfigSnapshot): AuthRuntimeTarget {

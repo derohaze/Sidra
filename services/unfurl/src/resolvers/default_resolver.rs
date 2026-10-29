@@ -107,10 +107,14 @@ async fn resolve_html(ctx: &ResolveContext<'_>) -> anyhow::Result<ResolverResult
         self_hosted: ctx.self_hosted,
         youtube_api_key: ctx.youtube_api_key.clone(),
         klipy_api_key: ctx.klipy_api_key.clone(),
+        activity_pub_signer: ctx.activity_pub_signer.clone(),
     };
 
     if let Some(embeds) = activity_pub::try_resolve(
-        &ctx.http_client,
+        activity_pub::fetcher::ActivityPubClient {
+            http: &ctx.http_client,
+            signer: ctx.activity_pub_signer.as_ref(),
+        },
         ctx.media_proxy,
         ctx.nsfw_mode,
         &final_url,
@@ -495,15 +499,22 @@ async fn try_canonical_activity_pub(
     if !urls_differ(&canonical_url, final_url) {
         return None;
     }
-    let ap_post =
-        crate::activity_pub::fetcher::fetch_activity_pub(&ctx.http_client, &canonical).await?;
+    let client = crate::activity_pub::fetcher::ActivityPubClient {
+        http: &ctx.http_client,
+        signer: ctx.activity_pub_signer.as_ref(),
+    };
+    let ap_post = crate::activity_pub::fetcher::fetch_activity_pub(client, &canonical).await?;
     let post_url = ap_post
         .url
         .as_deref()
         .and_then(|u| Url::parse(u).ok())
         .unwrap_or_else(|| canonical_url.clone());
     let context = build_canonical_ap_context(&ctx.http_client, &post_url).await;
-    let author_actor = fetch_canonical_author(&ctx.http_client, &ap_post).await;
+    let author_actor = fetch_canonical_author(client, &ap_post).await;
+    if crate::activity_pub::visibility::is_hidden_from_unauthed_web(&ap_post, author_actor.as_ref())
+    {
+        return None;
+    }
     let embeds = crate::activity_pub::formatter::format_activity_pub_post(
         &ap_post,
         &post_url,
@@ -551,7 +562,7 @@ async fn build_canonical_ap_context(
 }
 
 async fn fetch_canonical_author(
-    client: &reqwest::Client,
+    client: crate::activity_pub::fetcher::ActivityPubClient<'_>,
     post: &crate::activity_pub::types::ActivityPubPost,
 ) -> Option<crate::activity_pub::types::ActivityPubActor> {
     let actor_url = post.attributed_to.as_ref()?.as_str()?;

@@ -1,5 +1,6 @@
 import type { IconSvgElement } from "@hugeicons/react";
 import {
+  Award01Icon,
 	Archive01Icon,
 	AudioWaveformIcon,
 	BalanceScaleIcon,
@@ -16,6 +17,7 @@ import {
 	Key01Icon,
 	LinkOffIcon,
 	Location01Icon,
+  MagicWand01Icon,
 	MailBlock01Icon,
 	MessageSquareTextIcon,
 	RouterIcon,
@@ -23,6 +25,7 @@ import {
 	ServerStack01Icon,
 	Settings01Icon,
 	SlidersHorizontalIcon,
+  SparklesIcon,
 	Task01Icon,
 	TextStrikethroughIcon,
 	Ticket01Icon,
@@ -63,6 +66,9 @@ export type NavPath =
 	| "/applications"
 	| "/codes"
 	| "/voice"
+	| "/badges"
+	| "/avatar-frames"
+	| "/profile-effects"
 	| "/api-keys"
 	| "/settings"
 	| "/limit-config";
@@ -190,6 +196,14 @@ export const navGroups: NavGroup[] = [
 		],
 	},
 	{
+		label: "Cosmetics",
+		items: [
+      { label: "Badges", to: "/badges", icon: Award01Icon, hint: "Manage user and guild badge definitions" },
+      { label: "Avatar frames", to: "/avatar-frames", icon: SparklesIcon, hint: "Manage static and animated profile frames" },
+      { label: "Profile effects", to: "/profile-effects", icon: MagicWand01Icon, hint: "Manage profile effect catalog and assets" },
+		],
+	},
+	{
 		label: "System",
 		items: [
 			{ label: "Instance config", to: "/settings", icon: Settings01Icon, hint: "Instance configuration" },
@@ -225,6 +239,9 @@ const requiredAclsByPath: Partial<Record<NavPath, string[]>> = {
 	"/applications": ["application:lookup", "application:list:by_owner"],
 	"/codes": ["gift_codes:generate"],
 	"/voice": ["voice:region:list", "voice:server:list"],
+	"/badges": ["cosmetic_catalog:view", "cosmetic_catalog:manage"],
+	"/avatar-frames": ["cosmetic_catalog:view", "cosmetic_catalog:manage"],
+	"/profile-effects": ["cosmetic_catalog:view", "cosmetic_catalog:manage"],
 	"/api-keys": ["admin_api_key:manage"],
 	"/settings": ["instance:config:view", "instance:config:update"],
 	"/limit-config": ["instance:limit_config:view", "instance:limit_config:update"],

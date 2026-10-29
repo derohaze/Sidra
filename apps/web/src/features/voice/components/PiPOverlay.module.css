@@ -32,6 +32,23 @@
 	cursor: nwse-resize;
 }
 
+.container :global([data-floating-pane-resize-edge]) {
+	z-index: 40;
+}
+
+.container :global(button[data-floating-pane-resize-edge='bottom-right'])::after {
+	content: '';
+	position: absolute;
+	right: 0.1875rem;
+	bottom: 0.1875rem;
+	width: 0.625rem;
+	height: 0.625rem;
+	border-right: 0.125rem solid rgba(255, 255, 255, 0.85);
+	border-bottom: 0.125rem solid rgba(255, 255, 255, 0.85);
+	border-radius: 0 0 0.125rem 0;
+	pointer-events: none;
+}
+
 .hoverOverlay {
 	position: absolute;
 	inset: 0;

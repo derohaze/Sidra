@@ -40,7 +40,7 @@ pub async fn run_ci(args: CiArgs) -> Result<()> {
         CiStep::InstallDependencies => run_command(
             CommandSpec::new("pnpm")
                 .args(["install", "--frozen-lockfile"])
-                .current_dir(root),
+                .current_dir(&root),
         ),
         CiStep::Typecheck => {
             run_generators(&root, true)?;
@@ -48,7 +48,20 @@ pub async fn run_ci(args: CiArgs) -> Result<()> {
             run_command(
                 CommandSpec::new("pnpm")
                     .args(["-r", "--if-present", "typecheck"])
-                    .current_dir(root),
+                    .current_dir(&root),
+            )?;
+            run_command(
+                CommandSpec::new("pnpm")
+                    .args([
+                        "--filter",
+                        "sidra_admin",
+                        "exec",
+                        "tsc",
+                        "--noEmit",
+                        "-p",
+                        "ui/tsconfig.json",
+                    ])
+                    .current_dir(&root),
             )
         }
         CiStep::Test => {
@@ -63,8 +76,18 @@ pub async fn run_ci(args: CiArgs) -> Result<()> {
             run_command(with_test_env(
                 CommandSpec::new("pnpm")
                     .args(["--filter", "sidra_api", "test"])
-                    .current_dir(root),
-            ))
+                    .current_dir(&root),
+            ))?;
+            run_command(
+                CommandSpec::new("pnpm")
+                    .args(["--filter", "sidra_admin", "test:ui"])
+                    .current_dir(&root),
+            )?;
+            run_command(
+                CommandSpec::new("pnpm")
+                    .args(["--filter", "sidra_admin", "build:ui"])
+                    .current_dir(&root),
+            )
         }
         CiStep::Knip => {
             run_app_test_artifact_generators(&root, AppWasm::ReuseIfPresent)?;
@@ -73,7 +96,7 @@ pub async fn run_ci(args: CiArgs) -> Result<()> {
             run_command(
                 CommandSpec::new("pnpm")
                     .args(["exec", "knip"])
-                    .current_dir(root),
+                    .current_dir(&root),
             )
         }
         CiStep::GatewayFmt => run_gateway_step(

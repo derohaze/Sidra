@@ -33,6 +33,7 @@ function createMockServer(overrides: Partial<VoiceServerRecord> = {}): VoiceServ
 		regionId: 'us-default',
 		serverId: 'server-1',
 		endpoint: 'wss://voice.example.com',
+		notes: null,
 		apiKey: 'test-key',
 		apiSecret: 'test-secret',
 		latitude: null,

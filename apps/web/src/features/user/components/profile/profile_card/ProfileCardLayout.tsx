@@ -7,8 +7,6 @@ import {
 	ProfileFrame,
 	profileFramePadClassName,
 } from '@app/features/user/components/profile_frames/ProfileFrame';
-import type {ProfileEffectId} from '@app/features/user/utils/ProfileEffects';
-import type {ProfileFrameId} from '@app/features/user/utils/ProfileFrameIds';
 import {Trans} from '@lingui/react/macro';
 import {clsx} from 'clsx';
 import {observer} from 'mobx-react-lite';
@@ -22,9 +20,9 @@ interface ProfileCardLayoutProps {
 	className?: string;
 	style?: React.CSSProperties;
 	/** Animated profile effect drawn in front of / behind the card. */
-	effect?: ProfileEffectId | null;
+	effect?: string | null;
 	/** Profile frame drawn around the card; the wrapper is padded so the frame's spill counts toward its size. */
-	frame?: ProfileFrameId | null;
+	frame?: string | null;
 	children: React.ReactNode;
 }
 

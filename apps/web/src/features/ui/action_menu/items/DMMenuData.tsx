@@ -23,11 +23,6 @@ import {
 	UNPIN_DM_DESCRIPTOR,
 	UNPIN_GROUP_DM_DESCRIPTOR,
 } from '@app/features/channel/utils/ChannelMessageDescriptors';
-import {
-	CHANNEL_RECORD_DESCRIPTOR,
-	RecordDebugModal,
-	USER_RECORD_DESCRIPTOR,
-} from '@app/features/devtools/components/debug/RecordDebugModal';
 
 import {useLeaveGroup} from '@app/features/guild/hooks/useLeaveGroup';
 import type {Guild} from '@app/features/guild/models/Guild';
@@ -37,11 +32,8 @@ import {
 	ADD_TO_FAVORITES_DESCRIPTOR,
 	ADDED_TO_FAVORITES_TOAST_DESCRIPTOR,
 	CHANGE_FRIEND_NICKNAME_DESCRIPTOR,
-	CHANNEL_DEBUG_DESCRIPTOR,
 	COPY_CHANNEL_ID_DESCRIPTOR,
 	COPY_USER_ID_DESCRIPTOR,
-	DEBUG_CHANNEL_DESCRIPTOR,
-	DEBUG_USER_DESCRIPTOR,
 	EDIT_GROUP_DESCRIPTOR,
 	INVITES_DESCRIPTOR,
 	MARK_AS_READ_DESCRIPTOR,
@@ -50,7 +42,6 @@ import {
 	REMOVED_FROM_FAVORITES_TOAST_DESCRIPTOR,
 	SOMETHING_WENT_WRONG_DESCRIPTOR,
 	UNPINNED_DM_DESCRIPTOR,
-	USER_DEBUG_DESCRIPTOR,
 	VIEW_PROFILE_DESCRIPTOR,
 } from '@app/features/i18n/utils/CommonMessageDescriptors';
 import * as InviteCommands from '@app/features/invite/commands/InviteCommands';
@@ -78,7 +69,6 @@ import {
 	BlockUserIcon,
 	CloseDMIcon,
 	CopyIdIcon,
-	DebugIcon,
 	DeleteIcon,
 	EditGroupIcon,
 	EditIcon,
@@ -123,7 +113,6 @@ import type {
 import * as UserProfileCommands from '@app/features/user/commands/UserProfileCommands';
 import type {User} from '@app/features/user/models/User';
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
-import UserSettings from '@app/features/user/state/UserSettings';
 import Users from '@app/features/user/state/Users';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import * as CallUtils from '@app/features/voice/utils/CallUtils';
@@ -182,7 +171,6 @@ export function useDMMenuData(
 	const isGroupDM = channel.type === ChannelTypes.GROUP_DM;
 	const currentUserId = Authentication.currentUserId;
 	const isOwner = isGroupDM && channel.ownerId === currentUserId;
-	const developerMode = UserSettings.developerMode;
 	const channelOverride = UserGuildSettings.getChannelOverride(null, channel.id);
 	const isMuted = channelOverride?.muted ?? false;
 	const muteConfig = channelOverride?.mute_config;
@@ -435,33 +423,6 @@ export function useDMMenuData(
 		});
 		onClose();
 	}, [recipient, i18n, onClose]);
-	const handleDebugUser = useCallback(() => {
-		if (!recipient) return;
-		ModalCommands.pushAfterBottomSheetClose(
-			onClose,
-			modal(() => (
-				<RecordDebugModal
-					label={i18n._(USER_RECORD_DESCRIPTOR)}
-					title={i18n._(USER_DEBUG_DESCRIPTOR)}
-					record={recipient}
-					data-flx="ui.action-menu.items.dm-menu-data.handle-debug-user.user-debug-modal"
-				/>
-			)),
-		);
-	}, [recipient, onClose]);
-	const handleDebugChannel = useCallback(() => {
-		ModalCommands.pushAfterBottomSheetClose(
-			onClose,
-			modal(() => (
-				<RecordDebugModal
-					label={i18n._(CHANNEL_RECORD_DESCRIPTOR)}
-					title={i18n._(CHANNEL_DEBUG_DESCRIPTOR)}
-					record={channel}
-					data-flx="ui.action-menu.items.dm-menu-data.handle-debug-channel.channel-debug-modal"
-				/>
-			)),
-		);
-	}, [channel, onClose]);
 	const groups = useMemo(() => {
 		const menuGroups: Array<MenuGroupType> = [];
 		if (showMarkAsReadItem) {
@@ -663,24 +624,6 @@ export function useDMMenuData(
 					},
 		];
 		menuGroups.push({items: closeItems});
-		const advancedItems: Array<MenuItemType> = [];
-		if (developerMode && recipient) {
-			advancedItems.push({
-				icon: <DebugIcon size={20} data-flx="ui.action-menu.items.dm-menu-data.groups.debug-icon" />,
-				label: i18n._(DEBUG_USER_DESCRIPTOR),
-				onClick: handleDebugUser,
-			});
-		}
-		if (developerMode) {
-			advancedItems.push({
-				icon: <DebugIcon size={20} data-flx="ui.action-menu.items.dm-menu-data.groups.debug-icon--2" />,
-				label: i18n._(DEBUG_CHANNEL_DESCRIPTOR),
-				onClick: handleDebugChannel,
-			});
-		}
-		if (advancedItems.length > 0) {
-			menuGroups.push({items: advancedItems});
-		}
 		const copyItems: Array<MenuItemType> = [];
 		if (recipient) {
 			copyItems.push({
@@ -713,7 +656,6 @@ export function useDMMenuData(
 		isFriendlyBot,
 		invitableCommunities,
 		currentUserUnclaimed,
-		developerMode,
 		handleMarkAsRead,
 		handleToggleFavorite,
 		handleViewProfile,
@@ -733,8 +675,6 @@ export function useDMMenuData(
 		handleLeaveGroup,
 		handleDeleteMyMessagesInChannel,
 		handleCloseDM,
-		handleDebugUser,
-		handleDebugChannel,
 		handleCopyUserId,
 		handleCopyChannelId,
 	]);

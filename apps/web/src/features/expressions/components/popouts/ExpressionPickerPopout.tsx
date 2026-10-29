@@ -80,8 +80,8 @@ const EXPRESSION_PICKER_WIDTH_SNAP = {
 	step: EMOJI_GRID_TRACK_WIDTH,
 	offset: EXPRESSION_PICKER_GRID_CHROME_WIDTH,
 };
-const EXPRESSION_PICKER_DEFAULT_SIZE = {width: 592, height: 690};
-const EXPRESSION_PICKER_MIN_SIZE = {width: 360, height: 360};
+const EXPRESSION_PICKER_DEFAULT_SIZE = {width: 448, height: 480};
+const EXPRESSION_PICKER_MIN_SIZE = {width: 352, height: 320};
 const EXPRESSION_PICKER_VIEWPORT_PADDING = 16;
 const EXPRESSION_PICKER_RESIZING_CLASS = 'expression-picker-resizing';
 const EXPRESSION_PICKER_RESIZE_CURSOR_PROPERTY = '--expression-picker-resize-cursor';
@@ -109,6 +109,7 @@ interface ExpressionPickerCategory {
 		channelId?: string;
 		onSelect: (emoji: FlatEmoji, shiftKey?: boolean) => void;
 		onClose?: () => void;
+		showAddEmoji?: boolean;
 	}) => React.ReactNode;
 }
 
@@ -155,10 +156,11 @@ const createAllCategories = (i18n: I18n): Array<ExpressionPickerCategory> => [
 	{
 		type: 'emojis' as const,
 		label: i18n._(EMOJIS_DESCRIPTOR),
-		renderComponent: ({channelId, onSelect}) => (
+		renderComponent: ({channelId, onSelect, showAddEmoji}) => (
 			<EmojiPicker
 				channelId={channelId}
 				handleSelect={onSelect}
+				showAddEmoji={showAddEmoji}
 				data-flx="expressions.expression-picker-popout.render-component.emoji-picker"
 			/>
 		),
@@ -216,7 +218,7 @@ export const ExpressionPickerPopout = observer(
 		const containerRef = useRef<HTMLDivElement>(null);
 		const tabRefs = useRef<Map<ExpressionPickerTabType, HTMLButtonElement>>(new Map());
 		const {size, getHandleProps} = useResizablePane(containerRef, {
-			storageKey: AppStorageKey.UI_EXPRESSION_PICKER_SIZE,
+			storageKey: AppStorageKey.UI_EXPRESSION_PICKER_SIZE_V3,
 			defaultSize: EXPRESSION_PICKER_DEFAULT_SIZE,
 			minSize: EXPRESSION_PICKER_MIN_SIZE,
 			widthSnap: EXPRESSION_PICKER_WIDTH_SNAP,
@@ -323,7 +325,12 @@ export const ExpressionPickerPopout = observer(
 						/>
 					</div>
 					<div className={styles.content} data-flx="expressions.expression-picker-popout.content">
-						{selectedCategory.renderComponent({channelId, onSelect: handleEmojiSelect, onClose})}
+						{selectedCategory.renderComponent({
+							channelId,
+							onSelect: handleEmojiSelect,
+							onClose,
+							showAddEmoji: true,
+						})}
 					</div>
 					<ResizablePaneHandles
 						getHandleProps={getHandleProps}

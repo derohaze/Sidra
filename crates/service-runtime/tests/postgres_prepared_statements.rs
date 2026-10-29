@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use deadpool_postgres::Pool;
-use sidra_svc::postgres::{BigIntBound, KvClient, PostgresConfig, connect};
 use serde_json::{Value, json};
+use sidra_svc::postgres::{BigIntBound, KvClient, PostgresConfig, connect};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 use tokio_postgres::types::Type;

@@ -145,6 +145,31 @@ export class StripePremiumService {
 		Logger.debug({userId, premiumType, durationType, durationQuantity, newGiftEnd}, 'Premium extended by gift');
 	}
 
+	calculateGiftExtensionTarget(user: User, durationType: GiftCodeDurationType, durationQuantity: number): Date | null {
+		return this.resolveGiftExtensionEnd(user, new Date(), durationType, durationQuantity);
+	}
+
+	async extendPremiumByGiftUntil(userId: UserID, targetUntil: Date): Promise<void> {
+		const user = await this.userRepository.findUnique(userId);
+		if (!user) {
+			throw new StripeError('User not found for premium grant');
+		}
+		const currentEnd = Math.max(user.premiumUntil?.getTime() ?? 0, user.premiumGiftExtensionEndsAt?.getTime() ?? 0);
+		const premiumGiftExtensionEndsAt = new Date(Math.max(currentEnd, targetUntil.getTime()));
+		const patch: Partial<UserRow> = {
+			premium_gift_extension_ends_at: premiumGiftExtensionEndsAt,
+			premium_grace_ends_at: null,
+		};
+		if ((user.premiumType ?? 0) <= 0) {
+			patch.premium_type = UserPremiumTypes.SUBSCRIPTION;
+			patch.premium_flags = clearPerksSanitizedFlag(user.premiumFlags);
+			patch.premium_since = this.resolvePremiumSince(user.premiumSince, null, new Date());
+		}
+		const updatedUser = await this.userRepository.patchUpsert(userId, patch, user.toRow());
+		await dispatchUserUpdate(this.gatewayService, updatedUser);
+		Logger.debug({userId, targetUntil: premiumGiftExtensionEndsAt}, 'Premium gift extension applied through fixed target');
+	}
+
 	async recordGiftTrialExtension(userId: UserID, subscription: Stripe.Subscription): Promise<void> {
 		const user = await this.userRepository.findUnique(userId);
 		if (!user) {

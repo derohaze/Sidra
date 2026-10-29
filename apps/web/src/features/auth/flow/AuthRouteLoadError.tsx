@@ -8,7 +8,10 @@ import {ph} from '@lingui/core/macro';
 import {Trans} from '@lingui/react/macro';
 import type React from 'react';
 
-export function AuthRouteLoadError({retry}: LoadableErrorProps): React.JSX.Element {
+export function AuthRouteLoadError({
+	retry,
+	onChooseDifferentInstance,
+}: LoadableErrorProps & {readonly onChooseDifferentInstance?: () => void}): React.JSX.Element {
 	return (
 		<div className={styles.errorContainer} data-flx="auth.flow.auth-route-load-error.container">
 			<div className={styles.errorTitle} data-flx="auth.flow.auth-route-load-error.title">
@@ -21,6 +24,11 @@ export function AuthRouteLoadError({retry}: LoadableErrorProps): React.JSX.Eleme
 				<Button onClick={retry} fitContainer data-flx="auth.flow.auth-route-load-error.retry">
 					<Trans>Try again</Trans>
 				</Button>
+				{onChooseDifferentInstance && (
+					<Button onClick={onChooseDifferentInstance} fitContainer data-flx="auth.flow.auth-route-load-error.choose-instance">
+						<Trans>Choose a different instance</Trans>
+					</Button>
+				)}
 			</div>
 		</div>
 	);

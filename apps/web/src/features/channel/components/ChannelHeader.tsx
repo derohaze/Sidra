@@ -45,11 +45,7 @@ import {
 	isUpdaterIconVisible,
 	UpdaterIcon,
 } from '@app/features/channel/components/channel_header_components/UpdaterIcon';
-import {
-	InboxButton,
-	isStaffToolsButtonVisible,
-	StaffToolsButton,
-} from '@app/features/channel/components/channel_header_components/UtilityButtons';
+import {InboxButton} from '@app/features/channel/components/channel_header_components/UtilityButtons';
 import {useChannelSearchState} from '@app/features/channel/components/channel_view/useChannelSearchState';
 import {MessageSearchBar} from '@app/features/channel/components/message_search_bar/MessageSearchBar';
 import {ChannelTopicModal} from '@app/features/channel/components/modals/ChannelTopicModal';
@@ -216,12 +212,11 @@ export const ChannelHeader = observer(
 		const channelId = channel?.id;
 		const channelType = channel?.type;
 		const channelHasTopic = Boolean(channel?.topic);
-		const staffToolsVisible = isStaffToolsButtonVisible();
 		const updaterVisible = isUpdaterIconVisible();
 		const favoritesVisible = Accessibility.showFavorites;
 		useSkeletonLayoutReport(
-			() => reportSkeletonChannelHeaderLayout({staffToolsVisible, updaterVisible, favoritesVisible}),
-			`${staffToolsVisible}|${updaterVisible}|${favoritesVisible}`,
+			() => reportSkeletonChannelHeaderLayout({staffToolsVisible: false, updaterVisible, favoritesVisible}),
+			`${updaterVisible}|${favoritesVisible}`,
 		);
 		useEffect(() => {
 			latestSearchQueryRef.current = searchQuery;
@@ -1153,7 +1148,6 @@ export const ChannelHeader = observer(
 								</FocusRing>
 							)}
 							{!isMobile && <UpdaterIcon data-flx="channel.channel-header.updater-icon" />}
-							{!isMobile && <StaffToolsButton data-flx="channel.channel-header.staff-tools-button" />}
 							{!isMobile && <InboxButton data-flx="channel.channel-header.inbox-button" />}
 						</div>
 					</NativeDragRegion>

@@ -660,6 +660,7 @@
 	overflow: hidden;
 	padding-block-end: 0.0625rem;
 	line-height: var(--message-line-height);
+	text-align: start;
 	white-space: break-spaces;
 	word-break: break-word;
 	min-inline-size: 0;
@@ -1272,6 +1273,7 @@
 	min-inline-size: 0;
 	max-inline-size: 100%;
 	padding-inline-start: var(--message-compact-text-indent-from-username);
+	text-align: start;
 	text-indent: calc(-1 * var(--message-compact-text-indent-from-username));
 	user-select: text;
 	-webkit-user-select: text;

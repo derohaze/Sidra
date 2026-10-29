@@ -11,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -27,9 +28,10 @@ import (
 var Version = "0.1.0"
 
 type globalOptions struct {
-	dir      string
-	runtime  string
-	overlays []string
+	dir         string
+	runtime     string
+	projectName string
+	overlays    []string
 }
 
 // Run executes one invocation and returns the process exit code.
@@ -56,7 +58,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	case "install":
 		return runInstall(options, rest, stdout, stderr)
 	}
-	deployment, err := deploy.ResolveDeployment(options.dir, options.runtime, options.overlays)
+	deployment, err := deploy.ResolveDeployment(options.dir, options.runtime, options.overlays, options.projectName)
 	if err != nil {
 		fmt.Fprintln(stderr, "sidractl:", err)
 		return 1
@@ -66,6 +68,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return runDoctor(deployment, rest, stdout, stderr)
 	case "config":
 		return runConfig(deployment, rest, stdout, stderr)
+	case "auto-upgrade":
+		return runAutoUpgrade(deployment, rest, stdout, stderr)
 	case "status":
 		return runSimple(deployment, []string{"ps"}, stdout, stderr)
 	case "start":
@@ -122,6 +126,15 @@ func parseGlobal(args []string) (globalOptions, []string, error) {
 				return options, nil, err
 			}
 			options.runtime = parsed
+		case "--project-name":
+			parsed, err := readValue()
+			if err != nil {
+				return options, nil, err
+			}
+			if !validProjectName(parsed) {
+				return options, nil, fmt.Errorf("invalid project name %q", parsed)
+			}
+			options.projectName = parsed
 		case "--overlay":
 			parsed, err := readValue()
 			if err != nil {
@@ -141,7 +154,7 @@ func printUsage(out io.Writer) {
 	fmt.Fprint(out, `sidractl - optional management CLI for a self-hosted SIDRA deployment
 
 Usage:
-  sidractl [--dir DIR] [--runtime auto|docker|podman] [--overlay FILE] COMMAND [FLAGS]
+  sidractl [--dir DIR] [--runtime auto|docker|podman] [--project-name NAME] [--overlay FILE] COMMAND [FLAGS]
 
 The Compose project in deploy/self-hosting remains the deployment definition.
 sidractl does not replace it, and manual "docker compose" use keeps working.
@@ -158,6 +171,7 @@ Commands:
   upgrade     Pull images, apply an image tag and recreate the services
   rollback    Return to the tag recorded before the last upgrade
   backup      Dump PostgreSQL to a timestamped custom-format archive
+  auto-upgrade Show or change the optional daily upgrade schedule
   restore     Restore a PostgreSQL dump (requires --yes)
   search      Manage SIDRA search indexes
   config      Validate the Compose configuration
@@ -169,6 +183,9 @@ Examples:
   sidractl upgrade --tag v2
   sidractl rollback
   sidractl backup --out ./backups
+  sidractl --dir ./second --project-name sidra-second install --domain chat.example.com
+  sidractl auto-upgrade on --at 04:00
+  sidractl auto-upgrade off
   sidractl restore ./backups/sidra-postgres-20261025-120000.dump --yes
   SIDRA_ADMIN_API_KEY=... sidractl search reindex
 `)
@@ -223,6 +240,8 @@ func runInstall(options globalOptions, args []string, stdout, stderr io.Writer) 
 	flags.SetOutput(stderr)
 	domain := flags.String("domain", "", "public hostname for a new .env")
 	force := flags.Bool("force", false, "replace an existing .env")
+	voiceTCPPort := flags.Int("voice-tcp-port", 0, "host TCP port for LiveKit voice")
+	voiceUDPPort := flags.Int("voice-udp-port", 0, "host UDP port for LiveKit voice")
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
@@ -241,7 +260,9 @@ func runInstall(options globalOptions, args []string, stdout, stderr io.Writer) 
 		return 1
 	}
 	envPath := filepath.Join(absolute, ".env")
-	if _, statErr := os.Stat(envPath); statErr != nil || *force {
+	_, statErr := os.Stat(envPath)
+	newEnv := statErr != nil || *force
+	if newEnv {
 		if *domain == "" {
 			fmt.Fprintln(stderr, "sidractl: install needs --domain when .env does not exist")
 			return 2
@@ -273,7 +294,40 @@ func runInstall(options globalOptions, args []string, stdout, stderr io.Writer) 
 		fmt.Fprintln(stderr, "sidractl: SIDRA_EDGE_TRUSTED_PROXIES:", err)
 		return 1
 	}
-	deployment, err := deploy.ResolveDeployment(absolute, options.runtime, options.overlays)
+	if (*voiceTCPPort == 0) != (*voiceUDPPort == 0) {
+		fmt.Fprintln(stderr, "sidractl: pass both --voice-tcp-port and --voice-udp-port")
+		return 2
+	}
+	if *voiceTCPPort != 0 {
+		if !validPort(*voiceTCPPort) || !validPort(*voiceUDPPort) {
+			fmt.Fprintln(stderr, "sidractl: voice ports must be between 1 and 65535")
+			return 2
+		}
+		if err := writeEnvValue(envPath, "SIDRA_LIVEKIT_TCP_PORT", fmt.Sprint(*voiceTCPPort)); err != nil {
+			fmt.Fprintln(stderr, "sidractl: could not save voice ports:", err)
+			return 1
+		}
+		if err := writeEnvValue(envPath, "SIDRA_LIVEKIT_UDP_PORT", fmt.Sprint(*voiceUDPPort)); err != nil {
+			fmt.Fprintln(stderr, "sidractl: could not save voice ports:", err)
+			return 1
+		}
+	} else if newEnv && options.projectName != "" {
+		tcpPort, udpPort, err := findFreeVoicePortPair(7883, 7884)
+		if err != nil {
+			fmt.Fprintln(stderr, "sidractl: could not find an available voice port pair:", err)
+			return 1
+		}
+		if err := writeEnvValue(envPath, "SIDRA_LIVEKIT_TCP_PORT", fmt.Sprint(tcpPort)); err != nil {
+			fmt.Fprintln(stderr, "sidractl: could not save voice ports:", err)
+			return 1
+		}
+		if err := writeEnvValue(envPath, "SIDRA_LIVEKIT_UDP_PORT", fmt.Sprint(udpPort)); err != nil {
+			fmt.Fprintln(stderr, "sidractl: could not save voice ports:", err)
+			return 1
+		}
+		fmt.Fprintf(stdout, "Using voice ports TCP %d and UDP %d for project %s.\n", tcpPort, udpPort, options.projectName)
+	}
+	deployment, err := deploy.ResolveDeployment(absolute, options.runtime, options.overlays, options.projectName)
 	if err != nil {
 		fmt.Fprintln(stderr, "sidractl:", err)
 		return 1
@@ -427,6 +481,7 @@ func runUpgrade(deployment deploy.Deployment, args []string, stdout, stderr io.W
 	flags.SetOutput(stderr)
 	tag := flags.String("tag", "", "image tag to deploy; defaults to the current tag")
 	noPull := flags.Bool("no-pull", false, "skip pulling images")
+	_ = flags.Bool("yes", false, "run without interactive confirmation")
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
@@ -541,11 +596,12 @@ func runBackup(deployment deploy.Deployment, args []string, stdout, stderr io.Wr
 	flags.SetOutput(stderr)
 	outDir := flags.String("out", filepath.Join(deployment.Dir, "backups"), "directory for the dump")
 	keep := flags.Int("keep", 0, "keep only the newest N SIDRA PostgreSQL backups (0 keeps all)")
+	jobs := flags.Int("jobs", 1, "parallel dump workers; values above 1 use a directory archive")
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
-	if *keep < 0 {
-		fmt.Fprintln(stderr, "sidractl: --keep must be zero or greater")
+	if *keep < 0 || *jobs < 1 || *jobs > 32 {
+		fmt.Fprintln(stderr, "sidractl: --keep must be zero or greater and --jobs must be between 1 and 32")
 		return 2
 	}
 	env, err := deploy.LoadEnv(deployment.EnvFile)
@@ -562,16 +618,24 @@ func runBackup(deployment deploy.Deployment, args []string, stdout, stderr io.Wr
 		return 1
 	}
 	user, database := deployment.PostgresTarget(env)
-	name := fmt.Sprintf("sidra-postgres-%s.dump", time.Now().UTC().Format("20060102-150405"))
-	path := filepath.Join(*outDir, name)
-	command := []string{
-		"exec", "-T", "postgres",
-		"pg_dump", "-U", user, "-d", database,
-		"--format=custom", "--no-owner", "--no-privileges",
+	stamp := time.Now().UTC().Format("20060102-150405")
+	name := fmt.Sprintf("sidra-postgres-%s.dump", stamp)
+	if *jobs > 1 {
+		name = fmt.Sprintf("sidra-postgres-%s.dir", stamp)
 	}
+	path := filepath.Join(*outDir, name)
 	fmt.Fprintf(stdout, "Dumping PostgreSQL database %q to %s...\n", database, path)
-	if err := deployment.RunToFile(path, command...); err != nil {
-		fmt.Fprintln(stderr, "sidractl: backup failed:", err)
+	var backupErr error
+	if *jobs == 1 {
+		backupErr = deployment.RunToFile(path,
+			"exec", "-T", "postgres", "pg_dump", "-U", user, "-d", database,
+			"--format=custom", "--no-owner", "--no-privileges",
+		)
+	} else {
+		backupErr = runParallelBackup(deployment, *outDir, name, user, database, *jobs, stdout, stderr)
+	}
+	if backupErr != nil {
+		fmt.Fprintln(stderr, "sidractl: backup failed:", backupErr)
 		return 1
 	}
 	fmt.Fprintln(stdout, "Backup complete.")
@@ -580,6 +644,64 @@ func runBackup(deployment deploy.Deployment, args []string, stdout, stderr io.Wr
 	} else if removed > 0 {
 		fmt.Fprintf(stdout, "Removed %d older backup(s); keeping the newest %d.\n", removed, *keep)
 	}
+	return 0
+}
+
+func runParallelBackup(deployment deploy.Deployment, outDir, name, user, database string, jobs int, stdout, stderr io.Writer) error {
+	outputPath := filepath.Join(outDir, name)
+	if _, err := os.Stat(outputPath); err == nil {
+		return fmt.Errorf("backup destination already exists: %s", outputPath)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	containerPath := filepath.ToSlash(filepath.Join("/tmp", name))
+	defer func() {
+		_ = deployment.Run(io.Discard, io.Discard, "exec", "-T", "postgres", "rm", "-r", "--", containerPath)
+	}()
+	if err := deployment.Run(stdout, stderr,
+		"exec", "-T", "postgres", "pg_dump", "-U", user, "-d", database,
+		"--format=directory", "--jobs", fmt.Sprint(jobs), "--file", containerPath,
+		"--no-owner", "--no-privileges",
+	); err != nil {
+		return err
+	}
+	absOutDir, err := filepath.Abs(outDir)
+	if err != nil {
+		return err
+	}
+	if err := deployment.Run(stdout, stderr, "cp", "postgres:"+containerPath, absOutDir); err != nil {
+		return err
+	}
+	if _, err := os.Stat(outputPath); err != nil {
+		return fmt.Errorf("compose copied the parallel backup, but %s is unavailable: %w", outputPath, err)
+	}
+	return nil
+}
+
+func restoreDirectoryBackup(deployment deploy.Deployment, path, user, database string, stdout, stderr io.Writer) int {
+	name := fmt.Sprintf("sidra-restore-%d-%d", time.Now().UnixNano(), os.Getpid())
+	containerPath := filepath.ToSlash(filepath.Join("/tmp", name))
+	defer func() {
+		_ = deployment.Run(io.Discard, io.Discard, "exec", "-T", "postgres", "rm", "-r", "--", containerPath)
+	}()
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	if err := deployment.Run(stdout, stderr, "cp", absPath, "postgres:"+containerPath); err != nil {
+		fmt.Fprintln(stderr, "sidractl: could not copy backup into PostgreSQL container:", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "Restoring directory backup %s into database %q...\n", path, database)
+	if err := deployment.Run(stdout, stderr,
+		"exec", "-T", "postgres", "pg_restore", "-U", user, "-d", database,
+		"--clean", "--if-exists", "--no-owner", "--no-privileges", containerPath,
+	); err != nil {
+		fmt.Fprintln(stderr, "sidractl: restore failed:", err)
+		return 1
+	}
+	fmt.Fprintln(stdout, "Restore complete.")
 	return 0
 }
 
@@ -593,22 +715,29 @@ func pruneBackups(dir string, keep int) (int, error) {
 	}
 	backups := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasPrefix(entry.Name(), "sidra-postgres-") || !strings.HasSuffix(entry.Name(), ".dump") {
+		if !strings.HasPrefix(entry.Name(), "sidra-postgres-") || !(strings.HasSuffix(entry.Name(), ".dump") && !entry.IsDir() || strings.HasSuffix(entry.Name(), ".dir") && entry.IsDir()) {
 			continue
 		}
 		info, err := entry.Info()
 		if err != nil {
 			return 0, err
 		}
-		if info.Mode().IsRegular() {
+		if strings.HasSuffix(entry.Name(), ".dump") && info.Mode().IsRegular() || strings.HasSuffix(entry.Name(), ".dir") && info.IsDir() {
 			backups = append(backups, entry.Name())
 		}
 	}
 	sort.Sort(sort.Reverse(sort.StringSlice(backups)))
 	removed := 0
 	for _, name := range backups[min(keep, len(backups)):] {
-		if err := os.Remove(filepath.Join(dir, name)); err != nil {
-			return removed, err
+		path := filepath.Join(dir, name)
+		var removeErr error
+		if strings.HasSuffix(name, ".dir") {
+			removeErr = os.RemoveAll(path)
+		} else {
+			removeErr = os.Remove(path)
+		}
+		if removeErr != nil {
+			return removed, removeErr
 		}
 		removed++
 	}
@@ -626,12 +755,11 @@ func runRestore(deployment deploy.Deployment, args []string, stdout, stderr io.W
 		fmt.Fprintln(stderr, "sidractl: restore replaces the live database; pass --yes to confirm")
 		return 2
 	}
-	file, err := os.Open(path)
+	info, err := os.Stat(path)
 	if err != nil {
 		fmt.Fprintln(stderr, "sidractl:", err)
 		return 1
 	}
-	defer file.Close()
 	env, err := deploy.LoadEnv(deployment.EnvFile)
 	if err != nil {
 		fmt.Fprintln(stderr, "sidractl:", err)
@@ -642,6 +770,15 @@ func runRestore(deployment deploy.Deployment, args []string, stdout, stderr io.W
 		return 1
 	}
 	user, database := deployment.PostgresTarget(env)
+	if info.IsDir() {
+		return restoreDirectoryBackup(deployment, path, user, database, stdout, stderr)
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	defer file.Close()
 	command := []string{
 		"exec", "-T", "postgres",
 		"pg_restore", "-U", user, "-d", database,
@@ -694,6 +831,48 @@ func parseRestoreArgs(args []string) (string, bool, error) {
 
 func validateTrustedProxies(env deploy.Env) error {
 	return deploy.ValidateTrustedProxies(env.Value("SIDRA_EDGE_TRUSTED_PROXIES", "127.0.0.1/32"))
+}
+
+func validProjectName(value string) bool {
+	if len(value) == 0 || len(value) > 63 {
+		return false
+	}
+	for index, char := range value {
+		valid := char >= 'a' && char <= 'z' || char >= '0' && char <= '9' || char == '-' || char == '_'
+		if !valid || index == 0 && (char == '-' || char == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+func validPort(port int) bool {
+	return port >= 1 && port <= 65535
+}
+
+func findFreeVoicePortPair(tcpStart, udpStart int) (int, int, error) {
+	for tcp, udp := tcpStart, udpStart; tcp <= 65533 && udp <= 65535; tcp, udp = tcp+2, udp+2 {
+		tcpListener, err := net.Listen("tcp", net.JoinHostPort("", fmt.Sprint(tcp)))
+		if err != nil {
+			continue
+		}
+		udpListener, err := net.ListenPacket("udp", net.JoinHostPort("", fmt.Sprint(udp)))
+		_ = tcpListener.Close()
+		if err != nil {
+			continue
+		}
+		_ = udpListener.Close()
+		return tcp, udp, nil
+	}
+	return 0, 0, errors.New("no free TCP/UDP voice port pair remains")
+}
+
+func writeEnvValue(path, key, value string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, deploy.SetEnvValue(data, key, value), 0o600)
 }
 
 func externalPostgres(env deploy.Env) bool {

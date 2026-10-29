@@ -46,7 +46,7 @@ describe('createDesktopModuleRequest', () => {
 		expect(listener).toHaveBeenCalledTimes(1);
 	});
 
-	it('holds off while the module is unavailable, then upgrades on the scheduled retry', async () => {
+	it('does not retry when the shell reports that the module is unavailable', async () => {
 		let call = 0;
 		const ensure = installEnsure((module) => {
 			call += 1;
@@ -58,15 +58,14 @@ describe('createDesktopModuleRequest', () => {
 
 		await expect(request.ensure()).resolves.toBe('unavailable');
 		expect(request.isSettled()).toBe(false);
+		expect(request.isUnavailable()).toBe(true);
 		expect(listener).toHaveBeenCalled();
-		const notificationsBeforeRetry = listener.mock.calls.length;
 
 		await vi.advanceTimersByTimeAsync(BACKOFF_MAX_MS);
 
-		expect(ensure).toHaveBeenCalledTimes(2);
-		expect(request.isSettled()).toBe(true);
-		expect(listener.mock.calls.length).toBeGreaterThan(notificationsBeforeRetry);
-		await expect(request.ensure()).resolves.toBeNull();
+		expect(ensure).toHaveBeenCalledTimes(1);
+		expect(request.isSettled()).toBe(false);
+		await expect(request.ensure()).resolves.toBe('unavailable');
 	});
 
 	it('recovers on the scheduled retry after the shell rejects the request', async () => {
@@ -102,8 +101,12 @@ describe('createDesktopModuleRequest', () => {
 		expect(request.isSettled()).toBe(true);
 	});
 
-	it('clears the armed retry timer on reset so no further load fires', async () => {
-		const ensure = installEnsure(settled('unavailable'));
+	it('clears unavailable state on reset so the shell can retry', async () => {
+		let call = 0;
+		const ensure = installEnsure((module) => {
+			call += 1;
+			return Promise.resolve({module, status: call === 1 ? 'unavailable' : 'installed'});
+		});
 		const request = createDesktopModuleRequest(MODULE_NAME);
 
 		await expect(request.ensure()).resolves.toBe('unavailable');
@@ -111,9 +114,11 @@ describe('createDesktopModuleRequest', () => {
 
 		request.reset();
 		await vi.advanceTimersByTimeAsync(BACKOFF_MAX_MS);
+		await expect(request.ensure()).resolves.toBe('installed');
 
-		expect(ensure).toHaveBeenCalledTimes(1);
-		expect(request.isSettled()).toBe(false);
+		expect(ensure).toHaveBeenCalledTimes(2);
+		expect(request.isUnavailable()).toBe(false);
+		expect(request.isSettled()).toBe(true);
 	});
 
 	it('coalesces a re-entrant ensure fired from a notify listener into the in-flight load', async () => {

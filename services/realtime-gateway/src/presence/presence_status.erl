@@ -7,7 +7,8 @@
     get_current_status/1,
     get_flattened_mobile/1,
     get_flattened_afk/1,
-    collect_sessions_for_replace/1
+    collect_sessions_for_replace/1,
+    effective_sessions/1
 ]).
 
 -export_type([status/0, sessions/0]).
@@ -16,6 +17,19 @@
 -type status() :: online | offline | idle | dnd | invisible.
 -type session_entry() :: #{status := status(), afk := boolean(), mobile := boolean(), _ => _}.
 -type sessions() :: #{session_id() => session_entry()}.
+
+-spec effective_sessions(#{sessions := sessions(), _ => _}) -> sessions().
+effective_sessions(#{sessions := Sessions} = State) ->
+    case maps:get(settings_invisible, State, false) of
+        true -> maps:map(fun(_SessionId, Session) -> force_invisible(Session) end, Sessions);
+        false -> Sessions
+    end.
+
+-spec force_invisible(session_entry()) -> session_entry().
+force_invisible(#{status := offline} = Session) ->
+    Session;
+force_invisible(Session) ->
+    Session#{status => invisible}.
 
 -spec get_current_status(sessions()) -> status().
 get_current_status(Sessions) ->
@@ -247,4 +261,21 @@ collect_sessions_for_replace_test() ->
     [AllSession | Rest] = Result,
     ?assertEqual(<<"all">>, maps:get(<<"session_id">>, AllSession)),
     ?assertEqual(1, length(Rest)).
+
+effective_sessions_applies_invisible_settings_without_mutating_sessions_test() ->
+    Sessions = #{
+        <<"online">> => #{status => online, afk => false, mobile => false},
+        <<"idle">> => #{status => idle, afk => true, mobile => false},
+        <<"offline">> => #{status => offline, afk => false, mobile => false}
+    },
+    State = #{sessions => Sessions, settings_invisible => true},
+    Effective = effective_sessions(State),
+    ?assertEqual(invisible, maps:get(status, maps:get(<<"online">>, Effective))),
+    ?assertEqual(invisible, maps:get(status, maps:get(<<"idle">>, Effective))),
+    ?assertEqual(offline, maps:get(status, maps:get(<<"offline">>, Effective))),
+    ?assertEqual(Sessions, maps:get(sessions, State)).
+
+effective_sessions_keeps_per_session_status_when_visible_test() ->
+    Sessions = #{<<"s1">> => #{status => idle, afk => false, mobile => false}},
+    ?assertEqual(Sessions, effective_sessions(#{sessions => Sessions, settings_invisible => false})).
 -endif.

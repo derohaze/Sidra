@@ -58,24 +58,19 @@ export class StripeGiftService {
 
 	async redeemGiftCode(userId: UserID, code: string): Promise<void> {
 		const lockKey = `gift_redeem_lock:${code}`;
-		const appliedKey = `gift_redeem_applied:${code}`;
-		Logger.debug({userId, giftCode: code, lockKey, appliedKey}, 'Starting gift code redemption');
-		const hasAppliedSentinel = await this.cacheService.get<boolean>(appliedKey);
-		if (hasAppliedSentinel) {
-			const giftCode = await this.userRepository.findGiftCode(code);
-			if (giftCode?.redeemedByUserId === userId) {
-				Logger.debug({userId, giftCode: code}, 'Gift code was already redeemed by this user');
-				return;
-			}
-			Logger.debug({userId, giftCode: code, appliedKey}, 'Gift redemption blocked by applied sentinel');
-			throw new GiftCodeAlreadyRedeemedError();
-		}
+		Logger.debug({userId, giftCode: code, lockKey}, 'Starting gift code redemption');
 		const lockToken = await this.cacheService.acquireLock(lockKey, seconds('2 minutes'));
 		if (!lockToken) {
 			Logger.debug({userId, giftCode: code, lockKey}, 'Gift redemption blocked by concurrent redemption lock');
 			throw new StripeGiftRedemptionInProgressError();
 		}
+		const userLockKey = `gift_redeem_user_lock:${userId}`;
+		let userLockToken: string | null = null;
 		try {
+			userLockToken = await this.cacheService.acquireLock(userLockKey, seconds('2 minutes'));
+			if (!userLockToken) {
+				throw new StripeGiftRedemptionInProgressError();
+			}
 			const giftCode = await this.userRepository.findGiftCode(code);
 			if (!giftCode || giftCode.revokedAt) {
 				Logger.debug({userId, giftCode: code}, 'Gift code not found during redemption');
@@ -92,30 +87,16 @@ export class StripeGiftService {
 				'Loaded gift code for redemption',
 			);
 			if (giftCode.redeemedByUserId) {
-				if (giftCode.redeemedByUserId === userId) {
+				if (giftCode.redeemedByUserId !== userId) {
+					throw new GiftCodeAlreadyRedeemedError();
+				}
+				if (giftCode.redemptionStatus === 'completed') {
 					Logger.debug({userId, giftCode: code}, 'Gift code was already redeemed by this user');
 					return;
 				}
-				await this.cacheService.set(appliedKey, true, seconds('365 days'));
-				Logger.debug(
-					{
-						userId,
-						giftCode: code,
-						appliedKey,
-						redeemedByUserId: giftCode.redeemedByUserId,
-					},
-					'Gift code already redeemed in database; applied sentinel written',
-				);
-				throw new GiftCodeAlreadyRedeemedError();
-			}
-			const redeemedGiftCacheKey = `redeemed_gift_codes:${code}`;
-			if (await this.cacheService.get<boolean>(redeemedGiftCacheKey)) {
-				await this.cacheService.set(appliedKey, true, seconds('365 days'));
-				Logger.debug(
-					{userId, giftCode: code, redeemedGiftCacheKey, appliedKey},
-					'Gift code already redeemed in cache; applied sentinel written',
-				);
-				throw new GiftCodeAlreadyRedeemedError();
+				if (giftCode.redemptionStatus !== 'pending') {
+					throw new StripeGiftRedemptionInProgressError();
+				}
 			}
 			const user = await this.userRepository.findUnique(userId);
 			if (!user) {
@@ -134,122 +115,24 @@ export class StripeGiftService {
 				},
 				'Loaded redeemer state for gift redemption',
 			);
-			this.checkoutService.validateUserCanPurchase(user);
-			Logger.debug({userId, giftCode: code}, 'Redeemer passed gift purchase validation');
-			if (user.premiumType === UserPremiumTypes.LIFETIME) {
+			const isRedemptionRecovery = giftCode.redeemedByUserId === userId;
+			if (!isRedemptionRecovery) {
+				this.checkoutService.validateUserCanPurchase(user);
+				Logger.debug({userId, giftCode: code}, 'Redeemer passed gift purchase validation');
+			}
+			if (!isRedemptionRecovery && user.premiumType === UserPremiumTypes.LIFETIME) {
 				Logger.debug({userId, giftCode: code}, 'Rejecting redemption for lifetime user');
 				throw new CannotRedeemPlutoniumWithVisionaryError((await getBillingBranding()).premiumName);
 			}
-			await this.userRepository.redeemGiftCode(code, userId);
-			Logger.debug({userId, giftCode: code}, 'Applied gift redemption row update');
-			try {
-				const premiumType = giftCode.durationQuantity === 0 ? UserPremiumTypes.LIFETIME : UserPremiumTypes.SUBSCRIPTION;
-				Logger.debug({userId, giftCode: code, premiumType}, 'Computed premium type from gift duration');
-				if (premiumType === UserPremiumTypes.LIFETIME && user.stripeSubscriptionId && this.stripe) {
-					Logger.debug(
-						{
-							userId,
-							giftCode: code,
-							stripeSubscriptionId: user.stripeSubscriptionId,
-						},
-						'Cancelling active Stripe subscription before lifetime grant',
-					);
-					await this.cancelStripeSubscriptionImmediately(user);
-				}
-				const stackedSubscription =
-					premiumType === UserPremiumTypes.SUBSCRIPTION
-						? await this.tryStackSubscriptionGiftOntoStripeSubscription(user, giftCode, code)
-						: null;
-				Logger.debug(
-					{
-						userId,
-						giftCode: code,
-						stackedOntoStripeSubscription: stackedSubscription !== null,
-					},
-					'Gift redemption stacking decision completed',
-				);
-				if (stackedSubscription) {
-					Logger.debug(
-						{
-							userId,
-							giftCode: code,
-							durationType: giftCode.durationType,
-							durationQuantity: giftCode.durationQuantity,
-						},
-						'Recording gift extension in gift bucket alongside Stripe trial stacking',
-					);
-					if (stackedSubscription.subscription) {
-						await this.premiumService.recordGiftTrialExtension(userId, stackedSubscription.subscription);
-					}
-				} else if (premiumType === UserPremiumTypes.LIFETIME && giftCode.visionarySequenceNumber != null) {
-					const GIFT_CODE_SENTINEL_USER_ID = createUserID(-1n);
-					Logger.debug(
-						{
-							userId,
-							giftCode: code,
-							visionarySequenceNumber: giftCode.visionarySequenceNumber,
-						},
-						'Applying lifetime gift through visionary-slot transfer flow',
-					);
-					await this.userRepository.unreserveVisionarySlot(
-						giftCode.visionarySequenceNumber,
-						GIFT_CODE_SENTINEL_USER_ID,
-					);
-					await this.premiumService.grantPremiumFromGiftWithDuration(
-						userId,
-						premiumType,
-						giftCode.durationType,
-						giftCode.durationQuantity,
-						giftCode.visionarySequenceNumber,
-					);
-					await this.userRepository.reserveVisionarySlot(giftCode.visionarySequenceNumber, userId);
-				} else {
-					Logger.debug(
-						{
-							userId,
-							giftCode: code,
-							durationType: giftCode.durationType,
-							durationQuantity: giftCode.durationQuantity,
-							premiumType,
-						},
-						'Applying gift premium via user premium field grant',
-					);
-					await this.premiumService.extendPremiumByGift(
-						userId,
-						premiumType,
-						giftCode.durationType,
-						giftCode.durationQuantity,
-						false,
-					);
-					await this.stopStoreRenewalsPastTrialLimit(userId);
-				}
-				Logger.debug({userId, giftCode: code}, 'Completed entitlement grant path for redeemed gift');
-			} catch (entitlementError: unknown) {
-				try {
-					await this.userRepository.unredeemGiftCode(code, userId);
-					Logger.warn(
-						{userId, giftCode: code, error: entitlementError},
-						'Rolled back gift code redemption after entitlement grant failure',
-					);
-				} catch (rollbackError: unknown) {
-					Logger.error(
-						{userId, giftCode: code, entitlementError, rollbackError},
-						'Failed to roll back gift code redemption after entitlement grant failure',
-					);
-				}
-				throw entitlementError;
+			if (!(await this.userRepository.redeemGiftCode(code, userId))) {
+				throw new GiftCodeAlreadyRedeemedError();
 			}
-			await this.cacheService.set(`redeemed_gift_codes:${code}`, true, seconds('5 minutes'));
-			await this.cacheService.set(appliedKey, true, seconds('365 days'));
-			Logger.debug(
-				{
-					userId,
-					giftCode: code,
-					redeemedGiftCacheKey: `redeemed_gift_codes:${code}`,
-					appliedKey,
-				},
-				'Gift redemption cache sentinels written',
-			);
+			Logger.debug({userId, giftCode: code}, 'Applied gift redemption row update');
+			await this.applyGiftRedemption(user, giftCode, code);
+			Logger.debug({userId, giftCode: code}, 'Completed entitlement grant path for redeemed gift');
+			if (!(await this.userRepository.completeGiftCodeRedemption(code, userId))) {
+				throw new StripeGiftRedemptionInProgressError();
+			}
 			Logger.debug(
 				{
 					userId,
@@ -260,8 +143,103 @@ export class StripeGiftService {
 				'Gift code redeemed',
 			);
 		} finally {
+			if (userLockToken) {
+				await this.cacheService.releaseLock(userLockKey, userLockToken);
+			}
 			await this.cacheService.releaseLock(lockKey, lockToken);
 			Logger.debug({userId, giftCode: code, lockKey}, 'Gift redemption lock released');
+		}
+	}
+
+	private async applyGiftRedemption(user: User, giftCode: GiftCode, code: string): Promise<void> {
+		if (giftCode.redemptionMode === 'lifetime') {
+			await this.applyLifetimeGift(user, giftCode);
+			return;
+		}
+		if (giftCode.redemptionMode === 'stripe_trial') {
+			await this.applyStackedGift(user, giftCode, code);
+			return;
+		}
+		if (giftCode.redemptionMode === 'premium_until') {
+			await this.applyPremiumUntilGift(user.id, giftCode.redemptionPremiumTargetUntil);
+			return;
+		}
+
+		if (giftCode.durationQuantity === 0) {
+			await this.prepareGiftRedemption(code, user.id, 'lifetime', null);
+			await this.applyLifetimeGift(user, giftCode);
+			return;
+		}
+		const stackedGift = await this.tryStackSubscriptionGiftOntoStripeSubscription(user, giftCode, code);
+		if (stackedGift) {
+			await this.prepareGiftRedemption(code, user.id, 'stripe_trial', null);
+			await this.premiumService.recordGiftTrialExtension(user.id, stackedGift.subscription);
+			return;
+		}
+		const targetUntil = this.premiumService.calculateGiftExtensionTarget(
+			user,
+			giftCode.durationType,
+			giftCode.durationQuantity,
+		);
+		if (!targetUntil) {
+			throw new StripeError('Subscription gift duration did not produce a premium target');
+		}
+		await this.prepareGiftRedemption(code, user.id, 'premium_until', targetUntil);
+		await this.applyPremiumUntilGift(user.id, targetUntil);
+	}
+
+	private async applyLifetimeGift(user: User, giftCode: GiftCode): Promise<void> {
+		if (user.stripeSubscriptionId && this.stripe) {
+			await this.cancelStripeSubscriptionImmediately(user);
+		}
+		const sequenceNumber = giftCode.visionarySequenceNumber;
+		if (sequenceNumber === null) {
+			await this.premiumService.extendPremiumByGift(
+				user.id,
+				UserPremiumTypes.LIFETIME,
+				giftCode.durationType,
+				giftCode.durationQuantity,
+				false,
+			);
+			return;
+		}
+		if (user.premiumLifetimeSequence !== sequenceNumber) {
+			await this.userRepository.unreserveVisionarySlot(sequenceNumber, createUserID(-1n));
+			await this.premiumService.grantPremiumFromGiftWithDuration(
+				user.id,
+				UserPremiumTypes.LIFETIME,
+				giftCode.durationType,
+				giftCode.durationQuantity,
+				sequenceNumber,
+			);
+		}
+		await this.userRepository.reserveVisionarySlot(sequenceNumber, user.id);
+	}
+
+	private async applyStackedGift(user: User, giftCode: GiftCode, code: string): Promise<void> {
+		const stackedGift = await this.tryStackSubscriptionGiftOntoStripeSubscription(user, giftCode, code);
+		if (!stackedGift) {
+			throw new StripeGiftRedemptionInProgressError();
+		}
+		await this.premiumService.recordGiftTrialExtension(user.id, stackedGift.subscription);
+	}
+
+	private async applyPremiumUntilGift(userId: UserID, targetUntil: Date | null): Promise<void> {
+		if (!targetUntil) {
+			throw new StripeGiftRedemptionInProgressError();
+		}
+		await this.premiumService.extendPremiumByGiftUntil(userId, targetUntil);
+		await this.stopStoreRenewalsPastTrialLimit(userId);
+	}
+
+	private async prepareGiftRedemption(
+		code: string,
+		userId: UserID,
+		mode: 'lifetime' | 'stripe_trial' | 'premium_until',
+		targetUntil: Date | null,
+	): Promise<void> {
+		if (!(await this.userRepository.prepareGiftCodeRedemption(code, userId, mode, targetUntil))) {
+			throw new StripeGiftRedemptionInProgressError();
 		}
 	}
 
@@ -353,7 +331,7 @@ export class StripeGiftService {
 		user: User,
 		giftCode: GiftCode,
 		code: string,
-	): Promise<{subscription: Stripe.Subscription | null} | null> {
+	): Promise<{subscription: Stripe.Subscription} | null> {
 		const hasCurrentSubscriptionState = this.hasCurrentSubscriptionState(user);
 		if (!hasCurrentSubscriptionState || !user.stripeSubscriptionId || !this.stripe) {
 			Logger.debug(
@@ -395,8 +373,11 @@ export class StripeGiftService {
 				);
 				return null;
 			}
+			if (extension.kind === 'inflight') {
+				throw new StripeGiftRedemptionInProgressError();
+			}
 			Logger.debug({userId: user.id, giftCode: code}, 'Stacked gift duration onto Stripe subscription');
-			return {subscription: extension.kind === 'extended' ? extension.subscription : null};
+			return {subscription: extension.subscription};
 		} catch (error: unknown) {
 			if (!this.shouldFallbackToPremiumFieldGrant(error)) {
 				Logger.error(

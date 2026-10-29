@@ -54,7 +54,7 @@ func TestExternalPostgresDetection(t *testing.T) {
 }
 
 func TestDocumentedCommandsAreRouted(t *testing.T) {
-	commands := []string{"init", "install", "doctor", "status", "logs", "start", "stop", "restart", "upgrade", "rollback", "backup", "restore", "search", "config"}
+	commands := []string{"init", "install", "doctor", "status", "logs", "start", "stop", "restart", "upgrade", "rollback", "backup", "auto-upgrade", "restore", "search", "config"}
 	_, stdout, _ := run(t, "help")
 	for _, command := range commands {
 		if !strings.Contains(stdout, "  "+command) {

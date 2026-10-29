@@ -3,7 +3,7 @@
 import AppStorage from '@app/features/platform/state/PersistentStorage';
 import {makeAutoObservable} from 'mobx';
 
-type ThemeStudioSection = 'library' | 'tokens' | 'quickCss' | 'assets' | 'settings';
+export type ThemeStudioSection = 'library' | 'tokens' | 'quickCss' | 'assets' | 'settings';
 
 const SECTION_STORAGE_KEY = 'ThemeStudio:section';
 const EXPANDED_GROUPS_STORAGE_KEY = 'ThemeStudio:expandedGroups';

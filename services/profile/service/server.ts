@@ -24,7 +24,22 @@
 // SIDRA_ADMIN_USER_IDS. badges-cli.ts edits the same database without HTTP.
 
 import {Database} from 'bun:sqlite';
-import {BADGE_IDS, openBadgeDb} from './badges-db';
+import {openBadgeDb} from './badges-db';
+import {
+	catalogBadgeOrder,
+	createCosmetic,
+	ensureCosmeticsSchema,
+	findCosmetic,
+	insertCosmeticAsset,
+	listAssignedCosmeticIds,
+	listCosmeticAssets,
+	listCosmetics,
+	isSafeCosmeticRenderer,
+	setCosmeticArchived,
+	updateCosmetic,
+	type CosmeticInput,
+	type CosmeticKind,
+} from './cosmetics-db';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const DATA_DIR = process.env.DATA_DIR ?? '/data';
@@ -82,12 +97,6 @@ const FRAME_IDS = new Set(
 		.map((id) => id.trim())
 		.filter(Boolean),
 );
-const PREMIUM_FRAME_IDS = new Set(
-	(process.env.SIDRA_PREMIUM_FRAME_IDS ?? VIDEO_FRAME_IDS.join(','))
-		.split(',')
-		.map((id) => id.trim())
-		.filter(Boolean),
-);
 const FRAME_ASSET_DIR = process.env.SIDRA_FRAME_ASSET_DIR ?? `${import.meta.dir}/../frames`;
 const MAX_IDS = 200;
 const SNOWFLAKE = /^\d{1,20}$/;
@@ -97,6 +106,7 @@ db.exec('PRAGMA journal_mode = WAL;');
 db.exec(
 	'CREATE TABLE IF NOT EXISTS profile_effects (user_id TEXT PRIMARY KEY, effect TEXT NOT NULL, updated_at INTEGER NOT NULL)',
 );
+ensureCosmeticsSchema(db);
 const badgeDb = openBadgeDb(db);
 const ADMIN_USER_IDS = new Set(
 	(process.env.SIDRA_ADMIN_USER_IDS ?? '')
@@ -104,7 +114,7 @@ const ADMIN_USER_IDS = new Set(
 		.map((id) => id.trim())
 		.filter((id) => SNOWFLAKE.test(id)),
 );
-const ADMIN_ACLS = new Set(['*', 'user:update:flags']);
+const ADMIN_ACLS = new Set(['*', 'user:update:flags', 'cosmetic_catalog:manage']);
 const upsertEffect = db.prepare(
 	'INSERT INTO profile_effects (user_id, effect, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT(user_id) DO UPDATE SET effect = ?2, updated_at = ?3',
 );
@@ -123,6 +133,7 @@ interface Caller {
 	userId: string;
 	isAdmin: boolean;
 	isPremium: boolean;
+	acls: ReadonlySet<string>;
 }
 
 const authCache = new Map<string, Caller & {expires: number}>();
@@ -163,7 +174,7 @@ async function resolveCaller(authorization: string | null, forwardedFor: string 
 			body.premium_perks_disabled !== true &&
 			((typeof body.premium_type === 'number' && body.premium_type > 0) || traits.includes('premium'));
 		if (typeof body.username === 'string') badgeDb.rememberName(userId, body.username);
-		const caller = {userId, isAdmin, isPremium};
+		const caller = {userId, isAdmin, isPremium, acls: new Set(acls.map(String))};
 		if (authCache.size > 5000) authCache.clear();
 		authCache.set(authorization, {...caller, expires: Date.now() + 60_000});
 		return caller;
@@ -252,11 +263,17 @@ function getEffects(url: URL): Response {
 		.query(`SELECT user_id, effect FROM profile_effects WHERE user_id IN (${ids.map(() => '?').join(',')})`)
 		.all(...ids) as Array<{user_id: string; effect: string}>;
 	const result: Record<string, string> = {};
-	const premiumRows = rows.filter((row) => PREMIUM_EFFECT_IDS.has(row.effect));
+	const premiumRows = rows.filter((row) => findCosmetic(db, 'profile_effect', row.effect)?.premium_required === 1);
 	const badges = premiumRows.length > 0 ? badgeDb.lookup(premiumRows.map((row) => row.user_id)) : {};
 	for (const row of rows) {
-		if (DISABLED_EFFECT_IDS.has(row.effect)) continue;
-		if (PREMIUM_EFFECT_IDS.has(row.effect) && !hasPremiumBadge(badges[row.user_id])) continue;
+		if (row.effect === 'none') {
+			result[row.user_id] = 'none';
+			continue;
+		}
+		const definition = findCosmetic(db, 'profile_effect', row.effect);
+		if (!definition?.enabled || definition.published !== 1 || definition.archived_at != null) continue;
+		if (definition.premium_required && !hasPremiumBadge(badges[row.user_id])) continue;
+		if (definition.assignment_required && !listAssignedCosmeticIds(db, 'profile_effect', row.user_id, 'user').includes(row.effect)) continue;
 		result[row.user_id] = row.effect;
 	}
 	return json(result);
@@ -280,17 +297,21 @@ async function putOwnEffect(request: Request): Promise<Response> {
 		return json({error: 'invalid json'}, 400);
 	}
 	const effect = body?.effect;
-	if (effect !== null && effect !== 'none' && !(typeof effect === 'string' && EFFECT_IDS.has(effect))) {
+	const definition = typeof effect === 'string' && effect !== 'none' ? findCosmetic(db, 'profile_effect', effect) : null;
+	if (effect !== null && effect !== 'none' && (!definition || (!definition.enabled && !(definition.renderer === 'legacy_video' && !DISABLED_EFFECT_IDS.has(effect as string))) || definition.published !== 1 || definition.archived_at != null)) {
 		return json({error: 'unknown effect'}, 400);
 	}
 	if (typeof effect === 'string' && DISABLED_EFFECT_IDS.has(effect)) return json({error: 'effect unavailable'}, 400);
 	if (
 		typeof effect === 'string' &&
-		PREMIUM_EFFECT_IDS.has(effect) &&
+		definition?.premium_required &&
 		!caller.isPremium &&
 		!hasPremiumBadge(badgeDb.lookup([userId])[userId])
 	) {
 		return json({error: 'premium required'}, 403);
+	}
+	if (typeof effect === 'string' && definition?.assignment_required && !listAssignedCosmeticIds(db, 'profile_effect', userId, 'user').includes(effect)) {
+		return json({error: 'assignment required'}, 403);
 	}
 	if (!allowWrite(userId)) return json({error: 'slow down'}, 429);
 	if (effect === null) deleteEffect.run(userId);
@@ -306,7 +327,16 @@ function getFrames(url: URL): Response {
 		.query(`SELECT user_id, frame FROM profile_frames WHERE user_id IN (${ids.map(() => '?').join(',')})`)
 		.all(...ids) as Array<{user_id: string; frame: string}>;
 	const result: Record<string, string> = {};
-	for (const row of rows) result[row.user_id] = row.frame;
+	for (const row of rows) {
+		if (row.frame === 'none') {
+			result[row.user_id] = 'none';
+			continue;
+		}
+		const definition = findCosmetic(db, 'avatar_frame', row.frame);
+		if (!definition?.enabled || definition.published !== 1 || definition.archived_at != null) continue;
+		if (definition.assignment_required && !listAssignedCosmeticIds(db, 'avatar_frame', row.user_id, 'user').includes(row.frame)) continue;
+		result[row.user_id] = row.frame;
+	}
 	// Preserve users' old video-effect selections as frames without overwriting an explicit frame choice.
 	const legacyRows = db
 		.query(
@@ -330,16 +360,20 @@ async function putOwnFrame(request: Request): Promise<Response> {
 		return json({error: 'invalid json'}, 400);
 	}
 	const frame = body?.frame;
-	if (frame !== null && frame !== 'none' && !(typeof frame === 'string' && FRAME_IDS.has(frame))) {
+	const definition = typeof frame === 'string' && frame !== 'none' ? findCosmetic(db, 'avatar_frame', frame) : null;
+	if (frame !== null && frame !== 'none' && (!definition || !definition.enabled || definition.published !== 1 || definition.archived_at != null)) {
 		return json({error: 'unknown frame'}, 400);
 	}
 	if (
 		typeof frame === 'string' &&
-		PREMIUM_FRAME_IDS.has(frame) &&
+		definition?.premium_required &&
 		!caller.isPremium &&
 		!hasPremiumBadge(badgeDb.lookup([userId])[userId])
 	) {
 		return json({error: 'premium required'}, 403);
+	}
+	if (typeof frame === 'string' && definition?.assignment_required && !listAssignedCosmeticIds(db, 'avatar_frame', userId, 'user').includes(frame)) {
+		return json({error: 'assignment required'}, 403);
 	}
 	if (!allowWrite(userId)) return json({error: 'slow down'}, 429);
 	if (frame === null) deleteFrame.run(userId);
@@ -407,13 +441,199 @@ function parseIds(url: URL): Array<string> | Response {
 function getBadges(url: URL): Response {
 	const ids = parseIds(url);
 	if (ids instanceof Response) return ids;
-	return json(badgeDb.lookup(ids));
+		return json(badgeDb.lookup(ids));
+}
+
+const COSMETIC_KINDS = new Set<CosmeticKind>(['badge', 'avatar_frame', 'profile_effect']);
+const COSMETIC_SLUG = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
+
+function catalogVersion(kind: CosmeticKind): string {
+	const row = db
+		.query('SELECT count(*) AS count, coalesce(max(updated_at), 0) AS updated_at FROM cosmetic_catalog WHERE kind = ? AND archived_at IS NULL AND published = 1')
+		.get(kind) as {count: number; updated_at: number};
+	return `${row.count}-${row.updated_at}`;
+}
+
+function cosmeticResponse(record: ReturnType<typeof findCosmetic>) {
+	if (!record) return null;
+	return {
+		id: record.id,
+		kind: record.kind,
+		name: record.name,
+		description: record.description,
+		collection: record.collection,
+		sort_order: record.sort_order,
+		enabled: record.enabled === 1,
+		published: record.published === 1,
+		premium_required: record.premium_required === 1,
+		assignment_required: record.assignment_required === 1,
+		renderer: record.renderer,
+		renderer_config: JSON.parse(record.renderer_config_json),
+		availability: JSON.parse(record.availability_json),
+		metadata: JSON.parse(record.metadata_json),
+		asset_version: record.asset_version,
+		legacy_origin: record.legacy_origin,
+		archived_at: record.archived_at,
+		assets: listCosmeticAssets(db, record.internal_id),
+	};
+}
+
+function getPublicCatalog(request: Request, kind: CosmeticKind): Response {
+	const version = catalogVersion(kind);
+	const etag = `W/"${kind}-${version}"`;
+	if (request.headers.get('if-none-match') === etag) return new Response(null, {status: 304, headers: {ETag: etag, 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300'}});
+	const items = listCosmetics(db, kind, {limit: 100}).filter((record) => record.enabled === 1).map((record) => cosmeticResponse(record));
+	return new Response(JSON.stringify({version, items}), {
+		headers: {'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300', ETag: etag},
+	});
+}
+
+function getGuildBadges(url: URL): Response {
+	const ids = parseIds(url);
+	if (ids instanceof Response) return ids;
+	if (ids.length === 0) return json({});
+	const rows = db.query(`
+		SELECT a.guild_id, c.id FROM guild_badge_assignments a
+		JOIN cosmetic_catalog c ON c.internal_id = a.cosmetic_internal_id
+		WHERE a.guild_id IN (${ids.map(() => '?').join(',')}) AND a.revoked_at IS NULL
+			AND c.kind = 'badge' AND c.enabled = 1 AND c.published = 1 AND c.archived_at IS NULL
+		ORDER BY c.sort_order, c.id
+	`).all(...ids) as Array<{guild_id: string; id: string}>;
+	const result: Record<string, Array<string>> = {};
+	for (const row of rows) (result[row.guild_id] ??= []).push(row.id);
+	return json(result);
+}
+
+async function handleCosmeticAdmin(request: Request, url: URL): Promise<Response> {
+	const segments = url.pathname.split('/').filter(Boolean).slice(2);
+	const caller = await requireCosmeticPermission(request, !(segments.length === 0 && request.method === 'GET'));
+	if (caller instanceof Response) return caller;
+	if (segments.length === 0 && request.method === 'GET') {
+		const kind = url.searchParams.get('kind');
+		if (!kind || !COSMETIC_KINDS.has(kind as CosmeticKind)) return json({error: 'invalid kind'}, 400);
+		const items = listCosmetics(db, kind as CosmeticKind, {
+			includeArchived: url.searchParams.get('include_archived') === 'true',
+			includeUnpublished: true,
+			limit: Number(url.searchParams.get('limit') ?? 50),
+			offset: Number(url.searchParams.get('offset') ?? 0),
+			search: url.searchParams.get('search') ?? undefined,
+		}).map((record) => cosmeticResponse(record));
+		const total = db.query('SELECT count(*) AS count FROM cosmetic_catalog WHERE kind = ?').get(kind) as {count: number};
+		return json({items, total: total.count});
+	}
+	if (segments.length === 0 && request.method === 'POST') {
+		let body: CosmeticInput;
+		try { body = (await request.json()) as CosmeticInput; } catch { return json({error: 'invalid json'}, 400); }
+		if (!body || !COSMETIC_KINDS.has(body.kind) || !COSMETIC_SLUG.test(body.id) || typeof body.name !== 'string' || !body.name.trim() || typeof body.renderer !== 'string' || body.renderer === 'legacy_video' || !isSafeCosmeticRenderer(body.kind, body.renderer, body.rendererConfig ?? {})) return json({error: 'invalid cosmetic or renderer configuration'}, 400);
+		const existing = findCosmetic(db, body.kind, body.id);
+		if (existing) return json({error: 'cosmetic already exists'}, 409);
+		const record = createCosmetic(db, body);
+		console.log(`cosmetics: ${caller.userId} created ${body.kind}/${body.id}`);
+		return json({item: cosmeticResponse(record)}, 201);
+	}
+	const [kind, id, action, subject, subjectId] = segments;
+	if (!COSMETIC_KINDS.has(kind as CosmeticKind) || !id || !COSMETIC_SLUG.test(id)) return json({error: 'not found'}, 404);
+	const cosmeticKind = kind as CosmeticKind;
+	const current = findCosmetic(db, cosmeticKind, id);
+	if (!current) return json({error: 'not found'}, 404);
+	if (request.method === 'PATCH' && segments.length === 2) {
+		let body: Partial<CosmeticInput>;
+		try { body = (await request.json()) as Partial<CosmeticInput>; } catch { return json({error: 'invalid json'}, 400); }
+		if (body.id !== undefined || body.kind !== undefined) return json({error: 'id and kind are immutable'}, 400);
+		const renderer = body.renderer ?? current.renderer;
+		const rendererConfig = body.rendererConfig ?? (JSON.parse(current.renderer_config_json) as Record<string, unknown>);
+		if (!isSafeCosmeticRenderer(cosmeticKind, renderer, rendererConfig) ||
+			(current.renderer === 'legacy_video' && (body.enabled === true || body.published === true))) {
+			return json({error: 'invalid renderer configuration or retired cosmetics cannot be enabled'}, 400);
+		}
+		const updated = updateCosmetic(db, cosmeticKind, id, body);
+		return json({item: cosmeticResponse(updated)});
+	}
+	if (request.method === 'POST' && segments.length === 3 && (action === 'archive' || action === 'restore')) {
+		if (!setCosmeticArchived(db, cosmeticKind, id, action === 'archive')) return json({error: 'not found'}, 404);
+		return json({item: cosmeticResponse(findCosmetic(db, cosmeticKind, id))});
+	}
+	if (segments.length === 5 && action === 'assign' && (subject === 'user' || subject === 'guild')) {
+		if (!SNOWFLAKE.test(subjectId) || (subject === 'guild' && cosmeticKind !== 'badge')) return json({error: 'invalid assignment target'}, 400);
+		const now = Date.now();
+		const table = subject === 'user' ? 'cosmetic_user_assignments' : 'guild_badge_assignments';
+		const idColumn = subject === 'user' ? 'user_id' : 'guild_id';
+		if (request.method === 'POST') {
+			db.query(`INSERT INTO ${table} (cosmetic_internal_id, ${idColumn}, assigned_at, assigned_by, source) SELECT ?, ?, ?, ?, 'admin' WHERE NOT EXISTS (SELECT 1 FROM ${table} WHERE cosmetic_internal_id = ? AND ${idColumn} = ? AND revoked_at IS NULL)`).run(current.internal_id, subjectId, now, caller.userId, current.internal_id, subjectId);
+		} else if (request.method === 'DELETE') {
+			db.query(`UPDATE ${table} SET revoked_at = ? WHERE cosmetic_internal_id = ? AND ${idColumn} = ? AND revoked_at IS NULL`).run(now, current.internal_id, subjectId);
+			if (cosmeticKind === 'badge' && subject === 'user') badgeDb.revoke(subjectId, id);
+		} else return json({error: 'method not allowed'}, 405);
+		return json({success: true, assigned: request.method === 'POST'});
+	}
+	return json({error: 'not found'}, 404);
+}
+
+async function handleCosmeticAssetMetadata(request: Request, url: URL): Promise<Response> {
+	const caller = await requireCosmeticPermission(request, true);
+	if (caller instanceof Response) return caller;
+	const [, , , kind, id] = url.pathname.split('/');
+	if (!COSMETIC_KINDS.has(kind as CosmeticKind) || !id) return json({error: 'not found'}, 404);
+	const record = findCosmetic(db, kind as CosmeticKind, id);
+	if (!record) return json({error: 'not found'}, 404);
+	let body: Record<string, unknown>;
+	try { body = (await request.json()) as Record<string, unknown>; } catch { return json({error: 'invalid json'}, 400); }
+	if (
+		typeof body.asset_id !== 'string' || typeof body.role !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(body.role) ||
+		typeof body.storage_key !== 'string' || !body.storage_key.startsWith(`cosmetics/${kind}/${id}/${body.role}/`) ||
+		typeof body.original_filename !== 'string' || typeof body.mime_type !== 'string' ||
+		typeof body.file_size !== 'number' || !Number.isInteger(body.file_size) || body.file_size < 1 || body.file_size > 32 * 1024 * 1024 ||
+		typeof body.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(body.sha256) ||
+		typeof body.version !== 'number' || !Number.isInteger(body.version) || body.version < 1
+	) return json({error: 'invalid asset metadata'}, 400);
+	const validImage = body.mime_type === 'image/png' || body.mime_type === 'image/webp';
+	const validVideo = body.mime_type === 'video/webm' || body.mime_type === 'video/mp4';
+	const rendererConfig = JSON.parse(record.renderer_config_json) as Record<string, unknown>;
+	const configuredRoles = Array.isArray(rendererConfig.pieces)
+		? rendererConfig.pieces.map((piece) => piece && typeof piece === 'object' ? (piece as Record<string, unknown>).role : null)
+		: [];
+	const allowed = kind === 'badge'
+		? validImage && ['icon', 'icon_64', 'icon_128', 'badge'].includes(body.role)
+		: record.renderer === 'video_frame' || record.renderer === 'video_effect' || record.renderer === 'legacy_video'
+			? (body.role === 'poster' && validImage) || (['webm_loop', 'mp4_loop'].includes(body.role) && validVideo)
+			: validImage && (['thumbnail', 'preview', 'icon'].includes(body.role) || configuredRoles.includes(body.role));
+	const extension = body.mime_type === 'image/png' ? 'png' : body.mime_type === 'image/webp' ? 'webp' : body.mime_type === 'video/webm' ? 'webm' : body.mime_type === 'video/mp4' ? 'mp4' : '';
+	if (!allowed || !body.storage_key.endsWith(`/${body.sha256}.${extension}`)) return json({error: 'asset role, media type, or content hash is invalid'}, 400);
+	insertCosmeticAsset(db, {
+		asset_id: body.asset_id,
+		cosmetic_internal_id: record.internal_id,
+		role: body.role,
+		storage_key: body.storage_key,
+		original_filename: body.original_filename.slice(0, 255),
+		mime_type: body.mime_type,
+		file_size: body.file_size,
+		sha256: body.sha256,
+		width: typeof body.width === 'number' ? body.width : null,
+		height: typeof body.height === 'number' ? body.height : null,
+		duration_ms: typeof body.duration_ms === 'number' ? body.duration_ms : null,
+		version: body.version,
+	});
+	db.query('UPDATE cosmetic_catalog SET asset_version = ?, updated_at = ? WHERE internal_id = ?').run(body.version, Date.now(), record.internal_id);
+	console.log(`cosmetics: ${caller.userId} uploaded ${kind}/${id}/${body.role}`);
+	return json({assets: listCosmeticAssets(db, record.internal_id)});
 }
 
 async function requireAdmin(request: Request): Promise<Caller | Response> {
 	const caller = await resolveCaller(request.headers.get('authorization'), request.headers.get('x-forwarded-for'));
 	if (!caller) return json({error: 'unauthorized'}, 401);
 	if (!caller.isAdmin) return json({error: 'forbidden'}, 403);
+	if (!allowWrite(caller.userId)) return json({error: 'slow down'}, 429);
+	return caller;
+}
+
+async function requireCosmeticPermission(request: Request, manage: boolean): Promise<Caller | Response> {
+	const caller = await resolveCaller(request.headers.get('authorization'), request.headers.get('x-forwarded-for'));
+	if (!caller) return json({error: 'unauthorized'}, 401);
+	const isInstanceAdmin = caller.isAdmin || caller.acls.has('*') || caller.acls.has('user:update:flags');
+	const permitted = isInstanceAdmin || (manage
+		? caller.acls.has('cosmetic_catalog:manage')
+		: caller.acls.has('cosmetic_catalog:view') || caller.acls.has('cosmetic_catalog:manage'));
+	if (!permitted) return json({error: 'forbidden'}, 403);
 	if (!allowWrite(caller.userId)) return json({error: 'slow down'}, 429);
 	return caller;
 }
@@ -429,12 +649,12 @@ async function handleBadgeWrite(request: Request, userId: string, badgeId: strin
 		} catch {
 			return json({error: 'invalid json'}, 400);
 		}
-		if (!Array.isArray(body?.badges) || body.badges.some((id) => typeof id !== 'string' || !BADGE_IDS.has(id))) {
+		if (!Array.isArray(body?.badges) || body.badges.some((id) => typeof id !== 'string' || !badgeDb.validIds().has(id))) {
 			return json({error: 'unknown badge'}, 400);
 		}
 		badgeDb.set(userId, body.badges as Array<string>);
 	} else {
-		if (!BADGE_IDS.has(badgeId)) return json({error: 'unknown badge'}, 400);
+		if (!badgeDb.validIds().has(badgeId)) return json({error: 'unknown badge'}, 400);
 		if (request.method === 'POST') badgeDb.grant(userId, badgeId);
 		else badgeDb.revoke(userId, badgeId);
 	}
@@ -452,6 +672,17 @@ Bun.serve({
 		if (request.method === 'OPTIONS') return handlePreflight(request);
 		try {
 			if (url.pathname === '/health') return withClientCors(request, new Response('ok'));
+			const catalogMatch = /^\/catalog\/(badge|avatar_frame|profile_effect)$/.exec(url.pathname);
+			if (catalogMatch && request.method === 'GET') {
+				return withClientCors(request, getPublicCatalog(request, catalogMatch[1] as CosmeticKind));
+			}
+			if (url.pathname === '/guild-badges' && request.method === 'GET') return withClientCors(request, getGuildBadges(url));
+			if (url.pathname === '/internal/cosmetics' || url.pathname.startsWith('/internal/cosmetics/')) {
+				return withClientCors(request, await handleCosmeticAdmin(request, url));
+			}
+			if (url.pathname.startsWith('/internal/cosmetic-assets/') && request.method === 'POST') {
+				return withClientCors(request, await handleCosmeticAssetMetadata(request, url));
+			}
 			if (url.pathname === '/effects' && request.method === 'GET') return withClientCors(request, getEffects(url));
 			if (url.pathname === '/effects/@me' && request.method === 'PUT') {
 				return withClientCors(request, await putOwnEffect(request));
@@ -492,4 +723,4 @@ Bun.serve({
 	},
 });
 
-console.log(`sidra-svc listening on :${PORT} (${EFFECT_IDS.size} effects, ${PREMIUM_EFFECT_IDS.size} premium, ${FRAME_IDS.size} frames, ${BADGE_IDS.size} badges)`);
+console.log(`sidra-svc listening on :${PORT} (${EFFECT_IDS.size} effects, ${PREMIUM_EFFECT_IDS.size} premium, ${FRAME_IDS.size} frames, ${catalogBadgeOrder(db).length} badges)`);

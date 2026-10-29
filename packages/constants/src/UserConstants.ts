@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type {ValueOf} from '@sidra/constants/src/ValueOf';
+import type {ValueOf} from './ValueOf';
 
 export const UNCATEGORIZED_FOLDER_ID = -1;
 export const GuildFolderFlags = {

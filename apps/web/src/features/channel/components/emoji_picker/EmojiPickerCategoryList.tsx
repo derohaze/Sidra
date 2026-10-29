@@ -9,12 +9,16 @@ import {Scroller} from '@app/features/ui/components/Scroller';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
-import {ClockIcon} from '@phosphor-icons/react';
+import {ClockIcon, StarIcon} from '@phosphor-icons/react';
 import {clsx} from 'clsx';
 import {observer} from 'mobx-react-lite';
 
 const FREQUENTLY_USED_DESCRIPTOR = msg({
 	message: 'Frequently used',
+	comment: 'Short label in the channel and chat emoji picker category list. Keep it concise.',
+});
+const FAVORITES_DESCRIPTOR = msg({
+	message: 'Favorites',
 	comment: 'Short label in the channel and chat emoji picker category list. Keep it concise.',
 });
 
@@ -23,6 +27,7 @@ interface EmojiPickerCategoryListProps {
 	unicodeEmojisByCategory: ReadonlyMap<string, unknown>;
 	handleCategoryClick: (category: string) => void;
 	showFrequentlyUsedButton: boolean;
+	showFavoritesButton?: boolean;
 	horizontal?: boolean;
 }
 
@@ -31,6 +36,7 @@ export const EmojiPickerCategoryList = observer(
 		customEmojisByGuildId,
 		unicodeEmojisByCategory,
 		handleCategoryClick,
+		showFavoritesButton = false,
 		showFrequentlyUsedButton = false,
 		horizontal = false,
 	}: EmojiPickerCategoryListProps) => {
@@ -41,6 +47,17 @@ export const EmojiPickerCategoryList = observer(
 					className={styles.horizontalCategories}
 					data-flx="channel.emoji-picker.emoji-picker-category-list.horizontal-categories"
 				>
+					{showFavoritesButton && (
+						<button
+							type="button"
+							onClick={() => handleCategoryClick('favorites')}
+							className={clsx(styles.categoryListIcon, styles.textPrimaryMuted)}
+							aria-label={i18n._(FAVORITES_DESCRIPTOR)}
+							data-flx="channel.emoji-picker.emoji-picker-category-list.favorites.button"
+						>
+							<StarIcon className={styles.iconSize} weight="fill" />
+						</button>
+					)}
 					{showFrequentlyUsedButton && (
 						<button
 							type="button"
@@ -108,6 +125,18 @@ export const EmojiPickerCategoryList = observer(
 					data-flx="channel.emoji-picker.emoji-picker-category-list.category-list-scroll"
 				>
 					<div className={styles.listItems} data-flx="channel.emoji-picker.emoji-picker-category-list.list-items">
+						{showFavoritesButton && (
+							<Tooltip text={i18n._(FAVORITES_DESCRIPTOR)} position="left">
+								<button
+									type="button"
+									onClick={() => handleCategoryClick('favorites')}
+									className={clsx(styles.categoryListIcon, styles.textPrimaryMuted)}
+									data-flx="channel.emoji-picker.emoji-picker-category-list.favorites.button--2"
+								>
+									<StarIcon className={styles.iconSize} weight="fill" />
+								</button>
+							</Tooltip>
+						)}
 						{showFrequentlyUsedButton && (
 							<Tooltip
 								text={i18n._(FREQUENTLY_USED_DESCRIPTOR)}

@@ -3,6 +3,8 @@
 package deploy
 
 import (
+	"crypto/rsa"
+	"crypto/x509"
 	"encoding/base64"
 	"strings"
 	"testing"
@@ -119,6 +121,17 @@ func TestRenderInitialEnvContainsEveryRequiredSecretOnce(t *testing.T) {
 	privateKey, err := base64.RawURLEncoding.DecodeString(env["SIDRA_VAPID_PRIVATE_KEY"])
 	if err != nil || len(privateKey) != 32 {
 		t.Fatalf("VAPID private key is %d bytes, want 32", len(privateKey))
+	}
+	activityPubDER, err := base64.StdEncoding.DecodeString(env["SIDRA_ACTIVITY_PUB_PRIVATE_KEY_BASE64"])
+	if err != nil {
+		t.Fatal("ActivityPub key is not base64:", err)
+	}
+	activityPubKey, err := x509.ParsePKCS8PrivateKey(activityPubDER)
+	if err != nil {
+		t.Fatal("ActivityPub key is not PKCS#8:", err)
+	}
+	if key, ok := activityPubKey.(*rsa.PrivateKey); !ok || key.N.BitLen() < 2048 {
+		t.Fatal("ActivityPub key must be an RSA key of at least 2048 bits")
 	}
 }
 

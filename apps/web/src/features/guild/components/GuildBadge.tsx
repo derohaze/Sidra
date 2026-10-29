@@ -2,6 +2,7 @@
 
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import styles from '@app/features/guild/components/GuildBadge.module.css';
+import CosmeticCatalogStore from '@app/features/user/state/CosmeticCatalogStore';
 import {DISCOVERABLE_COMMUNITY_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {DiscoverableBadgeIcon} from '@app/features/ui/components/icons/DiscoverableBadgeIcon';
 import {PartneredBadgeIcon} from '@app/features/ui/components/icons/PartneredBadgeIcon';
@@ -10,6 +11,7 @@ import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import {GuildFeatures} from '@sidra/constants/src/GuildConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
+import {observer} from 'mobx-react-lite';
 
 const VERIFIED_PARTNERED_COMMUNITY_DESCRIPTOR = msg({
 	message: 'Verified & partnered community',
@@ -26,6 +28,7 @@ const VERIFIED_COMMUNITY_DESCRIPTOR = msg({
 
 interface GuildBadgeProps {
 	readonly features: ReadonlySet<string> | ReadonlyArray<string>;
+	readonly guildId?: string;
 	readonly variant?: 'default' | 'large' | 'banner';
 	readonly tooltipPosition?: 'top' | 'bottom';
 	readonly showTooltip?: boolean;
@@ -40,8 +43,9 @@ function hasFeature(features: ReadonlySet<string> | ReadonlyArray<string>, featu
 	return (features as ReadonlySet<string>).has(feature);
 }
 
-export function GuildBadge({
+export const GuildBadge = observer(function GuildBadge({
 	features,
+	guildId,
 	variant = 'default',
 	tooltipPosition = 'top',
 	showTooltip = true,
@@ -52,7 +56,11 @@ export function GuildBadge({
 	const isVerified = hasFeature(features, GuildFeatures.VERIFIED);
 	const isPartnered = hasFeature(features, GuildFeatures.PARTNERED);
 	const isDiscoverable = hasFeature(features, GuildFeatures.DISCOVERABLE) && RuntimeConfig.discoveryAvailable;
-	if (!isVerified && !isPartnered && !isDiscoverable) {
+	const customBadgeIds = guildId ? CosmeticCatalogStore.getGuildBadges(guildId) : [];
+	const customBadges = customBadgeIds
+		.map((id) => CosmeticCatalogStore.getItem('badge', id))
+		.filter((item) => item != null);
+	if (!isVerified && !isPartnered && !isDiscoverable && customBadges.length === 0) {
 		return null;
 	}
 	const badgeSize = variant === 'large' ? 24 : 20;
@@ -90,14 +98,26 @@ export function GuildBadge({
 			/>
 		);
 	}
-	if (!showTooltip) {
-		return icon;
-	}
-	return (
+	const standard = !isVerified && !isPartnered && !isDiscoverable ? null : !showTooltip ? icon : (
 		<Tooltip text={tooltipText} position={tooltipPosition} data-flx="guild.guild-badge.tooltip">
 			<span className={styles.badgeWrapper} data-flx="guild.guild-badge.badge-wrapper">
 				{icon}
 			</span>
 		</Tooltip>
 	);
-}
+	return (
+		<>
+			{standard}
+			{customBadges.map((badge) => {
+				const image = CosmeticCatalogStore.assetUrl(badge, 'icon') ?? CosmeticCatalogStore.assetUrl(badge, 'badge');
+				if (!image) return null;
+				const customIcon = <img src={image} alt="" className={styles.customBadge} width={badgeSize} height={badgeSize} draggable={false} />;
+				return showTooltip ? (
+					<Tooltip key={badge.id} text={`${badge.name}: ${badge.description}`} position={tooltipPosition}>
+						<span className={styles.badgeWrapper}>{customIcon}</span>
+					</Tooltip>
+				) : <span key={badge.id} className={styles.badgeWrapper}>{customIcon}</span>;
+			})}
+		</>
+	);
+});

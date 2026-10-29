@@ -555,4 +555,40 @@ describe('background message notifications', () => {
 		expect(recorder.total).toBe(0);
 		expect(notifications).toHaveLength(0);
 	});
+
+	test('reports channel activity and unread totals from gateway read state', () => {
+		reducer.applyReady(
+			readyPayload({
+				guilds: [
+					{
+						id: 'guild-1',
+						channels: [
+							{id: 'channel-1', name: 'updates', type: ChannelTypes.GUILD_TEXT, last_message_id: '200'},
+						],
+						members: [],
+					},
+				],
+				read_states: [{id: 'channel-1', last_message_id: '150', mention_count: 2}],
+			}),
+		);
+		reducer.setUnreadBadgeCustomizationEnabled(true);
+
+		expect(reducer.channelActivity()).toMatchObject([
+			{
+				channelId: 'channel-1',
+				guildId: 'guild-1',
+				name: 'updates',
+				mentionCount: 2,
+				unread: true,
+				lastMessageId: '200',
+				ackMessageId: '150',
+			},
+		]);
+		expect(reducer.totals()).toEqual({
+			mentionCount: 2,
+			unreadChannelCount: 1,
+			lastMessageId: '200',
+			degraded: false,
+		});
+	});
 });

@@ -2,8 +2,7 @@
 #![recursion_limit = "256"]
 
 use axum::{
-    Router,
-    Json,
+    Json, Router,
     body::{Body, to_bytes},
     extract::State,
     http::{HeaderMap, Method, Request, StatusCode, header},
@@ -51,11 +50,17 @@ async fn password_session_sign_out_revokes_api_token_and_clears_the_cookie() {
 
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
     assert_eq!(response.headers().get(header::LOCATION).unwrap(), "/login");
-    assert!(response.headers().get_all(header::SET_COOKIE).iter().any(|cookie| {
-        cookie
-            .to_str()
-            .is_ok_and(|value| value.starts_with("admin_session=; ") && value.contains("Max-Age=0"))
-    }));
+    assert!(
+        response
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .any(|cookie| {
+                cookie.to_str().is_ok_and(|value| {
+                    value.starts_with("admin_session=; ") && value.contains("Max-Age=0")
+                })
+            })
+    );
     assert_eq!(
         mock.revoked_authorization.lock().unwrap().as_deref(),
         Some("Bearer admin-password-access-token")
@@ -76,9 +81,15 @@ async fn invalid_password_credentials_do_not_create_an_admin_session() {
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
     assert!(String::from_utf8_lossy(&body).contains("username or email and password do not match"));
-    assert!(mock.login_body.lock().unwrap().as_ref().is_some_and(|body| {
-        body["login"] == "operator" && body["password"] == "wrong-password"
-    }));
+    assert!(
+        mock.login_body
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|body| {
+                body["login"] == "operator" && body["password"] == "wrong-password"
+            })
+    );
 
     api_server.abort();
 }
@@ -123,9 +134,17 @@ async fn password_sign_in_rejects_and_revokes_an_account_without_admin_access() 
     let response = login_request(api_endpoint, "regular-user", "correct-password").await;
 
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    assert!(!response.headers().get_all(header::SET_COOKIE).iter().any(|cookie| {
-        cookie.to_str().is_ok_and(|value| value.starts_with("admin_session=") && !value.contains("Max-Age=0"))
-    }));
+    assert!(
+        !response
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .any(|cookie| {
+                cookie.to_str().is_ok_and(|value| {
+                    value.starts_with("admin_session=") && !value.contains("Max-Age=0")
+                })
+            })
+    );
     assert_eq!(
         mock.revoked_authorization.lock().unwrap().as_deref(),
         Some("Bearer admin-password-access-token")
@@ -134,10 +153,7 @@ async fn password_sign_in_rejects_and_revokes_an_account_without_admin_access() 
     api_server.abort();
 }
 
-async fn capture_api_logout(
-    State(mock): State<MockApi>,
-    headers: HeaderMap,
-) -> StatusCode {
+async fn capture_api_logout(State(mock): State<MockApi>, headers: HeaderMap) -> StatusCode {
     *mock.revoked_authorization.lock().unwrap() = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
@@ -250,9 +266,7 @@ async fn spawn_api(mock: MockApi) -> (String, tokio::task::JoinHandle<()>) {
     (api_endpoint, server)
 }
 
-async fn capture_unexpected_path(
-    State(_mock): State<MockApi>,
-) -> StatusCode {
+async fn capture_unexpected_path(State(_mock): State<MockApi>) -> StatusCode {
     StatusCode::NOT_FOUND
 }
 

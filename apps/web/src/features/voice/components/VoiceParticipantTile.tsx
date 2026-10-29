@@ -149,8 +149,6 @@ import {parseVoiceParticipantIdentity} from '@app/features/voice/utils/VoicePart
 import {isParticipantVoicePermissionMuted} from '@app/features/voice/utils/VoicePermissionUtils';
 import {UNKNOWN_USER_DESCRIPTOR} from '@app/features/voice/utils/VoiceSharedMessageDescriptors';
 import {VOICE_VOLUME_MAX_SLIDER_VOLUME} from '@app/features/voice/utils/VoiceVolumeUtils';
-import {DEFAULT_ACCENT_COLOR} from '@sidra/constants/src/AppConstants';
-import {Permissions} from '@sidra/constants/src/ChannelConstants';
 import {msg, plural} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {isTrackReference, useParticipantTile, VideoTrack} from '@livekit/components-react';
@@ -164,6 +162,8 @@ import {
 	SpeakerSlashIcon,
 	VideoCameraSlashIcon,
 } from '@phosphor-icons/react';
+import {DEFAULT_ACCENT_COLOR} from '@sidra/constants/src/AppConstants';
+import {Permissions} from '@sidra/constants/src/ChannelConstants';
 import {clsx} from 'clsx';
 import type {Participant, RemoteTrackPublication, Track} from 'livekit-client';
 import {observer} from 'mobx-react-lite';

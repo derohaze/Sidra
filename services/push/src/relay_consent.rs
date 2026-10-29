@@ -2,8 +2,8 @@
 
 use crate::metrics::Metrics;
 use crate::rpc::RpcClient;
-use sidra_svc::transport::{Transport, TransportMessage, TransportSubscriber};
 use serde_json::Value;
+use sidra_svc::transport::{Transport, TransportMessage, TransportSubscriber};
 use std::sync::RwLock;
 use std::time::Duration;
 use tokio::time::{Instant, MissedTickBehavior};

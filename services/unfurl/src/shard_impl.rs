@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+use crate::activity_pub::signature::{RequestSigner, parse_signing_key, public_key_base64};
 use crate::cache_policy::{
     UnfurlEntryExpiry, default_empty_entry_lifetime, provider_capability, unfurl_cache_key,
 };
@@ -25,6 +26,7 @@ pub struct UnfurlShard {
     self_hosted: bool,
     youtube_api_key: Option<String>,
     klipy_api_key: Option<String>,
+    activity_pub_signing_key: Option<Arc<ring::signature::RsaKeyPair>>,
 }
 
 impl UnfurlShard {
@@ -83,6 +85,12 @@ impl UnfurlShard {
                 .or_else(|| optional_env("YOUTUBE_API_KEY")),
             klipy_api_key: optional_env("SIDRA_KLIPY_API_KEY")
                 .or_else(|| optional_env("KLIPY_API_KEY")),
+            activity_pub_signing_key: optional_env("SIDRA_ACTIVITY_PUB_PRIVATE_KEY_BASE64")
+                .map(|encoded| {
+                    Arc::new(parse_signing_key(&encoded).expect(
+                        "SIDRA_ACTIVITY_PUB_PRIVATE_KEY_BASE64 must contain a valid PKCS#8 or PKCS#1 RSA key",
+                    ))
+                }),
         }
     }
 
@@ -107,6 +115,7 @@ impl UnfurlShard {
             self_hosted: false,
             youtube_api_key: None,
             klipy_api_key: None,
+            activity_pub_signing_key: None,
         }
     }
 
@@ -116,6 +125,7 @@ impl UnfurlShard {
         nsfw_mode: NsfwMode,
         youtube_api_key: Option<&str>,
         klipy_api_key: Option<&str>,
+        activity_pub_key_id: Option<&str>,
     ) -> anyhow::Result<UnfurlResult> {
         let parsed = Url::parse(url_str)?;
 
@@ -138,6 +148,11 @@ impl UnfurlShard {
             klipy_api_key: klipy_api_key
                 .map(str::to_owned)
                 .or_else(|| self.klipy_api_key.clone()),
+            activity_pub_signer: activity_pub_key_id.and_then(|key_id| {
+                self.activity_pub_signing_key
+                    .as_ref()
+                    .map(|key| RequestSigner::new(key.clone(), key_id.to_owned()))
+            }),
         };
 
         if let Some(idx) = matched_resolver_idx {
@@ -274,12 +289,17 @@ impl ShardService for UnfurlShard {
                 cache_only,
                 ref youtube_api_key,
                 ref klipy_api_key,
+                ref activity_pub_key_id,
             } => {
                 let nsfw = nsfw_mode.unwrap_or_default();
                 let cache_key = unfurl_cache_key(
                     url,
                     nsfw,
-                    provider_capability(youtube_api_key.is_some(), klipy_api_key.is_some()),
+                    &provider_capability(
+                        youtube_api_key.is_some(),
+                        klipy_api_key.is_some(),
+                        activity_pub_key_id.as_deref(),
+                    ),
                 );
 
                 if !bypass_cache && let Some(cached) = self.cache.get(&cache_key).await {
@@ -298,6 +318,7 @@ impl ShardService for UnfurlShard {
                         nsfw,
                         youtube_api_key.as_deref(),
                         klipy_api_key.as_deref(),
+                        activity_pub_key_id.as_deref(),
                     )
                     .await
                 {
@@ -349,6 +370,11 @@ impl ShardService for UnfurlShard {
                     .unwrap_or_default();
                 Ok(UnfurlResponse::Txt(records))
             }
+            UnfurlRequest::ActivityPubKey => Ok(UnfurlResponse::ActivityPubKey(
+                self.activity_pub_signing_key
+                    .as_ref()
+                    .map(|key| public_key_base64(key)),
+            )),
         }
     }
 }
@@ -452,6 +478,7 @@ mod tests {
             cache_only: false,
             youtube_api_key: youtube_api_key.map(str::to_owned),
             klipy_api_key: None,
+            activity_pub_key_id: None,
         }
     }
 
@@ -463,11 +490,16 @@ mod tests {
             cache_only: true,
             youtube_api_key: None,
             klipy_api_key: None,
+            activity_pub_key_id: None,
         }
     }
 
     fn keyless_block_key(url: &str) -> String {
-        unfurl_cache_key(url, NsfwMode::Block, provider_capability(false, false))
+        unfurl_cache_key(
+            url,
+            NsfwMode::Block,
+            &provider_capability(false, false, None),
+        )
     }
 
     fn embed_count(response: &UnfurlResponse) -> usize {
@@ -484,7 +516,7 @@ mod tests {
                 unfurl_cache_key(
                     BLOCKED_URL,
                     NsfwMode::Block,
-                    provider_capability(false, false),
+                    &provider_capability(false, false, None),
                 ),
                 Arc::new(UnfurlResult {
                     embeds: vec![MessageEmbed::new("link")],
@@ -561,7 +593,7 @@ mod tests {
                 unfurl_cache_key(
                     BLOCKED_URL,
                     NsfwMode::Allow,
-                    provider_capability(false, false),
+                    &provider_capability(false, false, None),
                 ),
                 Arc::new(UnfurlResult {
                     embeds: vec![MessageEmbed::new("link")],

@@ -26,6 +26,12 @@ const POPOUT_FEATURES = [
 ].join(',');
 
 export function openThemeStudio(): void {
+	openThemeStudioSection('library');
+}
+
+export function openThemeStudioSection(section: 'library' | 'tokens' | 'quickCss' | 'assets' | 'settings'): void {
+	ThemeStudioState.setSection(section);
+	broadcastThemeStudioMessage({type: 'studio:set-section', section});
 	openThemeStudioPopout();
 }
 

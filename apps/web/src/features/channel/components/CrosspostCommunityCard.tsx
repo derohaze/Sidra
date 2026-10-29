@@ -199,6 +199,7 @@ export const CrosspostCommunityCard = observer(function CrosspostCommunityCard({
 					{data != null && (
 						<GuildBadge
 							features={data.features}
+							guildId={data?.id}
 							tooltipPosition="bottom"
 							data-flx="channel.crosspost-community-card.guild-badge"
 						/>

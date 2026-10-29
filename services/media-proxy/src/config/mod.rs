@@ -5,7 +5,6 @@ mod parse;
 mod tests;
 
 use crate::constants;
-use sidra_common::secret::{SecretBytes, SecretString};
 use http::HeaderValue;
 use parse::{
     EnvMap, decode_upload_relay_secret, default_native_transform_concurrency,
@@ -13,6 +12,7 @@ use parse::{
     parse_mode_env, parse_policy_mode, parse_storage_backend, parse_u16, parse_u64, parse_usize,
     validate_read_endpoint,
 };
+use sidra_common::secret::{SecretBytes, SecretString};
 use std::path::PathBuf;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -152,8 +152,7 @@ impl Config {
     {
         let env = EnvMap::from_pairs(vars);
 
-        let mode =
-            parse_mode_env(env.get("SIDRA_MEDIA_PROXY_MODE"))?.unwrap_or(DeploymentMode::Mp);
+        let mode = parse_mode_env(env.get("SIDRA_MEDIA_PROXY_MODE"))?.unwrap_or(DeploymentMode::Mp);
         let secret_key = SecretString::new(
             env.get("SIDRA_MEDIA_PROXY_SECRET_KEY")
                 .unwrap_or_default()

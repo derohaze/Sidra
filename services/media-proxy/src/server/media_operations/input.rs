@@ -297,10 +297,7 @@ mod tests {
         let cfg = Config::load_from_iter([
             ("SIDRA_MEDIA_PROXY_SECRET_KEY", "secret".to_owned()),
             ("SIDRA_MEDIA_PROXY_STORAGE_BACKEND", "local".to_owned()),
-            (
-                "SIDRA_MEDIA_PROXY_STORAGE_ROOT",
-                root.display().to_string(),
-            ),
+            ("SIDRA_MEDIA_PROXY_STORAGE_ROOT", root.display().to_string()),
             (
                 "SIDRA_MEDIA_PROXY_UPLOAD_RELAY_SPOOL_DIR",
                 spool_dir.display().to_string(),

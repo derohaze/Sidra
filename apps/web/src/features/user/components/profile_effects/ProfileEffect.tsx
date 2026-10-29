@@ -2,20 +2,22 @@
 
 import Accessibility from '@app/features/accessibility/state/Accessibility';
 import styles from '@app/features/user/components/profile_effects/ProfileEffect.module.css';
-import type {ProfileEffectGeometry} from '@app/features/user/components/profile_effects/effectKit';
+import type {ProfileEffectGeometry, ProfileEffectLayer} from '@app/features/user/components/profile_effects/effectKit';
+import CosmeticCatalogStore from '@app/features/user/state/CosmeticCatalogStore';
 import {getProfileEffectDefinition} from '@app/features/user/components/profile_effects/registry';
-import type {ProfileEffectId} from '@app/features/user/utils/ProfileEffects';
+import {isProfileEffectId} from '@app/features/user/utils/ProfileEffectIds';
+import {videoEffectLayer} from '@app/features/user/components/profile_effects/VideoEffect';
 import {clsx} from 'clsx';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
-import {useId, useLayoutEffect, useRef, useState} from 'react';
+import {useId, useLayoutEffect, useMemo, useRef, useState} from 'react';
 
 /** Put on the avatar frame / banner inside a profile card so effects can line up with them. */
 export const PROFILE_EFFECT_AVATAR_ATTR = 'data-profile-effect-avatar';
 export const PROFILE_EFFECT_BANNER_ATTR = 'data-profile-effect-banner';
 
 interface ProfileEffectProps {
-	effect: ProfileEffectId | null | undefined;
+	effect: string | null | undefined;
 	/** Corner radius of the card the effect hugs, in px. */
 	radius?: number;
 	/** Draw a still frame instead of animating (as under reduced motion). */
@@ -64,6 +66,32 @@ function measure(card: HTMLElement): ProfileEffectGeometry {
 	return geometry;
 }
 
+function makeImageLayer(item: NonNullable<ReturnType<typeof CosmeticCatalogStore.getItem>>): ProfileEffectLayer {
+	const DynamicImageLayer: ProfileEffectLayer = ({layer, geometry}) => {
+		const rawPieces = item.renderer_config.pieces;
+		if (!Array.isArray(rawPieces)) return null;
+		return (
+			<svg width={geometry.width} height={geometry.height} viewBox={`0 0 ${geometry.width} ${geometry.height}`} aria-hidden="true">
+				{rawPieces.flatMap((rawPiece, index) => {
+					if (!rawPiece || typeof rawPiece !== 'object') return [];
+					const piece = rawPiece as Record<string, unknown>;
+					if (piece.layer != null && piece.layer !== layer) return [];
+					const role = typeof piece.role === 'string' ? piece.role : typeof piece.name === 'string' ? piece.name : '';
+					const values = [piece.x, piece.y, piece.w, piece.h];
+					if (!role || values.some((value) => typeof value !== 'number' || !Number.isFinite(value))) return [];
+					const [x, y, width, height] = values as Array<number>;
+					if (x < -1 || x > 2 || y < -2 || y > 2 || width <= 0 || width > 2.5 || height <= 0 || height > 2.5) return [];
+					const href = CosmeticCatalogStore.assetUrl(item, role);
+					if (!href) return [];
+					return [<image key={`${role}-${index}`} href={href} x={x * geometry.width} y={y * geometry.width} width={width * geometry.width} height={height * geometry.width} preserveAspectRatio="none" />];
+				})}
+			</svg>
+		);
+	};
+	DynamicImageLayer.displayName = `CosmeticImageEffect(${item.id})`;
+	return DynamicImageLayer;
+}
+
 /**
  * Animated profile effect: two pointer-events:none SVG layers sized to the card that contains this component — one
  * behind the card's content (but above its background) and one in front of it. The containing card must be
@@ -101,9 +129,31 @@ export const ProfileEffect: React.FC<ProfileEffectProps> = observer(({effect, ra
 		};
 	}, [effect]);
 
+	const staticDefinition = effect && isProfileEffectId(effect) ? getProfileEffectDefinition(effect) : null;
+	const cosmetic = effect && !staticDefinition ? CosmeticCatalogStore.getItem('profile_effect', effect) : undefined;
+	const rendererId = cosmetic?.renderer_config.rendererId;
+	const rendererDefinition = typeof rendererId === 'string' && isProfileEffectId(rendererId) ? getProfileEffectDefinition(rendererId) : null;
+	const dynamicLayer = useMemo(() => {
+		if (!cosmetic || !effect) return null;
+		if (cosmetic.renderer === 'image_layers') return makeImageLayer(cosmetic);
+		if (['media_effect', 'video_effect', 'legacy_video'].includes(cosmetic.renderer)) {
+			return videoEffectLayer({
+				id: effect,
+				position: typeof cosmetic.renderer_config.position === 'string' ? cosmetic.renderer_config.position : undefined,
+				assets: {
+					poster: CosmeticCatalogStore.assetUrl(cosmetic, 'poster'),
+					webm: CosmeticCatalogStore.assetUrl(cosmetic, 'webm_loop'),
+					mp4: CosmeticCatalogStore.assetUrl(cosmetic, 'mp4_loop'),
+				},
+			});
+		}
+		return null;
+	}, [cosmetic, effect]);
+	const Layer = staticDefinition?.Layer ?? rendererDefinition?.Layer ?? dynamicLayer;
 	if (!effect) return null;
 	const ready = geometry != null && geometry.width > 0 && geometry.height > 0;
-	const {Layer, blend} = getProfileEffectDefinition(effect);
+	if (!Layer) return null;
+	const blend = staticDefinition?.blend ?? (cosmetic?.renderer_config.blend === 'normal' ? undefined : 'screen');
 	const staticAttr = reducedMotion ? '' : undefined;
 	const layerClass = clsx(
 		styles.layer,

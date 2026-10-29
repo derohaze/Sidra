@@ -252,6 +252,8 @@
 		"@rspack/cli": "catalog:",
 		"@rspack/core": "catalog:",
 		"@rspack/dev-server": "catalog:",
+		"@rspack/plugin-react-refresh": "catalog:",
+		"react-refresh": "catalog:",
 		"@svgr/webpack": "catalog:",
 		"@types/combokeys": "catalog:",
 		"@types/lodash": "catalog:",

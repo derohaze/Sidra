@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-use sidra_markdown_parser::{EmojiContext, MarkdownParser, ParserFlags};
 use serde_json::json;
+use sidra_markdown_parser::{EmojiContext, MarkdownParser, ParserFlags};
 
 fn parse(input: &str) -> serde_json::Value {
     let mut parser = MarkdownParser::new(ParserFlags::ALLOW_CODE_BLOCKS, EmojiContext::default());

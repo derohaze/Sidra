@@ -212,7 +212,11 @@ mod tests {
     use super::*;
     use crate::config::{AdminConfig, ProxyConfig};
     use crate::state::AppState;
-    use axum::{Router, middleware::from_fn_with_state, routing::{get, post}};
+    use axum::{
+        Router,
+        middleware::from_fn_with_state,
+        routing::{get, post},
+    };
     use tower::ServiceExt;
 
     fn state_with_admin_endpoint(admin_endpoint: &str) -> AppState {
@@ -441,11 +445,8 @@ mod tests {
 
     #[tokio::test]
     async fn a_matching_origin_passes_the_same_site_check() {
-        let status = action_status(
-            "https://admin.example.test",
-            "https://admin.example.test",
-        )
-        .await;
+        let status =
+            action_status("https://admin.example.test", "https://admin.example.test").await;
         assert_eq!(status, StatusCode::OK);
     }
 
@@ -513,9 +514,7 @@ mod tests {
 
     #[test]
     fn normal_path_not_exempt() {
-        let exempt = IGNORED_PATH_SUFFIXES
-            .iter()
-            .any(|s| "/users".ends_with(s));
+        let exempt = IGNORED_PATH_SUFFIXES.iter().any(|s| "/users".ends_with(s));
         assert!(!exempt, "normal path must not be exempt");
     }
 }

@@ -7,7 +7,12 @@ import type {
 	EmailVerificationTokenRow,
 	PasswordResetTokenRow,
 } from '@app/api/database/types/AuthTypes';
-import type {GiftCodeRow, PaymentBySubscriptionRow, PaymentRow} from '@app/api/database/types/PaymentTypes';
+import type {
+	GiftCodeRedemptionMode,
+	GiftCodeRow,
+	PaymentBySubscriptionRow,
+	PaymentRow,
+} from '@app/api/database/types/PaymentTypes';
 import type {
 	PushSubscriptionRow,
 	RecentMentionRow,
@@ -634,8 +639,21 @@ export class UserRepository {
 		return this.giftCodeRepository.findGiftCodesByRedeemer(userId);
 	}
 
-	async redeemGiftCode(code: string, userId: UserID): Promise<void> {
+	async redeemGiftCode(code: string, userId: UserID): Promise<boolean> {
 		return this.giftCodeRepository.redeemGiftCode(code, userId);
+	}
+
+	async prepareGiftCodeRedemption(
+		code: string,
+		userId: UserID,
+		mode: GiftCodeRedemptionMode,
+		targetUntil: Date | null,
+	): Promise<boolean> {
+		return this.giftCodeRepository.prepareGiftCodeRedemption(code, userId, mode, targetUntil);
+	}
+
+	async completeGiftCodeRedemption(code: string, userId: UserID): Promise<boolean> {
+		return this.giftCodeRepository.completeGiftCodeRedemption(code, userId);
 	}
 
 	async unredeemGiftCode(code: string, userId: UserID): Promise<void> {

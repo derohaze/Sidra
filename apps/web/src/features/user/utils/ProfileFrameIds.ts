@@ -24,12 +24,12 @@ export const PREMIUM_PROFILE_FRAME_IDS: ReadonlySet<ProfileFrameId> = new Set<Pr
 	'stardust_veil',
 ]);
 
-export function isPremiumProfileFrame(id: ProfileFrameId): boolean {
-	return PREMIUM_PROFILE_FRAME_IDS.has(id);
+export function isPremiumProfileFrame(id: string): boolean {
+	return (PREMIUM_PROFILE_FRAME_IDS as ReadonlySet<string>).has(id);
 }
 
 /** What can be stored for a user: a frame, or 'none' for an explicit "no frame". */
-export type ProfileFrameChoice = ProfileFrameId | 'none';
+export type ProfileFrameChoice = string | 'none';
 
 export function isProfileFrameId(value: unknown): value is ProfileFrameId {
 	return typeof value === 'string' && (PROFILE_FRAME_IDS as ReadonlyArray<string>).includes(value);

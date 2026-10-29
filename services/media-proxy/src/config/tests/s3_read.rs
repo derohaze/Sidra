@@ -78,8 +78,7 @@ fn read_endpoint_is_validated_at_startup() {
             "must not contain a query string or fragment",
         ),
     ] {
-        let err =
-            Config::load_from_iter(env_with(&[("SIDRA_S3_READ_ENDPOINT", bad)])).unwrap_err();
+        let err = Config::load_from_iter(env_with(&[("SIDRA_S3_READ_ENDPOINT", bad)])).unwrap_err();
         let message = err.to_string();
         assert!(
             message.contains("SIDRA_S3_READ_ENDPOINT") && message.contains(expected),

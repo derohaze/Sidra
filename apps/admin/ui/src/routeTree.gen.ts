@@ -16,7 +16,9 @@ import { Route as ConsoleApiKeysRouteImport } from './routes/_console/api-keys'
 import { Route as ConsoleApplicationsRouteImport } from './routes/_console/applications'
 import { Route as ConsoleArchivesRouteImport } from './routes/_console/archives'
 import { Route as ConsoleAuditRouteImport } from './routes/_console/audit'
+import { Route as ConsoleAvatarFramesRouteImport } from './routes/_console/avatar-frames'
 import { Route as ConsoleAvatarHashBansRouteImport } from './routes/_console/avatar-hash-bans'
+import { Route as ConsoleBadgesRouteImport } from './routes/_console/badges'
 import { Route as ConsoleBulkActionsRouteImport } from './routes/_console/bulk-actions'
 import { Route as ConsoleCodesRouteImport } from './routes/_console/codes'
 import { Route as ConsoleDiscoveryRouteImport } from './routes/_console/discovery'
@@ -29,6 +31,7 @@ import { Route as ConsoleLimitConfigRouteImport } from './routes/_console/limit-
 import { Route as ConsoleMessagesRouteImport } from './routes/_console/messages'
 import { Route as ConsolePendingRegistrationsRouteImport } from './routes/_console/pending-registrations'
 import { Route as ConsolePhraseBansRouteImport } from './routes/_console/phrase-bans'
+import { Route as ConsoleProfileEffectsRouteImport } from './routes/_console/profile-effects'
 import { Route as ConsoleProfileSubstringBansRouteImport } from './routes/_console/profile-substring-bans'
 import { Route as ConsoleSearchIndexRouteImport } from './routes/_console/search-index'
 import { Route as ConsoleSettingsRouteImport } from './routes/_console/settings'
@@ -83,9 +86,19 @@ const ConsoleAuditRoute = ConsoleAuditRouteImport.update({
   path: '/audit',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
+const ConsoleAvatarFramesRoute = ConsoleAvatarFramesRouteImport.update({
+  id: '/avatar-frames',
+  path: '/avatar-frames',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
 const ConsoleAvatarHashBansRoute = ConsoleAvatarHashBansRouteImport.update({
   id: '/avatar-hash-bans',
   path: '/avatar-hash-bans',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
+const ConsoleBadgesRoute = ConsoleBadgesRouteImport.update({
+  id: '/badges',
+  path: '/badges',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
 const ConsoleBulkActionsRoute = ConsoleBulkActionsRouteImport.update({
@@ -147,6 +160,11 @@ const ConsolePendingRegistrationsRoute =
 const ConsolePhraseBansRoute = ConsolePhraseBansRouteImport.update({
   id: '/phrase-bans',
   path: '/phrase-bans',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
+const ConsoleProfileEffectsRoute = ConsoleProfileEffectsRouteImport.update({
+  id: '/profile-effects',
+  path: '/profile-effects',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
 const ConsoleProfileSubstringBansRoute =
@@ -256,7 +274,9 @@ export interface FileRoutesByFullPath {
   '/applications': typeof ConsoleApplicationsRouteWithChildren
   '/archives': typeof ConsoleArchivesRoute
   '/audit': typeof ConsoleAuditRoute
+  '/avatar-frames': typeof ConsoleAvatarFramesRoute
   '/avatar-hash-bans': typeof ConsoleAvatarHashBansRoute
+  '/badges': typeof ConsoleBadgesRoute
   '/bulk-actions': typeof ConsoleBulkActionsRoute
   '/codes': typeof ConsoleCodesRoute
   '/discovery': typeof ConsoleDiscoveryRoute
@@ -269,6 +289,7 @@ export interface FileRoutesByFullPath {
   '/messages': typeof ConsoleMessagesRoute
   '/pending-registrations': typeof ConsolePendingRegistrationsRoute
   '/phrase-bans': typeof ConsolePhraseBansRoute
+  '/profile-effects': typeof ConsoleProfileEffectsRoute
   '/profile-substring-bans': typeof ConsoleProfileSubstringBansRoute
   '/search-index': typeof ConsoleSearchIndexRoute
   '/settings': typeof ConsoleSettingsRoute
@@ -295,7 +316,9 @@ export interface FileRoutesByTo {
   '/applications': typeof ConsoleApplicationsRouteWithChildren
   '/archives': typeof ConsoleArchivesRoute
   '/audit': typeof ConsoleAuditRoute
+  '/avatar-frames': typeof ConsoleAvatarFramesRoute
   '/avatar-hash-bans': typeof ConsoleAvatarHashBansRoute
+  '/badges': typeof ConsoleBadgesRoute
   '/bulk-actions': typeof ConsoleBulkActionsRoute
   '/codes': typeof ConsoleCodesRoute
   '/discovery': typeof ConsoleDiscoveryRoute
@@ -308,6 +331,7 @@ export interface FileRoutesByTo {
   '/messages': typeof ConsoleMessagesRoute
   '/pending-registrations': typeof ConsolePendingRegistrationsRoute
   '/phrase-bans': typeof ConsolePhraseBansRoute
+  '/profile-effects': typeof ConsoleProfileEffectsRoute
   '/profile-substring-bans': typeof ConsoleProfileSubstringBansRoute
   '/search-index': typeof ConsoleSearchIndexRoute
   '/settings': typeof ConsoleSettingsRoute
@@ -337,7 +361,9 @@ export interface FileRoutesById {
   '/_console/applications': typeof ConsoleApplicationsRouteWithChildren
   '/_console/archives': typeof ConsoleArchivesRoute
   '/_console/audit': typeof ConsoleAuditRoute
+  '/_console/avatar-frames': typeof ConsoleAvatarFramesRoute
   '/_console/avatar-hash-bans': typeof ConsoleAvatarHashBansRoute
+  '/_console/badges': typeof ConsoleBadgesRoute
   '/_console/bulk-actions': typeof ConsoleBulkActionsRoute
   '/_console/codes': typeof ConsoleCodesRoute
   '/_console/discovery': typeof ConsoleDiscoveryRoute
@@ -350,6 +376,7 @@ export interface FileRoutesById {
   '/_console/messages': typeof ConsoleMessagesRoute
   '/_console/pending-registrations': typeof ConsolePendingRegistrationsRoute
   '/_console/phrase-bans': typeof ConsolePhraseBansRoute
+  '/_console/profile-effects': typeof ConsoleProfileEffectsRoute
   '/_console/profile-substring-bans': typeof ConsoleProfileSubstringBansRoute
   '/_console/search-index': typeof ConsoleSearchIndexRoute
   '/_console/settings': typeof ConsoleSettingsRoute
@@ -380,7 +407,9 @@ export interface FileRouteTypes {
     | '/applications'
     | '/archives'
     | '/audit'
+    | '/avatar-frames'
     | '/avatar-hash-bans'
+    | '/badges'
     | '/bulk-actions'
     | '/codes'
     | '/discovery'
@@ -393,6 +422,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/pending-registrations'
     | '/phrase-bans'
+    | '/profile-effects'
     | '/profile-substring-bans'
     | '/search-index'
     | '/settings'
@@ -419,7 +449,9 @@ export interface FileRouteTypes {
     | '/applications'
     | '/archives'
     | '/audit'
+    | '/avatar-frames'
     | '/avatar-hash-bans'
+    | '/badges'
     | '/bulk-actions'
     | '/codes'
     | '/discovery'
@@ -432,6 +464,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/pending-registrations'
     | '/phrase-bans'
+    | '/profile-effects'
     | '/profile-substring-bans'
     | '/search-index'
     | '/settings'
@@ -460,7 +493,9 @@ export interface FileRouteTypes {
     | '/_console/applications'
     | '/_console/archives'
     | '/_console/audit'
+    | '/_console/avatar-frames'
     | '/_console/avatar-hash-bans'
+    | '/_console/badges'
     | '/_console/bulk-actions'
     | '/_console/codes'
     | '/_console/discovery'
@@ -473,6 +508,7 @@ export interface FileRouteTypes {
     | '/_console/messages'
     | '/_console/pending-registrations'
     | '/_console/phrase-bans'
+    | '/_console/profile-effects'
     | '/_console/profile-substring-bans'
     | '/_console/search-index'
     | '/_console/settings'
@@ -551,11 +587,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleAuditRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
+    '/_console/avatar-frames': {
+      id: '/_console/avatar-frames'
+      path: '/avatar-frames'
+      fullPath: '/avatar-frames'
+      preLoaderRoute: typeof ConsoleAvatarFramesRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/_console/avatar-hash-bans': {
       id: '/_console/avatar-hash-bans'
       path: '/avatar-hash-bans'
       fullPath: '/avatar-hash-bans'
       preLoaderRoute: typeof ConsoleAvatarHashBansRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
+    '/_console/badges': {
+      id: '/_console/badges'
+      path: '/badges'
+      fullPath: '/badges'
+      preLoaderRoute: typeof ConsoleBadgesRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
     '/_console/bulk-actions': {
@@ -640,6 +690,13 @@ declare module '@tanstack/react-router' {
       path: '/phrase-bans'
       fullPath: '/phrase-bans'
       preLoaderRoute: typeof ConsolePhraseBansRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
+    '/_console/profile-effects': {
+      id: '/_console/profile-effects'
+      path: '/profile-effects'
+      fullPath: '/profile-effects'
+      preLoaderRoute: typeof ConsoleProfileEffectsRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
     '/_console/profile-substring-bans': {
@@ -806,7 +863,9 @@ interface ConsoleRouteRouteChildren {
   ConsoleApplicationsRoute: typeof ConsoleApplicationsRouteWithChildren
   ConsoleArchivesRoute: typeof ConsoleArchivesRoute
   ConsoleAuditRoute: typeof ConsoleAuditRoute
+  ConsoleAvatarFramesRoute: typeof ConsoleAvatarFramesRoute
   ConsoleAvatarHashBansRoute: typeof ConsoleAvatarHashBansRoute
+  ConsoleBadgesRoute: typeof ConsoleBadgesRoute
   ConsoleBulkActionsRoute: typeof ConsoleBulkActionsRoute
   ConsoleCodesRoute: typeof ConsoleCodesRoute
   ConsoleDiscoveryRoute: typeof ConsoleDiscoveryRoute
@@ -819,6 +878,7 @@ interface ConsoleRouteRouteChildren {
   ConsoleMessagesRoute: typeof ConsoleMessagesRoute
   ConsolePendingRegistrationsRoute: typeof ConsolePendingRegistrationsRoute
   ConsolePhraseBansRoute: typeof ConsolePhraseBansRoute
+  ConsoleProfileEffectsRoute: typeof ConsoleProfileEffectsRoute
   ConsoleProfileSubstringBansRoute: typeof ConsoleProfileSubstringBansRoute
   ConsoleSearchIndexRoute: typeof ConsoleSearchIndexRoute
   ConsoleSettingsRoute: typeof ConsoleSettingsRoute
@@ -844,7 +904,9 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleApplicationsRoute: ConsoleApplicationsRouteWithChildren,
   ConsoleArchivesRoute: ConsoleArchivesRoute,
   ConsoleAuditRoute: ConsoleAuditRoute,
+  ConsoleAvatarFramesRoute: ConsoleAvatarFramesRoute,
   ConsoleAvatarHashBansRoute: ConsoleAvatarHashBansRoute,
+  ConsoleBadgesRoute: ConsoleBadgesRoute,
   ConsoleBulkActionsRoute: ConsoleBulkActionsRoute,
   ConsoleCodesRoute: ConsoleCodesRoute,
   ConsoleDiscoveryRoute: ConsoleDiscoveryRoute,
@@ -857,6 +919,7 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleMessagesRoute: ConsoleMessagesRoute,
   ConsolePendingRegistrationsRoute: ConsolePendingRegistrationsRoute,
   ConsolePhraseBansRoute: ConsolePhraseBansRoute,
+  ConsoleProfileEffectsRoute: ConsoleProfileEffectsRoute,
   ConsoleProfileSubstringBansRoute: ConsoleProfileSubstringBansRoute,
   ConsoleSearchIndexRoute: ConsoleSearchIndexRoute,
   ConsoleSettingsRoute: ConsoleSettingsRoute,

@@ -53,9 +53,7 @@ impl AdminConfig {
 
         Ok(Self {
             host: read_env("SIDRA_ADMIN_HOST", "0.0.0.0"),
-            port: read_env("SIDRA_ADMIN_PORT", "3020")
-                .parse()
-                .unwrap_or(3020),
+            port: read_env("SIDRA_ADMIN_PORT", "3020").parse().unwrap_or(3020),
             secret_key_base,
             base_path: String::new(),
             api_endpoint: trim_trailing_slash(&read_env(
@@ -79,10 +77,7 @@ impl AdminConfig {
                 "SIDRA_APP_ENDPOINT",
                 "https://app.onsidra.com",
             ))),
-            oauth_client_id: read_env(
-                "SIDRA_ADMIN_OAUTH_CLIENT_ID",
-                DEFAULT_ADMIN_OAUTH_CLIENT_ID,
-            ),
+            oauth_client_id: read_env("SIDRA_ADMIN_OAUTH_CLIENT_ID", DEFAULT_ADMIN_OAUTH_CLIENT_ID),
             oauth_client_secret: read_env("SIDRA_ADMIN_OAUTH_CLIENT_SECRET", ""),
             oauth_redirect_uri,
             build_version: read_first_env(
@@ -485,10 +480,7 @@ mod tests {
 
         let bundled = config_from_env(&[
             ("SIDRA_S3_ENDPOINT", "http://seaweedfs:8333"),
-            (
-                "SIDRA_S3_PUBLIC_ENDPOINT",
-                "https://objects.sidra.example",
-            ),
+            ("SIDRA_S3_PUBLIC_ENDPOINT", "https://objects.sidra.example"),
             ("SIDRA_S3_FORCE_PATH_STYLE", "true"),
         ]);
         assert_eq!(
@@ -503,10 +495,7 @@ mod tests {
         assert_eq!(internal_only.reports_bucket_origin, "http://seaweedfs:8333");
 
         let outside = config_from_env(&[
-            (
-                "SIDRA_S3_ENDPOINT",
-                "https://s3.eu-central-1.amazonaws.com",
-            ),
+            ("SIDRA_S3_ENDPOINT", "https://s3.eu-central-1.amazonaws.com"),
             ("SIDRA_S3_FORCE_PATH_STYLE", "false"),
             ("SIDRA_S3_BUCKET_UPLOADS", "example-uploads"),
             ("SIDRA_S3_BUCKET_REPORTS", "example-reports"),

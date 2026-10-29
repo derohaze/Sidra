@@ -320,7 +320,7 @@ function resolveAuthBackAction({
 			}
 			return handleBackFromBrowser;
 		case AuthLoginStep.CREDENTIALS:
-			return isDesktop() ? accountListBackAction : handleBackFromCredentials;
+			return isDesktop() ? (accountListBackAction ?? handleBackFromCredentials) : handleBackFromCredentials;
 		case AuthLoginStep.IP_AUTHORIZATION:
 			return handleBackFromIpAuthorization;
 		case AuthLoginStep.METHOD:
@@ -694,7 +694,7 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 			clientPermission,
 			shouldShowClientPreferencesStep,
 			shouldShowInstanceStep,
-			shouldShowMethodStep: !isDesktop() && !hasSelectedLoginMethod,
+			shouldShowMethodStep: !hasSelectedLoginMethod,
 			showAccountSelector,
 		});
 	}, [
@@ -933,7 +933,7 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 				<AuthLoginInstanceStep
 					extraTopContent={extraTopContent}
 					title={i18n._(CHOOSE_INSTANCE_DESCRIPTOR)}
-					initialInstanceUrl={getInitialInstanceUrl(resolvedAuthRuntimeSnapshot)}
+					initialInstanceUrl={getInitialInstanceUrl(resolvedAuthRuntimeSnapshot) ?? runtimeTarget.initialInput}
 					onContinue={handleContinueFromInstance}
 					onBackActionChange={handleInstanceBackActionChange}
 					suppressInlineBackButton={suppressInlineBackButtons}

@@ -21,20 +21,18 @@ import {
 	SettingsModalSidebarFooter,
 	SettingsModalSidebarItem,
 	SettingsModalSidebarNav,
-	SettingsModalSidebarSubItem,
-	SettingsModalSidebarSubItems,
-	SettingsTreeProvider,
 	settingsModalStyles,
 } from '@app/features/app/components/dialogs/shared/SettingsModalLayout';
+import {SettingsSectionPills} from '@app/features/app/components/dialogs/shared/SettingsPillTabs';
 import {
 	BACK_TO_SETTINGS_DESCRIPTOR,
 	OPENS_IN_BROWSER_DESCRIPTOR,
 	SEARCH_SETTINGS_PLACEHOLDER_DESCRIPTOR,
+	SETTINGS_SECTIONS_DESCRIPTOR,
 	SIGN_OUT_DESCRIPTOR,
 	SUBMIT_FEEDBACK_DESCRIPTOR,
 	WHATS_NEW_DESCRIPTOR,
 } from '@app/features/i18n/utils/CommonMessageDescriptors';
-import {ComponentBus} from '@app/features/platform/utils/ComponentBus';
 import {remFromPx} from '@app/features/theme/layout/RemFromPx';
 import {Button} from '@app/features/ui/button/Button';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
@@ -75,7 +73,6 @@ import type {
 	SettingsSectionConfig,
 	UserSettingsTabType,
 } from '@app/features/user/components/settings_utils/SettingsSectionRegistry';
-import {SettingsStatusBadge} from '@app/features/user/components/settings_utils/SettingsStatusBadge';
 import {
 	type FilteredSettingsResult,
 	filterSettingsTabsByQuery,
@@ -86,13 +83,6 @@ import {useUnsavedChangesFlash} from '@app/features/user/hooks/useUnsavedChanges
 import {ScrollSpyProvider, useScrollSpyContext} from '@app/features/user/state/ScrollSpyContext';
 import UserSettings from '@app/features/user/state/UserSettings';
 import Users from '@app/features/user/state/Users';
-import {
-	collapseSettingsTreeTab,
-	expandSettingsTreeTab,
-	type SettingsTreeApi,
-	syncSettingsTreeExpansionToActiveTab,
-	toggleSettingsTreeTab,
-} from '@app/features/user/utils/SettingsModalLayoutUtils';
 import type {I18n} from '@lingui/core';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {
@@ -109,7 +99,7 @@ import {
 import {clsx} from 'clsx';
 import {AnimatePresence, motion} from 'framer-motion';
 import {observer} from 'mobx-react-lite';
-import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 const BACK_TO_OVERRIDES_DESCRIPTOR = msg({
 	message: 'Back to overrides',
@@ -149,13 +139,12 @@ const PendingSectionScroller: React.FC<{section: string | null; onConsumed: () =
 	return null;
 };
 
-const getSectionsGroupId = (tabType: UserSettingsTabType): string => `settings-tab-sections-${tabType}`;
-
 function filterPrimarySidebarTabs(groupedTabs: Record<string, Array<SettingsTab>>): Record<string, Array<SettingsTab>> {
 	const filtered: Record<string, Array<SettingsTab>> = {};
 	for (const [category, tabs] of Object.entries(groupedTabs)) {
-		const visibleTabs = tabs.filter((tab) => !PRIMARY_SETTINGS_NAV_HIDDEN_TAB_TYPES.has(tab.type));
-		if (visibleTabs.length > 0) {
+		const visibleTabs =
+			category === 'developer' ? [] : tabs.filter((tab) => !PRIMARY_SETTINGS_NAV_HIDDEN_TAB_TYPES.has(tab.type));
+		if (visibleTabs.length > 0 || category === 'developer') {
 			filtered[category] = visibleTabs;
 		}
 	}
@@ -188,7 +177,7 @@ function getAdvancedSettingsSectionIds(currentUserCreatedAt: Date | null): Array
 	return ADVANCED_SETTINGS_TAG_ORDER.filter((tag) => presentTags.has(tag)).map(getAdvancedSettingsCategorySectionId);
 }
 
-function getSidebarSectionsForTab(
+function getSettingsSectionsForTab(
 	tabType: UserSettingsTabType,
 	i18n: I18n,
 	currentUserCreatedAt: Date | null,
@@ -199,75 +188,19 @@ function getSidebarSectionsForTab(
 	return getSectionsForTab(tabType, i18n);
 }
 
-function getSidebarSectionIdsForTab(tabType: UserSettingsTabType, currentUserCreatedAt: Date | null): Array<string> {
+function getSettingsSectionIdsForTab(tabType: UserSettingsTabType, currentUserCreatedAt: Date | null): Array<string> {
 	if (tabType === 'advanced_settings') {
 		return getAdvancedSettingsSectionIds(currentUserCreatedAt);
 	}
 	return getSectionIdsForTab(tabType);
 }
 
-function sidebarTabHasSections(tabType: UserSettingsTabType, currentUserCreatedAt: Date | null): boolean {
+function tabHasSections(tabType: UserSettingsTabType, currentUserCreatedAt: Date | null): boolean {
 	if (tabType === 'advanced_settings') {
 		return getAdvancedSettingsSectionIds(currentUserCreatedAt).length > 1;
 	}
 	return tabHasMultipleLinkableSections(tabType);
 }
-
-interface SidebarSectionsProps {
-	tabType: UserSettingsTabType;
-	tabId: string;
-	isSelectedTab: boolean;
-	expanded: boolean;
-	currentUserCreatedAt: Date | null;
-}
-
-const SidebarSections: React.FC<SidebarSectionsProps> = observer(
-	({tabType, tabId, isSelectedTab, expanded, currentUserCreatedAt}) => {
-		const {i18n} = useLingui();
-		const scrollSpyContext = useScrollSpyContext();
-		const sections = getSidebarSectionsForTab(tabType, i18n, currentUserCreatedAt);
-		if (sections.length === 0) {
-			return null;
-		}
-		const activeSectionId = isSelectedTab ? (scrollSpyContext?.activeSectionId ?? null) : null;
-		const handleSectionClick = (sectionId: string) => {
-			if (isSelectedTab && scrollSpyContext) {
-				scrollSpyContext.scrollToSection(sectionId);
-				return;
-			}
-			ComponentBus.dispatch('USER_SETTINGS_TAB_SELECT', {tab: tabType, section: sectionId});
-		};
-		return (
-			<SettingsModalSidebarSubItems
-				expanded={expanded}
-				groupId={getSectionsGroupId(tabType)}
-				labelledBy={tabId}
-				data-flx="app.desktop-settings-view.sidebar-sections.settings-modal-sidebar-sub-items"
-			>
-				{sections.map((section: SettingsSectionConfig) => (
-					<SettingsModalSidebarSubItem
-						key={section.id}
-						label={
-							<span
-								className={styles.sectionLabelWithBadge}
-								data-flx="app.desktop-settings-view.section-label-with-badge"
-							>
-								<span data-flx="app.desktop-settings-view.section-label">{section.label}</span>
-								{isSettingsItemNew(section, Date.now(), currentUserCreatedAt) && (
-									<SettingsStatusBadge kind="new" data-flx="app.desktop-settings-view.section-new-badge" />
-								)}
-							</span>
-						}
-						sectionId={section.id}
-						isActive={activeSectionId === section.id}
-						onClick={() => handleSectionClick(section.id)}
-						data-flx="app.desktop-settings-view.sidebar-sections.settings-modal-sidebar-sub-item.scroll-to-section"
-					/>
-				))}
-			</SettingsModalSidebarSubItems>
-		);
-	},
-);
 
 interface BreadcrumbTitleProps {
 	parentLabel: React.ReactNode;
@@ -337,24 +270,10 @@ export const DesktopSettingsView: React.FC<DesktopSettingsViewProps> = observer(
 		}, []);
 		const {contentKey} = useSettingsContentKey();
 		const sectionIds = useMemo(
-			() => (selectedTab ? getSidebarSectionIdsForTab(selectedTab, currentUserCreatedAt) : []),
+			() => (selectedTab ? getSettingsSectionIdsForTab(selectedTab, currentUserCreatedAt) : []),
 			[selectedTab, currentUserCreatedAt],
 		);
-		const hasSections = selectedTab ? sidebarTabHasSections(selectedTab, currentUserCreatedAt) : false;
-		const activeExpandableTab = hasSections ? selectedTab : null;
-		const [expandedTab, setExpandedTab] = useState<string | null>(() => activeExpandableTab);
-		useLayoutEffect(() => {
-			setExpandedTab((prev) => syncSettingsTreeExpansionToActiveTab(prev, activeExpandableTab));
-		}, [activeExpandableTab]);
-		const treeApi = useMemo<SettingsTreeApi>(
-			() => ({
-				isExpanded: (tabId) => expandedTab === tabId,
-				expand: (tabId) => setExpandedTab((prev) => expandSettingsTreeTab(prev, tabId)),
-				collapse: (tabId) => setExpandedTab((prev) => collapseSettingsTreeTab(prev, tabId)),
-				toggle: (tabId) => setExpandedTab((prev) => toggleSettingsTreeTab(prev, tabId)),
-			}),
-			[expandedTab],
-		);
+		const hasSections = selectedTab ? tabHasSections(selectedTab, currentUserCreatedAt) : false;
 		const [initialPendingSection, setInitialPendingSection] = useState<string | null>(() => initialSubtab ?? null);
 		const [searchQuery, setSearchQuery] = useState('');
 		const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
@@ -424,6 +343,17 @@ export const DesktopSettingsView: React.FC<DesktopSettingsViewProps> = observer(
 			const tabKey = selectedTab ?? 'settings';
 			return `user-settings-${tabKey}-${subtabKey}`;
 		}, [contentKey, initialSubtab, isSearchActive, selectedTab]);
+		const sectionPillItems = useMemo(
+			() => (selectedTab ? getSettingsSectionsForTab(selectedTab, i18n, currentUserCreatedAt) : []),
+			[selectedTab, i18n, currentUserCreatedAt],
+		);
+		const headerSectionTabs =
+			!isSearchActive && hasSections ? (
+				<SettingsSectionPills
+					items={sectionPillItems}
+					ariaLabel={i18n._(SETTINGS_SECTIONS_DESCRIPTOR)}
+				/>
+			) : null;
 		const activeTabComponent = currentTab ? getSettingsTabComponent(currentTab.type) : null;
 		const isApplicationsDetailTitle =
 			selectedTab === 'applications' &&
@@ -636,53 +566,39 @@ export const DesktopSettingsView: React.FC<DesktopSettingsViewProps> = observer(
 														const tabId = `settings-tab-${tab.type}`;
 														const panelId = `settings-tabpanel-${tab.type}`;
 														const isSelected = tab.type === selectedTab;
-														const hasTabSections = sidebarTabHasSections(tab.type, currentUserCreatedAt);
 														return (
-															<React.Fragment key={tab.type}>
-																<SettingsModalSidebarItem
-																	icon={tab.icon}
-																	iconWeight={tab.iconWeight}
-																	label={
-																		<div className={styles.tabLabel} data-flx="app.desktop-settings-view.tab-label">
-																			<span data-flx="app.desktop-settings-view.span">{tab.label}</span>
-																			{tab.type === 'gift_inventory' && currentUser?.hasUnreadGiftInventory && (
-																				<span
-																					className={styles.badgeContainer}
-																					data-flx="app.desktop-settings-view.badge-container"
-																				>
-																					<MentionBadgeAnimated
-																						mentionCount={currentUser.unreadGiftInventoryCount ?? 1}
-																						data-flx="app.desktop-settings-view.mention-badge-animated"
-																					/>
-																				</span>
-																			)}
-																		</div>
-																	}
-																	selected={isSelected}
-																	attentionLabel={
-																		tab.type === 'privacy_safety' && privacySetupPending
-																			? i18n._(PRIVACY_REVIEW_NEEDED_DESCRIPTOR)
-																			: undefined
-																	}
-																	onClick={() => handleTabSelect(tab.type)}
-																	onRequestContentFocus={focusContentPanel}
-																	id={tabId}
-																	controlsId={panelId}
-																	expandableId={hasTabSections ? tab.type : undefined}
-																	sectionsGroupId={hasTabSections ? getSectionsGroupId(tab.type) : undefined}
-																	data-flx="app.desktop-settings-view.settings-modal-sidebar-item.tab-select"
-																/>
-																{hasTabSections && (
-																	<SidebarSections
-																		tabType={tab.type}
-																		tabId={tabId}
-																		isSelectedTab={isSelected}
-																		expanded={expandedTab === tab.type}
-																		currentUserCreatedAt={currentUserCreatedAt}
-																		data-flx="app.desktop-settings-view.sidebar-sections"
-																	/>
+														<SettingsModalSidebarItem
+															key={tab.type}
+															icon={tab.icon}
+															iconWeight={tab.iconWeight}
+															label={
+																<div className={styles.tabLabel} data-flx="app.desktop-settings-view.tab-label">
+																	<span data-flx="app.desktop-settings-view.span">{tab.label}</span>
+																	{tab.type === 'gift_inventory' && currentUser?.hasUnreadGiftInventory && (
+																		<span
+																			className={styles.badgeContainer}
+																			data-flx="app.desktop-settings-view.badge-container"
+																		>
+																		<MentionBadgeAnimated
+																			mentionCount={currentUser.unreadGiftInventoryCount ?? 1}
+																			data-flx="app.desktop-settings-view.mention-badge-animated"
+																		/>
+																	</span>
 																)}
-															</React.Fragment>
+															</div>
+														}
+														selected={isSelected}
+														attentionLabel={
+															tab.type === 'privacy_safety' && privacySetupPending
+																? i18n._(PRIVACY_REVIEW_NEEDED_DESCRIPTOR)
+																: undefined
+														}
+														onClick={() => handleTabSelect(tab.type)}
+														onRequestContentFocus={focusContentPanel}
+														id={tabId}
+														controlsId={panelId}
+														data-flx="app.desktop-settings-view.settings-modal-sidebar-item.tab-select"
+													/>
 														);
 													})}
 												</SettingsModalSidebarCategory>
@@ -742,6 +658,7 @@ export const DesktopSettingsView: React.FC<DesktopSettingsViewProps> = observer(
 						flashBanner={flashBanner}
 						tabData={tabData}
 						onClose={handleClose}
+						tabs={headerSectionTabs}
 						data-flx="app.desktop-settings-view.settings-modal-header"
 					/>
 					<SettingsModalDesktopScroll
@@ -790,9 +707,7 @@ export const DesktopSettingsView: React.FC<DesktopSettingsViewProps> = observer(
 				container={scrollContainer}
 				data-flx="app.desktop-settings-view.scroll-spy-provider"
 			>
-				<SettingsTreeProvider value={treeApi} data-flx="app.desktop-settings-view.settings-tree-provider">
-					{content}
-				</SettingsTreeProvider>
+				{content}
 				<PendingSectionScroller
 					section={pendingScrollSection}
 					onConsumed={handlePendingSectionConsumed}

@@ -3,19 +3,20 @@
 import Accessibility from '@app/features/accessibility/state/Accessibility';
 import styles from '@app/features/user/components/profile_frames/ProfileFrame.module.css';
 import {ProfileFrameVideo} from '@app/features/user/components/profile_frames/ProfileFrameVideo';
+import CosmeticCatalogStore, {type CosmeticCatalogItem} from '@app/features/user/state/CosmeticCatalogStore';
 import {
 	getProfileFrameDefinition,
 	getProfileFrameSpill,
 	profileFrameAssetUrl,
 } from '@app/features/user/components/profile_frames/registry';
-import type {ProfileFrameId} from '@app/features/user/utils/ProfileFrameIds';
+import {isProfileFrameId, type ProfileFrameId} from '@app/features/user/utils/ProfileFrameIds';
 import {clsx} from 'clsx';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useId, useLayoutEffect, useRef, useState} from 'react';
 
 interface ProfileFrameProps {
-	frame: ProfileFrameId | null | undefined;
+	frame: string | null | undefined;
 	/** Draw a still frame (no twinkle/flicker), as under reduced motion. */
 	still?: boolean;
 	/**
@@ -35,6 +36,35 @@ interface ProfileFrameProps {
 interface Size {
 	width: number;
 	height: number;
+}
+
+function numeric(value: unknown, min: number, max: number): number | null {
+	return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max ? value : null;
+}
+
+function dynamicPieces(item: CosmeticCatalogItem | undefined): Array<{name: string; role: string; anchor: 'top' | 'bottom'; x: number; y: number; w: number; h: number}> {
+	if (!item || item.renderer !== 'image_layers' || !Array.isArray(item.renderer_config.pieces)) return [];
+	return item.renderer_config.pieces.flatMap((value) => {
+		if (!value || typeof value !== 'object') return [];
+		const piece = value as Record<string, unknown>;
+		const name = typeof piece.name === 'string' && /^[a-z0-9_-]{1,32}$/i.test(piece.name) ? piece.name : null;
+		const anchor = piece.anchor === 'top' || piece.anchor === 'bottom' ? piece.anchor : null;
+		const x = numeric(piece.x, -1, 2);
+		const y = numeric(piece.y, -2, 2);
+		const w = numeric(piece.w, 0.01, 2.5);
+		const h = numeric(piece.h, 0.01, 2.5);
+		const role = typeof piece.role === 'string' && /^[a-z0-9_-]{1,32}$/i.test(piece.role) ? piece.role : name ?? '';
+		return name && anchor && x != null && y != null && w != null && h != null ? [{name, role, anchor, x, y, w, h}] : [];
+	});
+}
+
+function dynamicVideo(item: CosmeticCatalogItem | undefined) {
+	if (!item || item.renderer !== 'video_frame') return null;
+	const config = item.renderer_config;
+	const values = ['spillTop', 'spillBottom', 'spillSides', 'innerTop', 'innerBottom', 'innerSides'].map((key) => numeric(config[key], 0, 1));
+	if (values.some((value) => value == null)) return null;
+	const position = typeof config.position === 'string' && /^[0-9]+%\s+[0-9]+%$/.test(config.position) ? config.position : '50% 30%';
+	return {spillTop: values[0]!, spillBottom: values[1]!, spillSides: values[2]!, innerTop: values[3]!, innerBottom: values[4]!, innerSides: values[5]!, position};
 }
 
 /**
@@ -64,6 +94,10 @@ export const ProfileFrame: React.FC<ProfileFrameProps> = observer(({frame, still
 		return () => observer.disconnect();
 	}, [frame]);
 
+	const staticDefinition = frame && isProfileFrameId(frame) ? getProfileFrameDefinition(frame) : null;
+	const dynamicItem = frame && !staticDefinition ? CosmeticCatalogStore.getItem('avatar_frame', frame) : undefined;
+	const pieces = staticDefinition?.pieces ?? dynamicPieces(dynamicItem);
+	const video = staticDefinition?.video ?? dynamicVideo(dynamicItem);
 	const spillTop = frame && size ? getProfileFrameSpill(frame, size.width).top : 0;
 	const spillBottom = frame && size ? getProfileFrameSpill(frame, size.width).bottom : 0;
 	const reserveSelector = reserveSpaceOn?.selector;
@@ -85,10 +119,8 @@ export const ProfileFrame: React.FC<ProfileFrameProps> = observer(({frame, still
 	}, [reserveSelector, reserveInset, spillTop, spillBottom]);
 
 	if (!frame) return null;
-	const definition = getProfileFrameDefinition(frame);
 	const ready = size != null && size.width > 0 && size.height > 0;
-	const {Overlay} = definition;
-	const video = definition.video;
+	const Overlay = staticDefinition?.Overlay;
 	let shiftTop = 0;
 	let shiftBottom = 0;
 	if (ready && contain) {
@@ -118,18 +150,27 @@ export const ProfileFrame: React.FC<ProfileFrameProps> = observer(({frame, still
 					innerSides={contain ? 0 : video.innerSides * size.width}
 					position={video.position}
 					still={reducedMotion}
+					assets={dynamicItem ? {
+						poster: CosmeticCatalogStore.assetUrl(dynamicItem, 'poster'),
+						webm: CosmeticCatalogStore.assetUrl(dynamicItem, 'webm_loop'),
+						mp4: CosmeticCatalogStore.assetUrl(dynamicItem, 'mp4_loop'),
+					} : undefined}
 				/>
 			)}
 			{ready &&
-				definition.pieces.map((piece) => {
+				pieces.map((piece) => {
 					const u = size.width;
-					const top =
+						const top =
 						piece.anchor === 'top' ? piece.y * u + shiftTop : size.height + piece.y * u + shiftBottom;
+						const source = dynamicItem
+							? CosmeticCatalogStore.assetUrl(dynamicItem, piece.role ?? piece.name)
+							: profileFrameAssetUrl(frame as ProfileFrameId, piece.name);
+						if (!source) return null;
 					return (
 						<img
 							key={piece.name}
 							className={styles.piece}
-							src={profileFrameAssetUrl(frame, piece.name)}
+							src={source}
 							alt=""
 							draggable={false}
 							decoding="async"

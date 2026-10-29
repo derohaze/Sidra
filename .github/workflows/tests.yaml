@@ -99,6 +99,9 @@ jobs:
         run: |
           "$SIDRA_CI_BIN" ci --step test
 
+      - name: Verify cosmetic source asset inventory
+        run: python3 tools/dev/import-cosmetic-assets.py --quiet
+
       - name: Save sidra_app wasm artifacts
         if: always() && github.ref == 'refs/heads/main' && steps.app-wasm.outputs.cache-hit != 'true'
         uses: ./.github/actions/app-wasm-cache

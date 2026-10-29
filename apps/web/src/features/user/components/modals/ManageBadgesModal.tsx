@@ -7,6 +7,7 @@ import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import styles from '@app/features/user/components/modals/ManageBadgesModal.module.css';
 import type {User} from '@app/features/user/models/User';
+import CosmeticCatalogStore from '@app/features/user/state/CosmeticCatalogStore';
 import SidraBadgeStore from '@app/features/user/state/SidraBadgeStore';
 import {SIDRA_BADGES, sidraBadgeImageUrl} from '@app/features/user/utils/SidraBadges';
 import {msg} from '@lingui/core/macro';
@@ -36,6 +37,7 @@ interface ManageBadgesModalProps {
 export const ManageBadgesModal: React.FC<ManageBadgesModalProps> = observer(({user}) => {
 	const {i18n} = useLingui();
 	const current = SidraBadgeStore.getBadges(user.id);
+	const dynamicBadges = CosmeticCatalogStore.getItems('badge').filter((item) => !SIDRA_BADGES.some((badge) => badge.id === item.id));
 	const [selected, setSelected] = useState<Set<string>>(() => new Set(current));
 	const [saving, setSaving] = useState(false);
 
@@ -90,6 +92,22 @@ export const ManageBadgesModal: React.FC<ManageBadgesModalProps> = observer(({us
 							</Checkbox>
 						</div>
 					))}
+					{dynamicBadges.map((badge) => {
+						const iconUrl = CosmeticCatalogStore.assetUrl(badge, 'icon') ?? CosmeticCatalogStore.assetUrl(badge, 'badge');
+						return (
+							<div key={badge.id} className={styles.row} data-flx={`user.manage-badges.row.${badge.id}`}>
+								<Checkbox checked={selected.has(badge.id)} onChange={(checked) => toggle(badge.id, checked)} size="small" data-flx="user.manage-badges.checkbox">
+									<span className={styles.label}>
+										{iconUrl && <img src={iconUrl} alt="" className={styles.icon} draggable={false} />}
+										<span className={styles.text}>
+											<span className={styles.name}>{badge.name}</span>
+											<span className={styles.description}>{badge.description}</span>
+										</span>
+									</span>
+								</Checkbox>
+							</div>
+						);
+					})}
 				</div>
 			</Modal.Content>
 			<Modal.Footer data-flx="user.manage-badges.footer">

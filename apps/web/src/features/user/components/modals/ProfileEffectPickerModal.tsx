@@ -16,9 +16,10 @@ import {
 	PROFILE_EFFECT_COLLECTIONS,
 } from '@app/features/user/components/profile_effects/registry';
 import SidraBadgeStore from '@app/features/user/state/SidraBadgeStore';
+import CosmeticCatalogStore from '@app/features/user/state/CosmeticCatalogStore';
 import ProfileEffectStore from '@app/features/user/state/ProfileEffectStore';
 import * as AvatarUtils from '@app/features/user/utils/AvatarUtils';
-import {hasPremiumBadge, isPremiumProfileEffect} from '@app/features/user/utils/ProfileEffectIds';
+import {hasPremiumBadge, isPremiumProfileEffect, PROFILE_EFFECT_IDS} from '@app/features/user/utils/ProfileEffectIds';
 import {getOwnProfileEffectChoice, type ProfileEffectChoice} from '@app/features/user/utils/ProfileEffects';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
@@ -68,10 +69,16 @@ export const ProfileEffectPickerModal: React.FC<ProfileEffectPickerModalProps> =
 	const [hovered, setHovered] = useState<ProfileEffectChoice | null>(null);
 	const saving = ProfileEffectStore.saving;
 	const avatarUrl = AvatarUtils.getUserAvatarURL({id: user.id, avatar: user.avatar}, false, 80);
-	const selectedDefinition = selected === 'none' ? null : getProfileEffectDefinition(selected);
+	const selectedStatic = selected !== 'none' && (PROFILE_EFFECT_IDS as ReadonlyArray<string>).includes(selected) ? getProfileEffectDefinition(selected as (typeof PROFILE_EFFECT_IDS)[number]) : null;
+	const selectedCatalog = selected !== 'none' ? CosmeticCatalogStore.getItem('profile_effect', selected) : undefined;
+	const selectedName = selectedStatic ? i18n._(selectedStatic.name) : selectedCatalog?.name ?? i18n._(NONE_DESCRIPTOR);
+	const selectedDescription = selectedStatic ? i18n._(selectedStatic.description) : selectedCatalog?.description ?? i18n._(NO_EFFECT_DESCRIPTION_DESCRIPTOR);
 	const isPremiumUser = hasPremiumBadge(SidraBadgeStore.getBadges(user.id));
-	const isLocked = (choice: ProfileEffectChoice) => choice !== 'none' && isPremiumProfileEffect(choice) && !isPremiumUser;
+	const isLocked = (choice: ProfileEffectChoice) => choice !== 'none' && (CosmeticCatalogStore.getItem('profile_effect', choice)?.premium_required || isPremiumProfileEffect(choice)) && !isPremiumUser;
 	const selectedLocked = isLocked(selected);
+	const dynamicEffects = CosmeticCatalogStore.getItems('profile_effect').filter((item) => !(PROFILE_EFFECT_IDS as ReadonlyArray<string>).includes(item.id));
+	const dynamicFreeEffects = dynamicEffects.filter((item) => !item.premium_required);
+	const dynamicPremiumGroups = [...new Set(dynamicEffects.filter((item) => item.premium_required).map((item) => item.collection || 'Premium'))];
 
 	const handleApply = async () => {
 		if (selected === current) {
@@ -148,6 +155,7 @@ export const ProfileEffectPickerModal: React.FC<ProfileEffectPickerModalProps> =
 						<div className={styles.grid} role="group" data-flx="user.profile-effect-picker.grid">
 							{renderTile('none', i18n._(NONE_DESCRIPTOR))}
 							{FREE_PROFILE_EFFECTS.map((definition) => renderTile(definition.id, i18n._(definition.name)))}
+							{dynamicFreeEffects.map((item) => renderTile(item.id, item.name))}
 						</div>
 						{PROFILE_EFFECT_COLLECTIONS.map((collection) => {
 							const effects = getProfileEffectsInCollection(collection.id);
@@ -167,6 +175,17 @@ export const ProfileEffectPickerModal: React.FC<ProfileEffectPickerModalProps> =
 								</div>
 							);
 						})}
+						{dynamicPremiumGroups.map((collection) => {
+							const effects = dynamicEffects.filter((item) => item.premium_required && (item.collection || 'Premium') === collection);
+							return (
+								<div key={`dynamic-${collection}`} className={styles.section}>
+									<div className={styles.columnLabel}><span>{collection}</span><span className={styles.premiumLabel}><Trans>Premium</Trans></span></div>
+									<div className={styles.grid} role="group" aria-label={collection}>
+										{effects.map((item) => renderTile(item.id, item.name))}
+									</div>
+								</div>
+							);
+						})}
 					</div>
 					<div className={styles.previewColumn} data-flx="user.profile-effect-picker.preview">
 						<div className={styles.columnLabel} style={{alignSelf: 'stretch'}}>
@@ -174,7 +193,7 @@ export const ProfileEffectPickerModal: React.FC<ProfileEffectPickerModalProps> =
 						</div>
 						<ProfilePreview
 							user={user}
-							previewEffect={selectedDefinition?.id ?? null}
+							previewEffect={selected === 'none' ? null : selected}
 							showMembershipInfo={false}
 							showMessageButton={false}
 							showPreviewLabel={false}
@@ -182,10 +201,10 @@ export const ProfileEffectPickerModal: React.FC<ProfileEffectPickerModalProps> =
 						/>
 						<div className={styles.previewMeta}>
 							<span className={styles.previewName}>
-								{selectedDefinition ? i18n._(selectedDefinition.name) : i18n._(NONE_DESCRIPTOR)}
+							{selected === 'none' ? i18n._(NONE_DESCRIPTOR) : selectedName}
 							</span>
 							<span className={styles.previewDescription}>
-								{selectedDefinition ? i18n._(selectedDefinition.description) : i18n._(NO_EFFECT_DESCRIPTION_DESCRIPTOR)}
+							{selected === 'none' ? i18n._(NO_EFFECT_DESCRIPTION_DESCRIPTOR) : selectedDescription}
 							</span>
 							{selectedLocked && (
 								<span className={styles.previewLocked} data-flx="user.profile-effect-picker.locked-note">

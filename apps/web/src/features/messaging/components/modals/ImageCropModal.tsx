@@ -492,6 +492,8 @@ interface ImageCropModalProps {
 	minHeightRatio?: number;
 	maxHeightRatio?: number;
 	canSkipOriginal?: (dimensions: Size) => boolean;
+	wider?: boolean;
+	sidePanel?: React.ReactNode;
 }
 
 export const ImageCropModal: React.FC<ImageCropModalProps> = observer(
@@ -511,6 +513,8 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = observer(
 		minHeightRatio,
 		maxHeightRatio,
 		canSkipOriginal,
+		wider = false,
+		sidePanel,
 	}) => {
 		const {i18n} = useLingui();
 		const popOwningModal = usePopOwningModal();
@@ -857,14 +861,19 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = observer(
 		const exportDisabled = isProcessing || loadError;
 		const progressLabel = isProcessing && progress != null ? getCropProgressLabel(i18n, progress) : null;
 		return (
-			<Modal.Root size="medium" onClose={handleCancel} data-flx="messaging.image-crop-modal.modal-root">
+			<Modal.Root size={wider ? 'large' : 'medium'} onClose={handleCancel} data-flx="messaging.image-crop-modal.modal-root">
 				<Modal.Header title={title} onClose={handleCancel} data-flx="messaging.image-crop-modal.modal-header" />
-				<Modal.Content className={styles.content} data-flx="messaging.image-crop-modal.content">
+				<Modal.Content
+					className={`${styles.content} ${sidePanel ? styles.contentWithSidePanel : ''}`}
+					data-flx="messaging.image-crop-modal.content"
+				>
+					<div className={sidePanel ? styles.splitContent : undefined}>
+						<div className={sidePanel ? styles.editorMain : undefined}>
 					<div className={styles.description} data-flx="messaging.image-crop-modal.description">
 						{description}
 					</div>
 					<div
-						className={styles.cropperContainer}
+						className={`${styles.cropperContainer} ${sidePanel ? styles.cropperContainerRounded : ''}`}
 						ref={cropperContainerRef}
 						data-flx="messaging.image-crop-modal.cropper-container"
 					>
@@ -1011,6 +1020,9 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = observer(
 								/>
 							</button>
 						</FocusRing>
+					</div>
+						</div>
+						{sidePanel && <aside className={styles.sidePanel}>{sidePanel}</aside>}
 					</div>
 				</Modal.Content>
 				<Modal.Footer data-flx="messaging.image-crop-modal.modal-footer">

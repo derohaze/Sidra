@@ -2767,8 +2767,9 @@ class MediaEngineFacade extends Store {
 	}
 
 	private navigateToVoiceChannel(guildId: string | null, channelId: string): void {
-		const targetGuildId = guildId ?? ME;
-		NavigationCommands.selectChannel(targetGuildId, channelId);
+		// Joining a guild voice channel stays in the current view; opening its channel page is explicit navigation.
+		if (guildId !== null) return;
+		NavigationCommands.selectChannel(ME, channelId);
 	}
 
 	private clearViewerStreamKeys(): void {

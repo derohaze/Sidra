@@ -2,11 +2,10 @@
 
 import {ProfileFrame} from '@app/features/user/components/profile_frames/ProfileFrame';
 import styles from '@app/features/user/components/profile_frames/ProfileFramePicker.module.css';
-import type {ProfileFrameId} from '@app/features/user/utils/ProfileFrameIds';
 import type React from 'react';
 
 interface ProfileFrameThumbnailProps {
-	frame: ProfileFrameId | null;
+	frame: string | null;
 	/** Width of the mock card in px (height follows a 3:4 profile card). */
 	width: number;
 	/** Twinkle/flicker (hovered or selected tiles); otherwise a still frame. */

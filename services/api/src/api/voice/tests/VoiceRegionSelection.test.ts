@@ -58,6 +58,7 @@ function createVoiceServer({
 		regionId,
 		serverId,
 		endpoint: `wss://${serverId}.voice.example.com`,
+		notes: null,
 		apiKey: `${serverId}-key`,
 		apiSecret: `${serverId}-secret`,
 		latitude,

@@ -28,11 +28,33 @@
 	-webkit-user-drag: none;
 }
 
+.videoBounds {
+	position: absolute;
+	mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent), linear-gradient(to bottom, transparent, #000 3%, #000 97%, transparent);
+	mask-composite: intersect;
+	-webkit-mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent), linear-gradient(to bottom, transparent, #000 3%, #000 97%, transparent);
+	-webkit-mask-composite: source-in;
+}
+
+.videoEdges {
+	position: absolute;
+	inset: 0;
+}
+
+.videoSlice {
+	position: absolute;
+	left: 0;
+	right: 0;
+	overflow: hidden;
+}
+
 .video.video {
 	position: absolute;
+	left: 0;
+	width: 100%;
 	display: block;
 	max-width: none;
-	object-fit: cover;
+	object-fit: fill;
 	pointer-events: none;
 	user-select: none;
 	-webkit-user-drag: none;

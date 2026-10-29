@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {existsSync, readdirSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import path, {dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {
@@ -12,6 +13,7 @@ import {
 	SwcJsMinimizerRspackPlugin,
 	sources,
 } from '@rspack/core';
+import {ReactRefreshRspackPlugin} from '@rspack/plugin-react-refresh';
 import {getLinguiSwcPluginConfig} from './scripts/build/rspack/lingui.mjs';
 import {staticFilesPlugin} from './scripts/build/rspack/static-files.mjs';
 
@@ -432,7 +434,15 @@ export default () => {
 	const publicPath = isProduction ? productionPublicPath : developmentPublicPath;
 	return {
 		mode,
-		cache: isDevelopment ? {type: 'persistent'} : undefined,
+		cache: isDevelopment
+			? {
+					type: 'persistent',
+					storage: {
+						type: 'filesystem',
+						directory: path.join(tmpdir(), 'sidra-rspack-cache'),
+					},
+				}
+			: undefined,
 		entry: isDesktopRenderer
 			? {main: path.join(SRC_DIR, 'index.tsx')}
 			: {
@@ -452,7 +462,7 @@ export default () => {
 			webAssemblyModuleFilename: isProduction ? 'assets/[contenthash:16].wasm' : 'assets/[name].[hash].wasm',
 			clean: isProduction,
 		},
-		devtool: 'source-map',
+		devtool: isDevelopment ? 'cheap-module-source-map' : 'source-map',
 		target: ['web', 'browserslist'],
 		lazyCompilation: false,
 		performance: false,
@@ -460,6 +470,8 @@ export default () => {
 		resolve: {
 			alias: {
 				...resolveArboriumWasmAliases(),
+				react: path.join(ROOT_DIR, 'node_modules', 'react'),
+				'react-dom': path.join(ROOT_DIR, 'node_modules', 'react-dom'),
 				'@arborium/arborium/arborium_host_bg.wasm': path.resolve(
 					ROOT_DIR,
 					'node_modules/@arborium/arborium/dist/arborium_host_bg.wasm',
@@ -534,7 +546,7 @@ export default () => {
 									react: {
 										runtime: 'automatic',
 										development: isDevelopment,
-										refresh: false,
+										refresh: isDevelopment,
 									},
 								},
 								experimental: {
@@ -650,6 +662,7 @@ export default () => {
 			},
 		},
 		plugins: [
+			...(isDevelopment ? [new ReactRefreshRspackPlugin()] : []),
 			nodeAssertStrictSchemePlugin(),
 			fontPreloadPlugin(),
 			...(isProduction ? [bootPreloadPlugin()] : []),
@@ -943,7 +956,9 @@ export default () => {
 			],
 		},
 		// Poll the mounted source tree so edits made on the Windows host reach the devcontainer watcher.
-		watchOptions: isDevelopment ? {aggregateTimeout: 250, poll: 1000} : undefined,
+		watchOptions: isDevelopment && MONOREPO_ROOT.startsWith('/workspaces/')
+			? {aggregateTimeout: 250, poll: 1000}
+			: undefined,
 		devServer: {
 			port: Number(process.env.SIDRA_APP_DEV_PORT) || DEFAULT_DEV_SERVER_PORT,
 			client: {
@@ -955,7 +970,7 @@ export default () => {
 				},
 			},
 			hot: true,
-			liveReload: true,
+			liveReload: false,
 			// Avoid slow compression of the large development bundle on the Windows-mounted workspace.
 			compress: false,
 			historyApiFallback: true,

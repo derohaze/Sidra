@@ -8,8 +8,9 @@ import {
 	type ObserveMessageNotification,
 } from '@app/features/gateway/transport/BackgroundSnapshotSink';
 import {resolveReadStateMention} from '@app/features/read_state/state/read_states/ReadStateMentionMachine';
+import {compareMessageIds} from '@app/features/read_state/state/read_states/shared';
 import {ME} from '@sidra/constants/src/AppConstants';
-import {MessageFlags, MessageTypes} from '@sidra/constants/src/ChannelConstants';
+import {ChannelTypes, MessageFlags, MessageTypes, TEXT_BASED_CHANNEL_TYPES} from '@sidra/constants/src/ChannelConstants';
 import {LARGE_GUILD_THRESHOLD} from '@sidra/constants/src/GatewayConstants';
 import {GuildFeatures} from '@sidra/constants/src/GuildConstants';
 import {MessageNotifications} from '@sidra/constants/src/NotificationConstants';
@@ -49,6 +50,30 @@ interface ChannelDetails {
 	readonly name: string | null;
 	readonly parentId: string | null;
 	readonly type: number | null;
+	readonly lastMessageId: string | null;
+}
+
+interface ReadStateDetails {
+	readonly ackMessageId: string | null;
+}
+
+export interface BackgroundChannelActivity {
+	readonly channelId: string;
+	readonly guildId: string | null;
+	readonly parentId: string | null;
+	readonly type: number | null;
+	readonly name: string | null;
+	readonly mentionCount: number;
+	readonly unread: boolean;
+	readonly lastMessageId: string | null;
+	readonly ackMessageId: string | null;
+}
+
+export interface BackgroundReadStateTotals {
+	readonly mentionCount: number;
+	readonly unreadChannelCount: number;
+	readonly lastMessageId: string | null;
+	readonly degraded: boolean;
 }
 
 const UNMUTED: MuteConfig = {muted: false, mutedUntil: null};
@@ -62,6 +87,12 @@ const DEFAULT_GUILD_SETTINGS: GuildNotificationSettings = {
 };
 
 const NOTIFIABLE_MESSAGE_TYPES: ReadonlySet<number> = new Set([MessageTypes.DEFAULT, MessageTypes.REPLY]);
+const UNREAD_TRACKING_CHANNEL_TYPES: ReadonlySet<number> = new Set([
+	...TEXT_BASED_CHANNEL_TYPES,
+	ChannelTypes.ANNOUNCEMENT_THREAD,
+	ChannelTypes.PUBLIC_THREAD,
+	ChannelTypes.PRIVATE_THREAD,
+]);
 
 export class BackgroundReadStateCapacityError extends Error {
 	constructor(kind: 'channels' | 'guilds' | 'users', capacity: number) {
@@ -204,11 +235,15 @@ function effectiveGuildMessageNotifications(details: GuildDetails | undefined): 
 	return details.defaultMessageNotifications;
 }
 
-function readChannelDetails(source: Record<string, unknown>): ChannelDetails {
+function readChannelDetails(source: Record<string, unknown>, prior: ChannelDetails | undefined): ChannelDetails {
 	return {
-		name: asString(source.name),
-		parentId: asString(source.parent_id),
-		type: asInteger(source.type),
+		name: asString(source.name) ?? prior?.name ?? null,
+		parentId: asString(source.parent_id) ?? prior?.parentId ?? null,
+		type: asInteger(source.type) ?? prior?.type ?? null,
+		lastMessageId:
+			source.last_message_id === null
+				? null
+				: asString(source.last_message_id) ?? prior?.lastMessageId ?? null,
 	};
 }
 
@@ -216,7 +251,9 @@ export class BackgroundReadStateReducer implements BackgroundSnapshotSink {
 	private readonly userId: string;
 	private readonly observeMentionCounts: ObserveMentionCounts;
 	private readonly observeMessageNotification: ObserveMessageNotification;
+	private readonly observeMention: BackgroundSnapshotSinkConfig['observeMention'];
 	private readonly mentionCounts = new Map<string, number>();
+	private readonly readStates = new Map<string, ReadStateDetails>();
 	private readonly channelGuilds = new Map<string, string>();
 	private readonly guildChannels = new Map<string, Set<string>>();
 	private readonly guildSettings = new Map<string, GuildNotificationSettings>();
@@ -224,11 +261,75 @@ export class BackgroundReadStateReducer implements BackgroundSnapshotSink {
 	private readonly guildDetails = new Map<string, GuildDetails>();
 	private readonly channelDetails = new Map<string, ChannelDetails>();
 	private readonly blockedUserIds = new Set<string>();
+	private degraded = false;
+	private unreadBadgeCustomizationEnabled = false;
 
-	constructor({userId, observeMentionCounts, observeMessageNotification}: BackgroundSnapshotSinkConfig) {
+	constructor({userId, observeMentionCounts, observeMessageNotification, observeMention}: BackgroundSnapshotSinkConfig) {
 		this.userId = userId;
 		this.observeMentionCounts = observeMentionCounts;
 		this.observeMessageNotification = observeMessageNotification;
+		this.observeMention = observeMention;
+	}
+
+	get isDegraded(): boolean {
+		return this.degraded;
+	}
+
+	mentionCountsSnapshot(): ReadonlyMap<string, number> {
+		return new Map(this.mentionCounts);
+	}
+
+	guildName(guildId: string): string | null {
+		return this.guildDetails.get(guildId)?.name ?? null;
+	}
+
+	setUnreadBadgeCustomizationEnabled(enabled: boolean): void {
+		this.unreadBadgeCustomizationEnabled = enabled;
+	}
+
+	channelActivity(): ReadonlyArray<BackgroundChannelActivity> {
+		const activity: Array<BackgroundChannelActivity> = [];
+		for (const [channelId, channel] of this.channelDetails) {
+			const readState = this.readStates.get(channelId);
+			const lastMessageId = channel.lastMessageId;
+			const ackMessageId = readState?.ackMessageId ?? null;
+			const unread =
+				this.unreadBadgeCustomizationEnabled &&
+				channel.type !== null &&
+				UNREAD_TRACKING_CHANNEL_TYPES.has(channel.type) &&
+				lastMessageId !== null &&
+				(ackMessageId === null || compareMessageIds(ackMessageId, lastMessageId) < 0);
+			const mentionCount = this.mentionCounts.get(channelId) ?? 0;
+			if (!unread && mentionCount === 0 && lastMessageId === null) {
+				continue;
+			}
+			activity.push({
+				channelId,
+				guildId: this.channelGuilds.get(channelId) ?? null,
+				parentId: channel.parentId,
+				type: channel.type,
+				name: channel.name,
+				mentionCount,
+				unread,
+				lastMessageId,
+				ackMessageId,
+			});
+		}
+		return activity;
+	}
+
+	totals(): BackgroundReadStateTotals {
+		let mentionCount = 0;
+		let unreadChannelCount = 0;
+		let lastMessageId: string | null = null;
+		for (const channel of this.channelActivity()) {
+			mentionCount += channel.mentionCount;
+			if (channel.unread) unreadChannelCount += 1;
+			if (channel.lastMessageId !== null && compareMessageIds(channel.lastMessageId, lastMessageId) > 0) {
+				lastMessageId = channel.lastMessageId;
+			}
+		}
+		return {mentionCount, unreadChannelCount, lastMessageId, degraded: this.degraded};
 	}
 
 	applyReady(data: unknown): void {
@@ -254,6 +355,9 @@ export class BackgroundReadStateReducer implements BackgroundSnapshotSink {
 			const readState = asRecord(entry);
 			const channelId = asString(readState?.id);
 			const mentionCount = asCount(readState?.mention_count);
+			if (channelId !== null) {
+				this.storeReadState(channelId, readState?.last_message_id);
+			}
 			if (channelId !== null && mentionCount > 0) {
 				this.storeMentionCount(channelId, mentionCount);
 			}
@@ -335,7 +439,9 @@ export class BackgroundReadStateReducer implements BackgroundSnapshotSink {
 		this.guildRoles.clear();
 		this.guildDetails.clear();
 		this.channelDetails.clear();
+		this.readStates.clear();
 		this.blockedUserIds.clear();
+		this.degraded = false;
 	}
 
 	private seedGuild(value: unknown): void {
@@ -420,8 +526,17 @@ export class BackgroundReadStateReducer implements BackgroundSnapshotSink {
 	private storeChannelDetails(channelId: string, channel: Record<string, unknown>): number {
 		this.assertChannelCapacity(this.channelDetails, channelId);
 		const known = this.channelDetails.has(channelId);
-		this.channelDetails.set(channelId, readChannelDetails(channel));
+		this.channelDetails.set(channelId, readChannelDetails(channel, this.channelDetails.get(channelId)));
+		if (!this.readStates.has(channelId)) {
+			this.storeReadState(channelId, null);
+		}
 		return known ? 0 : (this.mentionCounts.get(channelId) ?? 0);
+	}
+
+	private storeReadState(channelId: string, ackMessageId: unknown): void {
+		this.assertChannelCapacity(this.readStates, channelId);
+		const id = asString(ackMessageId);
+		this.readStates.set(channelId, {ackMessageId: id === '0' ? null : id});
 	}
 
 	private storeRelationship(value: unknown): void {
@@ -453,11 +568,6 @@ export class BackgroundReadStateReducer implements BackgroundSnapshotSink {
 		if (channelId === null) {
 			return;
 		}
-		const authorId = asString(asRecord(message.author)?.id);
-		if (authorId === this.userId) {
-			this.setMentionCount(channelId, 0);
-			return;
-		}
 		const guildId = asString(message.guild_id);
 		if (guildId !== null) {
 			this.linkChannel(guildId, channelId);
@@ -465,22 +575,48 @@ export class BackgroundReadStateReducer implements BackgroundSnapshotSink {
 		if (!this.channelDetails.has(channelId)) {
 			this.revealChannel(channelId, {});
 		}
+		const messageId = asString(message.id);
+		if (messageId !== null) {
+			this.setLastMessageId(channelId, messageId);
+		}
+		const authorId = asString(asRecord(message.author)?.id);
+		if (authorId === this.userId) {
+			this.setMentionCount(channelId, 0);
+			if (messageId !== null) {
+				this.storeReadState(channelId, messageId);
+			}
+			return;
+		}
 		const muted = this.isGuildOrChannelMuted(guildId, channelId);
 		const authorBlocked = authorId !== null && this.blockedUserIds.has(authorId);
 		const mentioned = this.messageMentionsUser(message, guildId, muted, authorBlocked);
 		if (mentioned) {
 			this.setMentionCount(channelId, (this.mentionCounts.get(channelId) ?? 0) + 1);
 		}
-		if (authorId === null || authorBlocked || muted || !this.shouldNotify(message, guildId, channelId, mentioned)) {
-			return;
-		}
 		const channel = this.channelDetails.get(channelId);
-		this.observeMessageNotification({
+		const notification = {
 			message: message as unknown as WireMessage,
 			guildName: guildId === null ? null : (this.guildDetails.get(guildId)?.name ?? null),
 			channelName: channel?.name ?? null,
 			channelType: channel?.type ?? null,
-		});
+			mentioned,
+			gated: false,
+		};
+		if (mentioned) {
+			this.observeMention?.(notification);
+		}
+		if (authorId === null || authorBlocked || muted || !this.shouldNotify(message, guildId, channelId, mentioned)) {
+			return;
+		}
+		this.observeMessageNotification(notification);
+	}
+
+	private setLastMessageId(channelId: string, messageId: string): void {
+		const channel = this.channelDetails.get(channelId);
+		if (channel === undefined || compareMessageIds(messageId, channel.lastMessageId) <= 0) {
+			return;
+		}
+		this.channelDetails.set(channelId, {...channel, lastMessageId: messageId});
 	}
 
 	private isGuildOrChannelMuted(guildId: string | null, channelId: string): boolean {
@@ -586,6 +722,7 @@ export class BackgroundReadStateReducer implements BackgroundSnapshotSink {
 	private applyMessageAck(payload: Record<string, unknown>): void {
 		const channelId = asString(payload.channel_id);
 		if (channelId !== null) {
+			this.storeReadState(channelId, payload.message_id);
 			this.setMentionCount(channelId, asCount(payload.mention_count));
 		}
 	}
@@ -609,6 +746,7 @@ export class BackgroundReadStateReducer implements BackgroundSnapshotSink {
 		for (const channelId of channels) {
 			this.channelGuilds.delete(channelId);
 			this.channelDetails.delete(channelId);
+			this.readStates.delete(channelId);
 			this.mentionCounts.delete(channelId);
 			cleared.set(channelId, 0);
 		}
@@ -625,6 +763,7 @@ export class BackgroundReadStateReducer implements BackgroundSnapshotSink {
 		const guildId = this.channelGuilds.get(channelId);
 		this.channelGuilds.delete(channelId);
 		this.channelDetails.delete(channelId);
+		this.readStates.delete(channelId);
 		if (guildId !== undefined) {
 			this.removeChannelFromGuild(guildId, channelId);
 		}
@@ -667,12 +806,14 @@ export class BackgroundReadStateReducer implements BackgroundSnapshotSink {
 
 	private assertChannelCapacity(map: ReadonlyMap<string, unknown>, channelId: string): void {
 		if (!map.has(channelId) && map.size >= MAX_BACKGROUND_READ_STATE_CHANNELS) {
+			this.degraded = true;
 			throw new BackgroundReadStateCapacityError('channels', MAX_BACKGROUND_READ_STATE_CHANNELS);
 		}
 	}
 
 	private assertGuildCapacity(map: ReadonlyMap<string, unknown>, guildId: string): void {
 		if (!map.has(guildId) && map.size >= MAX_BACKGROUND_READ_STATE_GUILDS) {
+			this.degraded = true;
 			throw new BackgroundReadStateCapacityError('guilds', MAX_BACKGROUND_READ_STATE_GUILDS);
 		}
 	}

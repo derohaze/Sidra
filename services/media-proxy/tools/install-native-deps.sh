@@ -128,10 +128,17 @@ require_build_modules() {
 fetch_source() {
     local url="$1" sha256="$2" archive="$3" destination="$4"
     log "downloading ${url}"
-    curl -fsSL --retry 3 --retry-delay 2 "$url" -o "$archive"
-    verify_sha256 "$archive" "$sha256"
+    local cache_dir="${SIDRA_NATIVE_DOWNLOAD_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/sidra/native-downloads}"
+    local cached_archive="${cache_dir}/$(basename "$archive")"
+    local partial="${cached_archive}.part"
+    mkdir -p "$cache_dir"
+    if [ ! -f "$cached_archive" ]; then
+        curl --retry 5 --retry-delay 2 --retry-all-errors --connect-timeout 30 --speed-time 120 --speed-limit 1024 -fsSL -C - "$url" -o "$partial"
+        mv "$partial" "$cached_archive"
+    fi
+    verify_sha256 "$cached_archive" "$sha256"
     mkdir -p "$destination"
-    tar -xf "$archive" -C "$destination" --strip-components=1
+    tar -xf "$cached_archive" -C "$destination" --strip-components=1
 }
 
 build_ffmpeg() {
@@ -242,7 +249,7 @@ fi
 
 verify_linux_floors
 
-JOBS="$(nproc 2>/dev/null || echo 4)"
+JOBS="${SIDRA_BUILD_JOBS:-$(nproc 2>/dev/null || echo 4)}"
 WORKDIR="$(mktemp -d)"
 trap 'rm -rf "$WORKDIR"' EXIT
 

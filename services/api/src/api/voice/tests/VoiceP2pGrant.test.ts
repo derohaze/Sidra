@@ -72,6 +72,7 @@ function createVoiceServiceWithSfuFallback(): VoiceService {
 		regionId: region.id,
 		serverId: 'us-east-server-1',
 		endpoint: 'wss://voice.example',
+		notes: null,
 		apiKey: 'test-key',
 		apiSecret: 'test-secret',
 		latitude: null,

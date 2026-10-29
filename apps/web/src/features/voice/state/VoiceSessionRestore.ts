@@ -20,6 +20,9 @@ export interface VoiceSessionRestoreSnapshot {
 class VoiceSessionRestore {
 	snapshot: VoiceSessionRestoreSnapshot | null = null;
 	isHydrated = false;
+	autoRestorePendingSnapshotKey: string | null = null;
+	autoRestoreFailedSnapshotKey: string | null = null;
+	autoRestoreStartedAt: number | null = null;
 	private snapshotExpirationTimerId: NodeJS.Timeout | null = null;
 
 	constructor() {
@@ -58,7 +61,26 @@ class VoiceSessionRestore {
 
 	clearSnapshot(): void {
 		this.snapshot = null;
+		this.clearAutoRestoreStatus();
 		this.clearSnapshotExpiration();
+	}
+
+	beginAutoRestore(snapshotKey: string): void {
+		this.autoRestorePendingSnapshotKey = snapshotKey;
+		this.autoRestoreFailedSnapshotKey = null;
+		this.autoRestoreStartedAt = Date.now();
+	}
+
+	completeAutoRestore(snapshotKey: string): void {
+		if (this.autoRestorePendingSnapshotKey !== snapshotKey) return;
+		this.clearAutoRestoreStatus();
+	}
+
+	failAutoRestore(snapshotKey: string): void {
+		if (this.autoRestorePendingSnapshotKey !== snapshotKey) return;
+		this.autoRestorePendingSnapshotKey = null;
+		this.autoRestoreStartedAt = null;
+		this.autoRestoreFailedSnapshotKey = snapshotKey;
 	}
 
 	clearSnapshotForChannel(channelId: string): void {
@@ -70,7 +92,14 @@ class VoiceSessionRestore {
 	private clearExpiredSnapshot(): void {
 		if (this.snapshot && this.isSnapshotExpired(this.snapshot)) {
 			this.snapshot = null;
+			this.clearAutoRestoreStatus();
 		}
+	}
+
+	private clearAutoRestoreStatus(): void {
+		this.autoRestorePendingSnapshotKey = null;
+		this.autoRestoreFailedSnapshotKey = null;
+		this.autoRestoreStartedAt = null;
 	}
 
 	private isSnapshotExpired(snapshot: VoiceSessionRestoreSnapshot): boolean {

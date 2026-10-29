@@ -88,6 +88,12 @@ describe('client ip requirements across the production middleware pipeline', () 
 		expect(response.status).toBe(200);
 	});
 
+	it('serves the discovery document without a client ip header', async () => {
+		const app = createProductionApp();
+		const response = await app.request('http://api:8080/.well-known/sidra');
+		expect(response.status).toBe(200);
+	});
+
 	it('still rejects a non exempt route without a client ip header', async () => {
 		const app = createProductionApp();
 		const response = await app.request('http://api:8080/users/@me');

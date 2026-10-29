@@ -10,8 +10,8 @@ use crate::relay;
 use crate::server::AppState;
 use crate::subscription::{Platform, Subscription};
 use crate::vendor::VendorOutcome;
-use sidra_svc::metrics::now_ms;
 use serde_json::Value;
+use sidra_svc::metrics::now_ms;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SendOutcome {

@@ -159,6 +159,32 @@ function VoicePage() {
         </TabsContent>
 
         <TabsContent value="servers" className="mt-3">
+          <AdminApiTablePage
+            embedded
+            title="Voice servers"
+            description="Voice server endpoints, status, and administrator notes."
+            endpoint="/voice/servers"
+            recordsKey="servers"
+            searchParams={["region_id"]}
+            requiredFilters={["region_id"]}
+            icon={Server}
+            columns={[
+              { key: "region_id", label: "Region" },
+              { key: "server_id", label: "Server" },
+              { key: "endpoint", label: "Endpoint" },
+              { key: "notes", label: "Administrator notes" },
+              { key: "is_active", label: "Active" },
+            ]}
+            rowActions={[
+              {
+                label: "Clear notes",
+                method: "PATCH",
+                endpoint: (record) =>
+                  `/voice/regions/${encodeURIComponent(String(record.region_id))}/servers/${encodeURIComponent(String(record.server_id))}`,
+                body: () => ({ notes: null }),
+              },
+            ]}
+          />
           <div className="grid gap-3 xl:grid-cols-2">
             <AdminActionForm
               title="Create voice server"
@@ -168,6 +194,7 @@ function VoicePage() {
                 { name: "region_id", label: "Region ID", required: true },
                 { name: "server_id", label: "Server ID", required: true },
                 { name: "endpoint", label: "Signal endpoint URL", required: true },
+                { name: "notes", label: "Administrator notes", type: "textarea" },
                 { name: "api_key", label: "API key", required: true },
                 { name: "api_secret", label: "API secret", required: true },
                 { name: "latitude", label: "Latitude", type: "number" },
@@ -199,6 +226,7 @@ function VoicePage() {
               buildBody={(values) => ({
                 server_id: values.server_id,
                 endpoint: values.endpoint,
+                notes: values.notes?.trim() || null,
                 api_key: values.api_key,
                 api_secret: values.api_secret,
                 ...(values.latitude ? { latitude: Number(values.latitude) } : {}),
@@ -224,6 +252,7 @@ function VoicePage() {
                 { name: "region_id", label: "Region ID", required: true },
                 { name: "server_id", label: "Server ID", required: true },
                 { name: "endpoint", label: "Signal endpoint URL" },
+                { name: "notes", label: "Administrator notes", type: "textarea" },
                 { name: "api_key", label: "API key" },
                 { name: "api_secret", label: "API secret" },
                 { name: "latitude", label: "Latitude", type: "number" },
@@ -254,6 +283,7 @@ function VoicePage() {
               submitLabel="Save server"
               buildBody={(values) => ({
                 ...(values.endpoint ? { endpoint: values.endpoint } : {}),
+                ...(values.notes !== undefined ? { notes: values.notes.trim() || null } : {}),
                 ...(values.api_key ? { api_key: values.api_key } : {}),
                 ...(values.api_secret ? { api_secret: values.api_secret } : {}),
                 ...(values.latitude ? { latitude: Number(values.latitude) } : {}),

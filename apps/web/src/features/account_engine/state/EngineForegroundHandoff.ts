@@ -2,7 +2,6 @@
 
 import {SNAPSHOT_SCHEMA_EPOCH} from '@app/features/gateway/snapshot/SnapshotEntities';
 import type {StateSnapshotCapture} from '@app/features/gateway/snapshot/SnapshotTypes';
-import type {GatewayHandoffSeed, GatewayResumeSeed} from '@app/features/gateway/transport/GatewaySocket';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import type {
 	AccountEngineDemotion,
@@ -36,11 +35,10 @@ interface EngineHandoffEngine {
 interface EngineHandoffForeground {
 	readonly foregroundAccountKey: string | null;
 	beginForegroundDemotionHandover(accountKey: string): boolean;
-	finishForegroundDemotionHandover(accountKey: string): Promise<GatewayHandoffSeed | null>;
+	consumeForegroundDemotionHandover(accountKey: string): Promise<boolean>;
 	rollbackForegroundDemotionHandover(accountKey: string): Promise<void>;
 	retireForAccountSwitch(): void;
 	preparePromotedForegroundReplay(): void;
-	startResumedSession(accountKey: string, seed: GatewayResumeSeed): Promise<boolean>;
 }
 
 interface EngineHandoffSnapshots {
@@ -52,7 +50,6 @@ interface EngineHandoffSnapshots {
 
 interface EngineHandoffAccount {
 	readonly userId: string;
-	readonly gatewayEndpoint: string | null;
 }
 
 export interface EngineHandoffHost {
@@ -63,7 +60,6 @@ export interface EngineHandoffHost {
 	isCurrentAccount(accountKey: string): boolean;
 	captureMentionCounts(): ReadonlyMap<string, number>;
 	hydrate(accountKey: string, mentionCounts: ReadonlyMap<string, number>): Promise<void>;
-	whenForegroundLive(accountKey: string): Promise<boolean | null>;
 	whenEngineConfigured(): Promise<void>;
 }
 
@@ -82,7 +78,7 @@ export type ForegroundDemotionOutcome =
 			readonly reason: ForegroundDemotionRetirementReason;
 	  };
 
-export type ForegroundPromotionMode = 'resume' | 'hydrated' | 'cold';
+export type ForegroundPromotionMode = 'hydrated' | 'cold';
 
 interface ActivePromotion {
 	readonly accountKey: string;
@@ -93,7 +89,6 @@ interface ActivePromotion {
 
 export class EngineForegroundHandoff {
 	private active: ActivePromotion | null = null;
-	private readonly awaitingLive = new Set<string>();
 
 	constructor(private readonly host: EngineHandoffHost) {}
 
@@ -165,32 +160,24 @@ export class EngineForegroundHandoff {
 		const handoverActive =
 			this.active?.demotionAccountKey === accountKey || foreground.beginForegroundDemotionHandover(accountKey);
 		try {
-			const seed = handoverActive ? await foreground.finishForegroundDemotionHandover(accountKey) : null;
+			const handoverConsumed = handoverActive && (await foreground.consumeForegroundDemotionHandover(accountKey));
+			if (!handoverConsumed) {
+				this.host.snapshots.evict(accountKey);
+				foreground.retireForAccountSwitch();
+				return {mode: 'retired', accountKey, reason: 'handover_unavailable'};
+			}
 			const capture = await this.captureDemotion(accountKey);
-			const account = this.host.getAccount(accountKey);
-			const session =
-				seed !== null &&
-				capture !== null &&
-				capture.cursor.sessionId === seed.sessionId &&
-				account?.gatewayEndpoint != null
-					? {sessionId: seed.sessionId, sequence: seed.sequence, gatewayUrl: account.gatewayEndpoint}
-					: null;
+			const session: AccountEngineResumeSession | null = null;
 			const demotion: AccountEngineDemotion = {
 				accountKey,
 				session,
-				release: session !== null && seed !== null ? seed.release : null,
+				release: null,
 				capture,
 				mentionCounts: capture === null ? null : Object.fromEntries(this.host.captureMentionCounts()),
 			};
 			this.host.snapshots.evict(accountKey);
 			foreground.retireForAccountSwitch();
-			if (account !== null) {
-				this.settleLive(accountKey);
-				this.send('demote', demotion);
-			}
-			if (!handoverActive) {
-				return {mode: 'retired', accountKey, reason: 'handover_unavailable'};
-			}
+			this.send('demote', demotion);
 			return {mode: 'handed_off', accountKey, session, captured: capture !== null};
 		} catch (error) {
 			this.host.snapshots.evict(accountKey);
@@ -256,7 +243,7 @@ export class EngineForegroundHandoff {
 			mode = await this.adoptPromotion(accountKey, promotion);
 			return mode;
 		} finally {
-			if (mode !== 'resume' && requested) {
+			if (requested) {
 				this.settleCold(accountKey, promotion);
 			}
 		}
@@ -291,21 +278,7 @@ export class EngineForegroundHandoff {
 			this.host.snapshots.evict(accountKey);
 			return 'cold';
 		}
-		const session = promotion.session;
-		if (session === null || session.sessionId !== capture.cursor.sessionId) {
-			return 'hydrated';
-		}
-		const started = await this.host.foreground.startResumedSession(accountKey, {
-			sessionId: session.sessionId,
-			sequence: session.sequence,
-		});
-		if (!started) {
-			return 'hydrated';
-		}
-		this.awaitingLive.add(accountKey);
-		const settle = () => this.settleLive(accountKey);
-		void this.host.whenForegroundLive(accountKey).then(settle, settle);
-		return 'resume';
+		return 'hydrated';
 	}
 
 	private async captureDemotion(accountKey: string): Promise<StateSnapshotCapture | null> {
@@ -317,13 +290,6 @@ export class EngineForegroundHandoff {
 		}
 		const capture = this.host.snapshots.captureDemotionSnapshot(accountKey);
 		return capture !== null && capture.cursor.schemaEpoch === SNAPSHOT_SCHEMA_EPOCH ? capture : null;
-	}
-
-	private settleLive(accountKey: string): void {
-		if (!this.awaitingLive.delete(accountKey)) {
-			return;
-		}
-		this.send('completePromotion', {accountKey});
 	}
 
 	private settleCold(accountKey: string, promotion: AccountEnginePromotion | null): void {

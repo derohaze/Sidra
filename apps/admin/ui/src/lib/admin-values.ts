@@ -1,3 +1,5 @@
+import {PremiumFlags} from "@sidra/constants/src/UserConstants.ts";
+
 export function blocklistFieldValue(field: string, value: string): unknown {
   const trimmed = value.trim();
   if (field === "match_subdomains") return value === "true";
@@ -8,7 +10,6 @@ export function blocklistFieldValue(field: string, value: string): unknown {
   }
   return trimmed;
 }
-
 const USER_FLAGS_REQUIRING_MODERATION = new Set([
   "64",
   "17179869184",
@@ -25,5 +26,21 @@ export function canToggleUserFlag(flag: string, enabled: boolean, hasTemporaryBa
 }
 
 export function canTogglePremiumFlag(flag: string, enabled: boolean): boolean {
-	return !enabled || flag !== "64";
+	return Number(flag) !== PremiumFlags.PURCHASE_DISABLED || enabled;
+}
+
+export function encodePremiumFlagChanges(
+  added: string[],
+  removed: string[],
+  allowedFlags: ReadonlySet<string>,
+): { add_flags: number[]; remove_flags: number[] } {
+  const encode = (flags: string[]) =>
+    flags.map((flag) => {
+      const value = Number(flag);
+      if (!allowedFlags.has(flag) || !Number.isSafeInteger(value) || value <= 0) {
+        throw new Error(`Invalid premium flag: ${flag}`);
+      }
+      return value;
+    });
+  return { add_flags: encode(added), remove_flags: encode(removed) };
 }

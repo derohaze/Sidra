@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {isKeyboardActivationKey} from '@app/features/input/utils/KeyboardUtils';
-import type {ProfileFrameId} from '@app/features/user/utils/ProfileFrameIds';
 import type {ContextMenuTargetElement} from '@app/features/ui/state/ContextMenu';
 import ContextMenu, {isContextMenuNodeTarget} from '@app/features/ui/state/ContextMenu';
 import type {Profile} from '@app/features/user/models/Profile';
 import type {User} from '@app/features/user/models/User';
 import type * as ProfileDisplayUtils from '@app/features/user/utils/ProfileDisplayUtils';
-import type {ProfileEffectId} from '@app/features/user/utils/ProfileEffectIds';
 import {autorun} from 'mobx';
 import type React from 'react';
 import {useEffect, useState} from 'react';
@@ -67,9 +65,9 @@ export interface ProfileModalContentProps {
 	previewOverrides?: ProfileDisplayUtils.ProfilePreviewOverrides;
 	showProfileDataWarning?: boolean;
 	/** The profile effect drawn on the left profile card. */
-	effect?: ProfileEffectId | null;
+	effect?: string | null;
 	/** Sidra: the profile frame drawn around the left profile card. */
-	frame?: ProfileFrameId | null;
+	frame?: string | null;
 }
 
 export function isKeyboardContextMenuTrigger(event: React.KeyboardEvent<HTMLElement>): boolean {

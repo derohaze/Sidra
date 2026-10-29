@@ -3,10 +3,12 @@
 import {createTestAccount} from '@app/api/auth/tests/AuthTestUtils';
 import {Config} from '@app/api/Config';
 import {createGuild, createRole, getMember} from '@app/api/guild/tests/GuildTestUtils';
+import {getUserRepository} from '@app/api/middleware/ServiceSingletons';
 import {type ApiTestHarness, createApiTestHarness} from '@app/api/test/ApiTestHarness';
 import {createBuilder} from '@app/api/test/TestRequestBuilder';
 import {APIErrorCodes} from '@sidra/constants/src/ApiErrorCodes';
 import {UserPremiumTypes} from '@sidra/constants/src/UserConstants';
+import {createUserID} from '@app/api/BrandedTypes';
 import {afterAll, beforeAll, beforeEach, describe, expect, test} from 'vitest';
 
 describe('Stripe Webhook Edge Cases', () => {
@@ -111,6 +113,63 @@ describe('Stripe Webhook Edge Cases', () => {
 			const daysDiff = (premiumUntil.getTime() - now.getTime()) / (24 * 60 * 60 * 1000);
 			expect(daysDiff).toBeGreaterThanOrEqual(27);
 			expect(daysDiff).toBeLessThanOrEqual(32);
+		});
+		test('recovers a pending redemption and does not extend premium again on retry', async () => {
+			const gifter = await createTestAccount(harness);
+			const receiver = await createTestAccount(harness);
+			await createBuilder(harness, gifter.token)
+				.post('/test/gifts/RECOVERGIFT123')
+				.body({
+					duration_type: 'months',
+					duration_quantity: 1,
+					created_by_user_id: gifter.userId.toString(),
+				})
+				.execute();
+			const receiverId = createUserID(BigInt(receiver.userId));
+			await getUserRepository().redeemGiftCode('RECOVERGIFT123', receiverId);
+
+			await createBuilder(harness, receiver.token).post('/gifts/RECOVERGIFT123/redeem').expect(204).execute();
+			const firstGift = await getUserRepository().findGiftCode('RECOVERGIFT123');
+			const firstPremium = await createBuilder<{premium_until: string | null}>(harness, receiver.token)
+				.get('/users/@me')
+				.execute();
+			await createBuilder(harness, receiver.token).post('/gifts/RECOVERGIFT123/redeem').expect(204).execute();
+			const retriedGift = await getUserRepository().findGiftCode('RECOVERGIFT123');
+			const retriedPremium = await createBuilder<{premium_until: string | null}>(harness, receiver.token)
+				.get('/users/@me')
+				.execute();
+
+			expect(firstGift?.redemptionStatus).toBe('completed');
+			expect(firstGift?.redemptionMode).toBe('premium_until');
+			expect(firstGift?.redemptionPremiumTargetUntil).not.toBeNull();
+			expect(retriedGift?.redemptionPremiumTargetUntil?.getTime()).toBe(
+				firstGift?.redemptionPremiumTargetUntil?.getTime(),
+			);
+			expect(retriedPremium.premium_until).toBe(firstPremium.premium_until);
+		});
+		test('does not report success for a pending redemption without a saved entitlement target', async () => {
+			const gifter = await createTestAccount(harness);
+			const receiver = await createTestAccount(harness);
+			await createBuilder(harness, gifter.token)
+				.post('/test/gifts/INCOMPLETEGIFT')
+				.body({
+					duration_type: 'months',
+					duration_quantity: 1,
+					created_by_user_id: gifter.userId.toString(),
+				})
+				.execute();
+			const receiverId = createUserID(BigInt(receiver.userId));
+			await getUserRepository().redeemGiftCode('INCOMPLETEGIFT', receiverId);
+			await getUserRepository().prepareGiftCodeRedemption('INCOMPLETEGIFT', receiverId, 'premium_until', null);
+
+			await createBuilder(harness, receiver.token)
+				.post('/gifts/INCOMPLETEGIFT/redeem')
+				.expect(400, APIErrorCodes.STRIPE_GIFT_REDEMPTION_IN_PROGRESS)
+				.execute();
+			const receiverAfter = await createBuilder<{premium_type: number}>(harness, receiver.token)
+				.get('/users/@me')
+				.execute();
+			expect(receiverAfter.premium_type).toBe(UserPremiumTypes.NONE);
 		});
 		test('redeeming 12-month gift code grants full year', async () => {
 			const gifter = await createTestAccount(harness);

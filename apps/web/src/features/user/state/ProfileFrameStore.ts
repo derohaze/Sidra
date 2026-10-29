@@ -4,7 +4,7 @@ import Authentication from '@app/features/auth/state/Authentication';
 import SessionManager from '@app/features/platform/state/AuthSession';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {sidraServiceBaseUrl} from '@app/features/user/utils/SidraService';
-import {isProfileFrameId, type ProfileFrameChoice} from '@app/features/user/utils/ProfileFrameIds';
+import type {ProfileFrameChoice} from '@app/features/user/utils/ProfileFrameIds';
 import {makeAutoObservable, observable, runInAction} from 'mobx';
 
 const logger = new Logger('ProfileFrameStore');
@@ -97,7 +97,7 @@ class ProfileFrameStore {
 		runInAction(() => {
 			for (const id of ids) {
 				const raw = result?.[id];
-				const choice: ProfileFrameChoice | null = raw === 'none' || isProfileFrameId(raw) ? raw : null;
+				const choice: ProfileFrameChoice | null = raw === 'none' || (typeof raw === 'string' && /^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(raw)) ? raw : null;
 				// Keep a known answer if this lookup failed.
 				if (result == null && this.choices.has(id)) continue;
 				if (this.choices.get(id) !== choice || !this.choices.has(id)) this.choices.set(id, choice);

@@ -171,6 +171,7 @@ export function CompactAuthorPrefix({
 	return (
 		<span
 			className={styles.compactAuthorPrefix}
+			dir="auto"
 			data-flx="channel.compact-message-layout.compact-author-prefix.compact-author-prefix"
 			{...compactMessagePrefixProps()}
 		>

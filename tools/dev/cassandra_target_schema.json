@@ -5251,6 +5251,22 @@
 					"type": "int"
 				},
 				{
+					"name": "redemption_status",
+					"type": "text"
+				},
+				{
+					"name": "redemption_mode",
+					"type": "text"
+				},
+				{
+					"name": "redemption_premium_target_until",
+					"type": "timestamp"
+				},
+				{
+					"name": "redemption_completed_at",
+					"type": "timestamp"
+				},
+				{
 					"name": "version",
 					"type": "int"
 				}
@@ -9118,6 +9134,10 @@
 				},
 				{
 					"name": "endpoint",
+					"type": "text"
+				},
+				{
+					"name": "notes",
 					"type": "text"
 				},
 				{

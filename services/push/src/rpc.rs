@@ -3,12 +3,12 @@
 use crate::config::{RPC_AUTH_HEADER, RpcConfig};
 use crate::metrics::{Metrics, RpcMethod, RpcOutcome, elapsed_ms};
 use crate::subscription::Subscription;
-use sidra_common::secret::SecretString;
-use sidra_svc::metrics::now_ms;
 use rand::RngExt as _;
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny};
 use serde_json::{Value, json};
+use sidra_common::secret::SecretString;
+use sidra_svc::metrics::now_ms;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;

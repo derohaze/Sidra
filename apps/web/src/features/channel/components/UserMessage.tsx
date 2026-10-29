@@ -440,7 +440,7 @@ export const UserMessage = observer(() => {
 							</TimestampWithTooltip>
 						</span>
 					</AuthorHeading>
-					<div className={styles.messageText} data-flx="channel.user-message.message-text">
+					<div className={styles.messageText} dir="auto" data-flx="channel.user-message.message-text">
 						<div
 							className={clsx(markupStyles.markup)}
 							data-search-highlight-scope="message"
@@ -592,6 +592,7 @@ export const UserMessage = observer(() => {
 						) : (
 							<div
 								className={clsx(markupStyles.markup, styles.compactInlineContent, messageStateClassName)}
+								dir="auto"
 								data-search-highlight-scope="message"
 								data-flx="channel.user-message.compact-inline-content--2"
 								{...compactMarkdownProps()}
@@ -657,6 +658,7 @@ export const UserMessage = observer(() => {
 					{!shouldGroup && authorHeading}
 					<div
 						className={clsx(styles.messageText, messageStateClassName)}
+						dir={shouldShowEditingInput ? undefined : 'auto'}
 						data-flx="channel.user-message.message-text--2"
 					>
 						{renderMessageContent()}

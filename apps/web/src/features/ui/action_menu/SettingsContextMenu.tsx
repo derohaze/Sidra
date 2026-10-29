@@ -13,7 +13,6 @@ import {
 	type SettingsSubtab,
 	type SettingsTab,
 } from '@app/features/user/components/settings_utils/SettingsConstants';
-import UserSettings from '@app/features/user/state/UserSettings';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
@@ -89,16 +88,10 @@ export const SettingsContextMenu: React.FC<SettingsContextMenuProps> = observer(
 		},
 		[handleOpenSettings],
 	);
-	const isDeveloperModeEnabled = UserSettings.developerMode;
 	const accessibleTabs = useMemo(() => {
 		const allTabs = getSettingsTabs(i18n);
-		return allTabs.filter((tab) => {
-			if (!isDeveloperModeEnabled && (tab.type === 'embed_debugger' || tab.type === 'component_gallery')) {
-				return false;
-			}
-			return true;
-		});
-	}, [i18n.locale, isDeveloperModeEnabled]);
+		return allTabs.filter((tab) => tab.type !== 'embed_debugger' && tab.type !== 'component_gallery');
+	}, [i18n.locale]);
 	const userSettingsTabs = accessibleTabs.filter((tab) => tab.category === 'user_settings');
 	const billingTabs = accessibleTabs.filter((tab) => tab.category === 'billing');
 	const appSettingsTabs = accessibleTabs.filter((tab) => tab.category === 'app_settings');

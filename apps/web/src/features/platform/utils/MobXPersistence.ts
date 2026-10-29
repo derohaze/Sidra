@@ -27,6 +27,7 @@ interface PersistedStoreState {
 }
 
 const persistedStates = new Map<string, PersistedStoreState>();
+const pausedStores = new Set<object>();
 const getStorage = () => {
 	return AppStorage;
 };
@@ -69,8 +70,19 @@ export function flushPendingPersistWrites(): void {
 function pausePersistedStoresForScopeChange(): void {
 	flushPendingPersistWrites();
 	for (const {store} of persistedStates.values()) {
-		pausePersisting(store);
+		pauseStore(store);
 	}
+}
+
+function pauseStore(store: object): void {
+	if (pausedStores.has(store)) return;
+	pausePersisting(store);
+	pausedStores.add(store);
+}
+
+function resumeStore(store: object): void {
+	if (!pausedStores.delete(store)) return;
+	startPersisting(store);
 }
 
 function clonePersistedValue<V>(value: V): V {
@@ -113,17 +125,25 @@ async function rehydratePersistedStore(
 	if (persistedStates.get(storageKey) !== state) {
 		return;
 	}
-	pausePersisting(state.store);
+	pauseStore(state.store);
+	let rehydrated = false;
 	try {
 		state.resetToDefaults();
 		await hydrateStore(state.store);
+		rehydrated = true;
 	} catch (error) {
-		logger.error(`Store ${storageKey} stays paused, it could not be rehydrated for the active storage scope:`, error);
-		return;
+		logger.error(`Store ${storageKey} could not be rehydrated for the active storage scope:`, error);
+	} finally {
+		if (persistedStates.get(storageKey) === state) {
+			resumeStore(state.store);
+		}
 	}
-	if (persistedStates.get(storageKey) === state) {
-		startPersisting(state.store);
-		state.onRehydrated?.(event);
+	if (rehydrated && persistedStates.get(storageKey) === state) {
+		try {
+			state.onRehydrated?.(event);
+		} catch (error) {
+			logger.error(`Store ${storageKey} rehydration listener failed:`, error);
+		}
 	}
 }
 
@@ -247,6 +267,7 @@ export function stopPersistent(storageKey: string, store: object): void {
 		const persistedState = persistedStates.get(storageKey);
 		persistedState?.stopSync?.();
 		stopPersisting(store);
+		pausedStores.delete(store);
 		persistedStates.delete(storageKey);
 		logger.debug(`Stopped persisting store: ${storageKey}`);
 	} catch (error) {

@@ -44,6 +44,7 @@ export const VoiceServerAdminResponse = z.object({
 	region_id: z.string().describe('ID of the region this server belongs to'),
 	server_id: z.string().describe('Unique identifier for the voice server'),
 	endpoint: z.url().describe('Client signal WebSocket endpoint URL for the voice server'),
+	notes: z.string().max(2000).nullable().optional().default(null).describe('Optional administrator notes for this voice server'),
 	latitude: z.number().nullable().describe('Optional geographic latitude override for this server'),
 	longitude: z.number().nullable().describe('Optional geographic longitude override for this server'),
 	is_active: z.boolean().describe('Whether the server is currently active'),
@@ -129,6 +130,7 @@ export const CreateVoiceServerRequestBody = z
 	.object({
 		server_id: createStringType(1, 64).describe('Unique identifier for the voice server'),
 		endpoint: z.url().describe('Client signal WebSocket endpoint URL for the voice server'),
+		notes: z.string().max(2000).nullable().optional().describe('Optional administrator notes for this voice server'),
 		api_key: createStringType(1, 256).describe('API key for authenticating with the voice server'),
 		api_secret: createStringType(1, 256).describe('API secret for authenticating with the voice server'),
 		latitude: z.number().nullable().optional().describe('Optional geographic latitude override for this server'),
@@ -171,6 +173,7 @@ export type CreateVoiceServerRequest = z.infer<typeof CreateVoiceServerRequest>;
 export const UpdateVoiceServerRequestBody = z
 	.object({
 		endpoint: z.url().optional().describe('Client signal WebSocket endpoint URL for the voice server'),
+		notes: z.string().max(2000).nullable().optional().describe('Optional administrator notes for this voice server'),
 		api_key: createStringType(1, 256).optional().describe('API key for authenticating with the voice server'),
 		api_secret: createStringType(1, 256).optional().describe('API secret for authenticating with the voice server'),
 		latitude: z.number().nullable().optional().describe('Optional geographic latitude override for this server'),

@@ -5,10 +5,10 @@ mod router_impl;
 mod shard_impl;
 mod types;
 
-use sidra_svc::config::{DatabaseBackend, Mode, ServiceConfig};
-use sidra_svc::transport::NatsTransport;
 use router_impl::UsersRouter;
 use shard_impl::UsersShard;
+use sidra_svc::config::{DatabaseBackend, Mode, ServiceConfig};
+use sidra_svc::transport::NatsTransport;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {

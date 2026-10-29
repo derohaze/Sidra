@@ -3,7 +3,6 @@
 import styles from '@app/features/user/components/profile_effects/VideoEffect.module.css';
 import type {ProfileEffectGeometry, ProfileEffectLayer} from '@app/features/user/components/profile_effects/effectKit';
 import {sidraServiceBaseUrl} from '@app/features/user/utils/SidraService';
-import type {ProfileEffectId} from '@app/features/user/utils/ProfileEffectIds';
 import type React from 'react';
 import {useEffect, useRef} from 'react';
 
@@ -20,12 +19,13 @@ import {useEffect, useRef} from 'react';
 const ASSET_VERSION = 1;
 
 export interface VideoEffectConfig {
-	id: ProfileEffectId;
+	id: string;
 	/** `object-position` of the art on the card (it is `object-fit: cover`). */
 	position?: string;
+	assets?: {poster?: string | null; webm?: string | null; mp4?: string | null};
 }
 
-export function videoEffectAssetUrl(id: ProfileEffectId, file: 'loop.webm' | 'loop.mp4' | 'poster.webp'): string {
+export function videoEffectAssetUrl(id: string, file: 'loop.webm' | 'loop.mp4' | 'poster.webp'): string {
 	return `${sidraServiceBaseUrl()}/effect-assets/${id}/${file}?v=${ASSET_VERSION}`;
 }
 
@@ -112,13 +112,16 @@ function useLoopPlayback(ref: React.RefObject<HTMLVideoElement | null>, enabled:
 	}, [ref, enabled]);
 }
 
-export function videoEffectLayer({id, position = '50% 30%'}: VideoEffectConfig): ProfileEffectLayer {
+export function videoEffectLayer({id, position = '50% 30%', assets}: VideoEffectConfig): ProfileEffectLayer {
 	const VideoLayer: ProfileEffectLayer = ({layer, geometry, radius, still}) => {
 		const ref = useRef<HTMLVideoElement>(null);
-		useLoopPlayback(ref, !still);
+		const poster = assets?.poster ?? videoEffectAssetUrl(id, 'poster.webp');
+		const webm = assets?.webm ?? videoEffectAssetUrl(id, 'loop.webm');
+		const mp4 = assets?.mp4 ?? videoEffectAssetUrl(id, 'loop.mp4');
+		const animated = !still && Boolean(assets?.webm || assets?.mp4 || !assets);
+		useLoopPlayback(ref, animated);
 		const style: React.CSSProperties = {...maskFor(layer, geometry), objectPosition: position, borderRadius: radius};
-		const poster = videoEffectAssetUrl(id, 'poster.webp');
-		if (still) {
+		if (!animated) {
 			return <img className={styles.media} style={style} src={poster} alt="" draggable={false} decoding="async" />;
 		}
 		return (
@@ -137,8 +140,8 @@ export function videoEffectLayer({id, position = '50% 30%'}: VideoEffectConfig):
 				aria-hidden="true"
 				tabIndex={-1}
 			>
-				<source src={videoEffectAssetUrl(id, 'loop.webm')} type='video/webm; codecs="vp9"' />
-				<source src={videoEffectAssetUrl(id, 'loop.mp4')} type="video/mp4" />
+			<source src={webm} type='video/webm; codecs="vp9"' />
+			<source src={mp4} type="video/mp4" />
 			</video>
 		);
 	};

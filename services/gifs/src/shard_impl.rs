@@ -3,11 +3,11 @@
 use crate::klipy::{KlipyClient, resolve_cache_key};
 use crate::media_proxy::MediaProxyUrlBuilder;
 use crate::types::{GifCategoryTag, GifItem, GifMediaFormat, GifRequest, GifServiceResponse};
-use sidra_svc::config::optional_env;
-use sidra_svc::shard::ShardService;
 use moka::notification::RemovalCause;
 use moka::ops::compute::{CompResult, Op};
 use moka::{Expiry, future::Cache};
+use sidra_svc::config::optional_env;
+use sidra_svc::shard::ShardService;
 use std::collections::HashSet;
 use std::fmt::Write;
 use std::future::Future;
@@ -796,10 +796,7 @@ impl ShardService for GifsShard {
             "# TYPE sidra_gifs_shard_cache_weighted_size_bytes gauge"
         );
         let _ = writeln!(output, "# TYPE sidra_gifs_shard_cache_hits_total counter");
-        let _ = writeln!(
-            output,
-            "# TYPE sidra_gifs_shard_cache_misses_total counter"
-        );
+        let _ = writeln!(output, "# TYPE sidra_gifs_shard_cache_misses_total counter");
         let _ = writeln!(
             output,
             "# TYPE sidra_gifs_shard_cache_evictions_total counter"

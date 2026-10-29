@@ -3,6 +3,7 @@
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {randomUuid} from '@app/features/platform/utils/RandomUuid';
 import type {ThemePreferenceSnapshot} from '@app/features/theme/state/Theme';
+import type {ThemeStudioSection} from '@app/features/theme_studio/state/ThemeStudioState';
 import {useEffect} from 'react';
 
 const CHANNEL_NAME = 'sidra-theme-studio';
@@ -13,7 +14,8 @@ export type ThemeStudioBroadcastInput =
 	| {type: 'themeLibrary'; revision: number}
 	| {type: 'themePreference'; snapshot: ThemePreferenceSnapshot}
 	| {type: 'studio:closed-popout'}
-	| {type: 'studio:focus-popout'};
+	| {type: 'studio:focus-popout'}
+	| {type: 'studio:set-section'; section: ThemeStudioSection};
 export type ThemeStudioBroadcastMessage = ThemeStudioBroadcastInput & {origin: string};
 
 const senderId = randomUuid();

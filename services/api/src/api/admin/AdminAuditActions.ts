@@ -7,6 +7,7 @@ export const AdminAuditReadActions = {
 	CHECK_BLOCKLIST_ENTRY: 'check_blocklist_entry',
 	GET_ADMIN_API_KEY: 'get_admin_api_key',
 	GET_APPLICATION: 'get_application',
+	GET_COSMETIC_CATALOG: 'get_cosmetic_catalog',
 	GET_ARCHIVE: 'get_archive',
 	GET_ARCHIVE_DOWNLOAD_URL: 'get_archive_download_url',
 	GET_AUDIT_LOG: 'get_audit_log',

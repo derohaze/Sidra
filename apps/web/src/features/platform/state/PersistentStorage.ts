@@ -716,8 +716,16 @@ async function activateScopeWithinTransition(previousScope: string, nextScope: s
 		await runScopeListeners(beforeScopeChangeListeners, event);
 	}
 	await flushAppStorageWrites();
+	let loaded: LoadedScopeCache;
+	try {
+		loaded = await loadCacheForScope(nextScope);
+	} catch (error) {
+		if (previousScope !== nextScope) {
+			await runScopeListeners(scopeChangeListeners, {previousScope: nextScope, nextScope: previousScope});
+		}
+		throw error;
+	}
 	await withMutationsBlocked(async () => {
-		const loaded = await loadCacheForScope(nextScope);
 		adoptResetTombstones(loaded.tombstones, previousScope !== nextScope);
 		adoptDeletedKeys(loaded.deletedKeys, previousScope !== nextScope);
 		activeScope = nextScope;

@@ -8,7 +8,8 @@ const ACCOUNT_ENGINE_ERROR_CODES = Object.values(AccountEngineErrorCode);
 const TOKEN_TAG_HEX_LENGTH = 32;
 
 export function resolveAccountEngineApi(): AccountEngineRendererAPI | null {
-	const api = getElectronAPI()?.accountEngine ?? null;
+	const desktopApi = getElectronAPI();
+	const api = desktopApi === null ? null : (Reflect.get(desktopApi, 'accountEngine') as AccountEngineRendererAPI | null);
 	return api?.isAvailable === true ? api : null;
 }
 
