@@ -13,22 +13,26 @@ import {ChannelTypes, GUILD_TEXT_BASED_CHANNEL_TYPES, Permissions} from '@sidra/
 import {compareChannelOrdering} from '@sidra/schema/src/domains/channel/GuildChannelOrdering';
 
 const OFFICIAL_INVITE_URL_BASES = Object.freeze([
+	'https://onsidra.com',
+	'https://canary.onsidra.com',
+	'https://web.onsidra.com',
+	'https://web.canary.onsidra.com',
 	'https://onsidra.com/invite',
 	'https://canary.onsidra.com/invite',
 	'https://web.onsidra.com/invite',
 	'https://web.canary.onsidra.com/invite',
-	'https://onsidra.com/invite',
-	'https://canary.onsidra.com/invite',
 	'https://sidra.gg',
 	'https://sidra.gg/invite',
 ]);
 const INVITE_CONFIG: CodeLinkUtils.CodeLinkConfig = {
 	path: 'invite',
 	get urlBases() {
+		const inviteUrlBase = RuntimeConfig.inviteUrlBase;
+		const legacyInviteUrlBase = `${inviteUrlBase}/invite`;
 		if (RuntimeConfig.isSelfHosted()) {
-			return [RuntimeConfig.inviteUrlBase];
+			return [inviteUrlBase, legacyInviteUrlBase];
 		}
-		return [RuntimeConfig.inviteUrlBase, ...OFFICIAL_INVITE_URL_BASES];
+		return [inviteUrlBase, legacyInviteUrlBase, ...OFFICIAL_INVITE_URL_BASES];
 	},
 };
 const isLayoutTextChannel = (channel: Channel): boolean =>

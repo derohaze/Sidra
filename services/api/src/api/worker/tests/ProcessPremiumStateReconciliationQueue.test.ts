@@ -100,7 +100,43 @@ function createPaidInvoice(periodEndMs: number): Stripe.Invoice {
 	} as unknown as Stripe.Invoice;
 }
 
-function createStripeStub(subscription: Stripe.Subscription, invoices: Array<Stripe.Invoice>): Stripe {
+function createPaidInvoiceWithPayment(
+	periodEndMs: number,
+	overrides: {postPaymentCreditNotesAmount?: number} = {},
+): Stripe.Invoice {
+	return {
+		...createPaidInvoice(periodEndMs),
+		amount_paid: 1000,
+		post_payment_credit_notes_amount: overrides.postPaymentCreditNotesAmount ?? 0,
+		payments: {data: [{status: 'paid', payment: {charge: 'ch_test'}}]},
+	} as unknown as Stripe.Invoice;
+}
+
+function createCharge(overrides: Partial<Stripe.Charge> = {}): Stripe.Charge {
+	return {
+		id: 'ch_test',
+		amount: 1000,
+		amount_refunded: 0,
+		refunded: false,
+		disputed: false,
+		...overrides,
+	} as unknown as Stripe.Charge;
+}
+
+function createLostDispute(amount: number): Stripe.Dispute {
+	return {
+		id: 'dp_test',
+		charge: 'ch_test',
+		status: 'lost',
+		amount,
+	} as unknown as Stripe.Dispute;
+}
+
+function createStripeStub(
+	subscription: Stripe.Subscription,
+	invoices: Array<Stripe.Invoice>,
+	options: {charge?: Stripe.Charge; disputes?: Array<Stripe.Dispute>} = {},
+): Stripe {
 	return {
 		subscriptions: {
 			retrieve: async () => subscription,
@@ -108,6 +144,12 @@ function createStripeStub(subscription: Stripe.Subscription, invoices: Array<Str
 		},
 		invoices: {
 			list: async () => ({data: invoices}),
+		},
+		charges: {
+			retrieve: async () => options.charge ?? createCharge(),
+		},
+		disputes: {
+			list: async () => ({data: options.disputes ?? []}),
 		},
 	} as unknown as Stripe;
 }
@@ -156,6 +198,27 @@ function createCapturingDeps(
 
 function createQueueService(): PremiumStateReconciliationQueueService {
 	return new PremiumStateReconciliationQueueService(new MockKVProvider());
+}
+
+async function reconcileCancelledSubscriptionInvoice(params: {
+	charge?: Stripe.Charge;
+	disputes?: Array<Stripe.Dispute>;
+	invoice: Stripe.Invoice;
+}): Promise<Array<Partial<UserRow>>> {
+	const queueService = createQueueService();
+	await queueService.enqueueUser(USER_ID, new Date(Date.now() - 1000));
+	const endedAtMs = Date.now() - 3 * ONE_DAY_MS;
+	const {userRepository, patches, extras} = createCapturingDeps(
+		createPremiumUser({premium_until: new Date(Date.now() + 20 * ONE_DAY_MS)}),
+	);
+	setWorkerDependenciesForTest({
+		premiumStateReconciliationQueueService: queueService,
+		stripe: createStripeStub(createCancelledSubscription(endedAtMs), [params.invoice], params),
+		userRepository,
+		...extras,
+	});
+	await processPremiumStateReconciliationQueue({}, createTestWorkerHelpers());
+	return patches;
 }
 
 describe('processPremiumStateReconciliationQueue', () => {
@@ -305,6 +368,45 @@ describe('processPremiumStateReconciliationQueue', () => {
 		expect(patch.premium_since).toBeUndefined();
 		expect(patch.premium_until).toBeUndefined();
 		expect(patch.premium_will_cancel).toBe(true);
+	});
+
+	test.each([
+		['full refund', createCharge({amount_refunded: 1000, refunded: true}), true],
+		['partial refund', createCharge({amount_refunded: 300}), false],
+	] as const)('applies the existing entitlement policy to a %s invoice refund', async (_scenario, charge, clearsPremium) => {
+		const invoice = createPaidInvoiceWithPayment(Date.now() + 20 * ONE_DAY_MS);
+		const patches = await reconcileCancelledSubscriptionInvoice({invoice, charge});
+
+		expect(patches).toHaveLength(1);
+		expect(patches[0].premium_type).toBe(clearsPremium ? null : undefined);
+	});
+
+	test.each([
+		['full credit', 1000, true],
+		['partial credit', 300, false],
+	] as const)('applies the existing entitlement policy to a %s invoice credit', async (_scenario, creditAmount, clearsPremium) => {
+		const invoice = createPaidInvoiceWithPayment(Date.now() + 20 * ONE_DAY_MS, {
+			postPaymentCreditNotesAmount: creditAmount,
+		});
+		const patches = await reconcileCancelledSubscriptionInvoice({invoice});
+
+		expect(patches).toHaveLength(1);
+		expect(patches[0].premium_type).toBe(clearsPremium ? null : undefined);
+	});
+
+	test.each([
+		['full', 1000, true],
+		['partial', 300, false],
+	] as const)('does not restore premium after a %s lost payment dispute', async (_scenario, disputeAmount, clearsPremium) => {
+		const invoice = createPaidInvoiceWithPayment(Date.now() + 20 * ONE_DAY_MS);
+		const patches = await reconcileCancelledSubscriptionInvoice({
+			invoice,
+			charge: createCharge({disputed: true}),
+			disputes: [createLostDispute(disputeAmount)],
+		});
+
+		expect(patches).toHaveLength(1);
+		expect(patches[0].premium_type).toBe(clearsPremium ? null : undefined);
 	});
 
 	test('extends premium to the paid period instead of the cancellation date', async () => {

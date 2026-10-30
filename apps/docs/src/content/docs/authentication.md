@@ -31,7 +31,7 @@ Use one of the forms below with a non-empty token and no surrounding whitespace.
 | `<token>` | User session token | Sent without a scheme prefix |
 | `Admin <token>` | Admin API key | Accepted only below `/v1/admin`, with permissions limited by the key and its owner |
 
-<sup>1</sup> One value is handled differently. `Bearer flx_` followed by 36 alphanumeric characters authenticates the user session it names
+<sup>1</sup> One value is handled differently. `Bearer sidra_` followed by 36 alphanumeric characters authenticates the user session it names
 
 ## Token formats
 

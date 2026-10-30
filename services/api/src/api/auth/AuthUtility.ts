@@ -48,7 +48,7 @@ export async function generateAuthToken(_ctx: ApiContext): Promise<string> {
 	if (token.length > 36) {
 		token = token.slice(0, 36);
 	}
-	return `flx_${token}`;
+	return `sidra_${token}`;
 }
 
 export function generateBackupCodes(_ctx: ApiContext): Array<string> {

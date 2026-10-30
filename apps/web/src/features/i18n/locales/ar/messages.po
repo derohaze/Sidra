@@ -41139,3 +41139,13 @@ msgstr "لن تظهر رسائل الأشخاص الذين حظرتهم في ا�
 #: src/features/auth/hooks/useVerifyEmailAction.tsx
 msgid "Resend verification email"
 msgstr "إعادة إرسال بريد التحقق"
+
+#. Label of the role icon field in the community role editor.
+#: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleEditor.tsx
+msgid "Role icon"
+msgstr "أيقونة الدور"
+
+#. Button in the role icon field that opens the emoji picker. Keep it short.
+#: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleIconField.tsx
+msgid "Choose emoji"
+msgstr "اختيار رمز تعبيري"

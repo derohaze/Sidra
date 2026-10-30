@@ -11,7 +11,7 @@ import {APIErrorCodes} from '@sidra/constants/src/ApiErrorCodes';
 import {afterAll, beforeAll, beforeEach, describe, expect, it} from 'vitest';
 
 const MISSING_USER_ID = createUserID(999999999999999998n);
-const SESSION_TOKEN = 'flx_Zmlzc2lvbmVkc2Vzc2lvbnRva2VuMDAwMDAx';
+const SESSION_TOKEN = 'sidra_Zmlzc2lvbmVkc2Vzc2lvbnRva2VuMDAwMDAx';
 
 interface UnauthorizedErrorResponse {
 	code?: string;

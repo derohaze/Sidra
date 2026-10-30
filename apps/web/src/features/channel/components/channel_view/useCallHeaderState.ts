@@ -19,7 +19,9 @@ interface CallHeaderState {
 export function useCallHeaderState(channel?: Channel | null): CallHeaderState {
 	const channelId = channel?.id ?? null;
 	const call = channelId ? (CallState.getCall(channelId) ?? null) : null;
-	const participantIds = channelId && call ? CallState.getParticipants(channelId) : [];
+	const participantIds = channelId && call
+		? [...call.participants, ...CallState.getParticipants(channelId)]
+		: [];
 	const hasParticipants = participantIds.length > 0;
 	const callHasPendingRinging = Boolean(call && call.ringing.length > 0);
 	const callWasStartedOnThisDevice = Boolean(channelId && CallInitiator.hasInitiated(channelId));

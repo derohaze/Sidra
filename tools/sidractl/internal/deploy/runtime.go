@@ -108,6 +108,16 @@ func FindDeploymentDir() (string, error) {
 		}
 		current = parent
 	}
+	defaultInstance, err := DefaultInstance()
+	if err != nil {
+		return "", err
+	}
+	if defaultInstance != "" {
+		if !hasComposeFile(defaultInstance) {
+			return "", fmt.Errorf("saved default instance %s is unavailable; pass --dir or run sidractl use <folder>", defaultInstance)
+		}
+		return filepath.Abs(defaultInstance)
+	}
 	return "", errors.New("no self-hosting deployment found; pass --dir or set SIDRACTL_DEPLOY_DIR")
 }
 
@@ -192,6 +202,14 @@ func (d Deployment) Args(command ...string) []string {
 func (d Deployment) command(args ...string) *exec.Cmd {
 	cmd := exec.Command(d.Runtime.Binary, args...)
 	cmd.Dir = d.Dir
+	cmd.Env = make([]string, 0, len(os.Environ())+1)
+	for _, entry := range os.Environ() {
+		name, _, _ := strings.Cut(entry, "=")
+		if !strings.EqualFold(name, "PWD") {
+			cmd.Env = append(cmd.Env, entry)
+		}
+	}
+	cmd.Env = append(cmd.Env, "PWD="+d.Dir)
 	return cmd
 }
 
@@ -225,23 +243,40 @@ func (d Deployment) RunWithStdin(stdin io.Reader, stdout, stderr io.Writer, comm
 	return cmd.Run()
 }
 
-// RunToFile streams a Compose command's stdout into path, used by backup.
-// The file is created with owner-only permissions and removed on failure.
+// RunToFile streams a Compose custom-format PostgreSQL dump to a temporary file,
+// verifies its header, then atomically publishes it without replacing a file.
 func (d Deployment) RunToFile(path string, command ...string) error {
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	temporary, err := os.CreateTemp(filepath.Dir(path), ".sidra-backup-*.tmp")
 	if err != nil {
 		return err
 	}
+	temporaryPath := temporary.Name()
+	defer os.Remove(temporaryPath)
 	cmd := d.command(d.Args(command...)...)
-	cmd.Stdout = file
+	cmd.Stdout = temporary
 	cmd.Stderr = os.Stderr
 	runErr := cmd.Run()
-	closeErr := file.Close()
+	closeErr := temporary.Close()
 	if runErr != nil {
-		_ = os.Remove(path)
 		return runErr
 	}
-	return closeErr
+	if closeErr != nil {
+		return closeErr
+	}
+	file, err := os.Open(temporaryPath)
+	if err != nil {
+		return err
+	}
+	header := make([]byte, 5)
+	_, readErr := io.ReadFull(file, header)
+	closeErr = file.Close()
+	if readErr != nil || closeErr != nil || string(header) != "PGDMP" {
+		return fmt.Errorf("command did not produce a valid PostgreSQL custom-format archive")
+	}
+	if err := os.Link(temporaryPath, path); err != nil {
+		return err
+	}
+	return nil
 }
 
 // PostgresTarget returns the connection details Compose gives the postgres

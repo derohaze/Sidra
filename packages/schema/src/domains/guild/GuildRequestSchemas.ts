@@ -18,6 +18,7 @@ import {GuildFeatureSchema} from '@sidra/schema/src/domains/guild/GuildResponseS
 import {TemplateSerializedGuild} from '@sidra/schema/src/domains/guild/GuildTemplateSchemas';
 import {VanityURLCodeType} from '@sidra/schema/src/primitives/ChannelValidators';
 import {createBase64ImageType} from '@sidra/schema/src/primitives/FileValidators';
+import {isValidSingleUnicodeEmoji} from '@sidra/schema/src/primitives/EmojiValidators';
 import {
 	ContentWarningLevelSchema,
 	DefaultMessageNotificationsSchema,
@@ -170,11 +171,27 @@ export const MyGuildMemberUpdateRequest = GuildMemberUpdateRequest.omit({roles: 
 
 export type MyGuildMemberUpdateRequest = z.infer<typeof MyGuildMemberUpdateRequest>;
 
+const RoleIconFields = {
+	icon: createBase64ImageType().nullish().describe('Base64-encoded image for the role icon'),
+	unicode_emoji: z
+		.string()
+		.nullish()
+		.refine((value) => value == null || isValidSingleUnicodeEmoji(value), 'Must be a single Unicode emoji')
+		.describe('Unicode emoji for the role icon'),
+};
+
+function requireExclusiveRoleIcon(value: {icon?: string | null; unicode_emoji?: string | null}, ctx: z.RefinementCtx): void {
+	if (value.icon != null && value.unicode_emoji != null) {
+		ctx.addIssue({code: 'custom', message: 'Specify either an image or a Unicode emoji for the role icon', path: ['icon']});
+	}
+}
+
 export const GuildRoleCreateRequest = z.object({
 	name: createStringType(1, 100).describe('The name of the role (1-100 characters)'),
 	color: ColorType.default(0x000000).describe('The color of the role as an integer (default: 0)'),
 	permissions: UnsignedInt64Type.optional().describe('The permissions bitfield for the role'),
-});
+	...RoleIconFields,
+}).superRefine(requireExclusiveRoleIcon);
 
 export type GuildRoleCreateRequest = z.infer<typeof GuildRoleCreateRequest>;
 
@@ -185,7 +202,8 @@ export const GuildRoleUpdateRequest = z.object({
 	hoist: z.boolean().optional().describe('Whether the role should be displayed separately in the member list'),
 	hoist_position: z.number().int().nullish().describe('The position of the role in the hoisted member list'),
 	mentionable: z.boolean().optional().describe('Whether the role can be mentioned by anyone'),
-});
+	...RoleIconFields,
+}).superRefine(requireExclusiveRoleIcon);
 
 export type GuildRoleUpdateRequest = z.infer<typeof GuildRoleUpdateRequest>;
 

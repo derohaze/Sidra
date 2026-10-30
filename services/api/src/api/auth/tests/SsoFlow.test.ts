@@ -9,6 +9,7 @@ import {
 	setUserACLs,
 	type TestAccount,
 } from "@app/api/auth/tests/AuthTestUtils";
+import { createUserID } from "@app/api/BrandedTypes";
 import { Config } from "@app/api/Config";
 import {
 	createChannelInvite,
@@ -17,10 +18,15 @@ import {
 	getMember,
 	setupTestGuildWithMembers,
 } from "@app/api/guild/tests/GuildTestUtils";
-import { getInstanceConfigRepository } from "@app/api/middleware/ServiceSingletons";
+import {
+	getContactChangeLogService,
+	getInstanceConfigRepository,
+	getUserRepository,
+} from "@app/api/middleware/ServiceSingletons";
 import type { ApiTestHarness } from "@app/api/test/ApiTestHarness";
 import { createBuilder, createBuilderWithoutAuth } from "@app/api/test/TestRequestBuilder";
 import { AdminACLs } from "@sidra/constants/src/AdminACLs";
+import { AccountIdentityModes } from "@sidra/constants/src/AccountIdentityConstants";
 import type { PendingRegistrationListResponse } from "@sidra/schema/src/domains/admin/AdminSchemas";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -39,6 +45,7 @@ interface SsoCompleteResponse {
 interface SsoStatusResponse {
 	enabled: boolean;
 	enforced: boolean;
+	username_from_provider?: boolean;
 	display_name?: string;
 	button_label?: string | null;
 	redirect_uri: string;
@@ -781,6 +788,76 @@ describe("Auth SSO flow", () => {
 				.execute();
 		});
 	});
+	describe("provider-managed usernames", () => {
+		let admin: TestAccount;
+		let originalSelfHosted: boolean;
+		beforeEach(async () => {
+			originalSelfHosted = Config.instance.selfHosted;
+			Config.instance.selfHosted = true;
+			admin = await createTestAccount(harness);
+			admin = await setUserACLs(harness, admin, [
+				"admin:authenticate",
+				"instance:config:update",
+				"instance:config:view",
+			]);
+			await getInstanceConfigRepository().setAccountIdentityMode(AccountIdentityModes.USERNAME, "setup");
+			await enableSso(harness, admin.token, { username_from_provider: true });
+		});
+		afterEach(async () => {
+			await disableSso(harness, admin.token);
+			Config.instance.selfHosted = originalSelfHosted;
+			getInstanceConfigRepository().clearCacheForTesting();
+		});
+		it("provisions and synchronizes usernames from the provider claim", async () => {
+			const email = createUniqueEmail("sso-provider-username");
+			const subject = `provider-username-${Date.now()}`;
+			const complete = async (preferred_username: string) => {
+				const start = await createBuilderWithoutAuth<SsoStartResponse>(harness)
+					.post("/auth/sso/start")
+					.body({})
+					.execute();
+				return createBuilderWithoutAuth<SsoCompleteResponse>(harness)
+					.post("/auth/sso/complete")
+					.body({
+						code: JSON.stringify({ email, sub: subject, preferred_username, email_verified: true }),
+						state: start.state,
+					})
+					.execute();
+			};
+
+			const firstLogin = await complete("provider_user");
+			const userId = createUserID(BigInt(firstLogin.user_id));
+			expect((await getUserRepository().findUnique(userId))?.username).toBe("provider_user");
+
+			const secondLogin = await complete("renamed_user");
+			expect(secondLogin.user_id).toBe(firstLogin.user_id);
+			expect((await getUserRepository().findUnique(userId))?.username).toBe("renamed_user");
+			const logs = await getContactChangeLogService().listLogs({ userId });
+			expect(logs.some((log) => log.reason === "sso_sync" && log.new_value === "renamed_user")).toBe(true);
+		});
+		it("blocks manual username changes on provider-managed SSO accounts", async () => {
+			await disableSso(harness, admin.token);
+			const account = await createTestAccount(harness);
+			await enableSso(harness, admin.token, { username_from_provider: true });
+			const userId = createUserID(BigInt(account.userId));
+			const user = await getUserRepository().findUnique(userId);
+			if (!user) throw new Error("Expected test account to exist");
+			await getUserRepository().patchUpsert(userId, { traits: new Set([...user.traits, "sso"]) }, user.toRow());
+			await createBuilder(harness, account.token)
+				.patch("/users/@me")
+				.body({ username: "manual_override", password: account.password })
+				.expect(403, "SSO_REQUIRED")
+				.execute();
+		});
+		it("requires username sign-in mode for provider-managed usernames", async () => {
+			await getInstanceConfigRepository().setAccountIdentityMode(AccountIdentityModes.EMAIL, "setup", "none");
+			await createBuilder(harness, admin.token)
+				.patch("/admin/instance/config")
+				.body({ sso: { username_from_provider: true } })
+				.expect(400)
+				.execute();
+		});
+	});
 	describe("status endpoint", () => {
 		let admin: TestAccount;
 		beforeEach(async () => {
@@ -795,6 +872,7 @@ describe("Auth SSO flow", () => {
 			const status1 = await createBuilderWithoutAuth<SsoStatusResponse>(harness).get("/auth/sso/status").execute();
 			expect(status1.enabled).toBe(false);
 			expect(status1.enforced).toBe(false);
+			expect(status1.username_from_provider).toBe(false);
 			await enableSso(harness, admin.token, {
 				display_name: "Test SSO Provider",
 				button_label: "Continue with Acme",

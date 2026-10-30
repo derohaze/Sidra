@@ -41138,3 +41138,13 @@ msgstr "Muokkaa profiiliasi"
 #: src/features/auth/hooks/useVerifyEmailAction.tsx
 msgid "Resend verification email"
 msgstr "Lähetä vahvistussähköposti uudelleen"
+
+#. Label of the role icon field in the community role editor.
+#: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleEditor.tsx
+msgid "Role icon"
+msgstr "Roolin kuvake"
+
+#. Button in the role icon field that opens the emoji picker. Keep it short.
+#: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleIconField.tsx
+msgid "Choose emoji"
+msgstr "Valitse emoji"

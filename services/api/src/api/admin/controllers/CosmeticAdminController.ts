@@ -22,15 +22,17 @@ import {
 } from '@sidra/schema/src/domains/admin/AdminCosmeticSchemas';
 import type {Context} from 'hono';
 
-const PROFILE_SERVICE_URL = (process.env.SIDRA_PROFILE_SERVICE_URL ?? 'http://sidra-svc:3000').replace(/\/$/, '');
+const PROFILE_SERVICE_URL = (process.env.SIDRA_PROFILE_SERVICE_URL ?? 'http://127.0.0.1:3010').replace(/\/$/, '');
+const PROFILE_SERVICE_TOKEN = process.env.SIDRA_PROFILE_SERVICE_TOKEN ?? '';
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 32 * 1024 * 1024;
 const MAX_IMAGE_PIXELS = 40_000_000;
 
 async function profileServiceRequest(ctx: Context<HonoEnv>, path: string, init: RequestInit = {}) {
 	const headers = new Headers(init.headers);
-	const authorization = ctx.req.header('authorization');
-	if (authorization) headers.set('authorization', authorization);
+	if (PROFILE_SERVICE_TOKEN.length < 32) throw new Error('SIDRA_PROFILE_SERVICE_TOKEN must be at least 32 characters');
+	headers.set('x-sidra-profile-service-token', PROFILE_SERVICE_TOKEN);
+	headers.set('x-sidra-actor-id', ctx.get('adminUserId').toString());
 	headers.set('accept', 'application/json');
 	return fetch(`${PROFILE_SERVICE_URL}${path}`, {...init, headers, signal: AbortSignal.timeout(10_000)});
 }
@@ -60,6 +62,26 @@ function uploadKind(bytes: Uint8Array): {mimeType: string; extension: string; im
 }
 
 export function CosmeticAdminController(app: HonoApp) {
+	app.get('/cosmetics/:kind/:id/:role/:file', async (ctx) => {
+		const {kind, id, role, file} = ctx.req.param();
+		const match = /^([a-f0-9]{64})\.(png|webp|mp4|webm)$/.exec(file);
+		if (!['badge', 'avatar_frame', 'profile_effect'].includes(kind) || !/^[a-z0-9_-]{1,64}$/.test(id) || !/^[a-z0-9_-]{1,32}$/.test(role) || !match) {
+			return ctx.json({error: 'not found'}, 404);
+		}
+		const storage = ctx.get('storageService');
+		const key = `cosmetics/${kind}/${id}/${role}/${file}`;
+		const metadata = await storage.getObjectMetadata(Config.s3.buckets.cdn, key);
+		if (!metadata || metadata.contentLength > MAX_VIDEO_BYTES) return ctx.json({error: 'not found'}, 404);
+		const bytes = await storage.readObject(Config.s3.buckets.cdn, key, MAX_VIDEO_BYTES);
+		return new Response(bytes, {
+			headers: {
+				'Content-Type': metadata.contentType,
+				'Cache-Control': 'public, max-age=31536000, immutable',
+				ETag: `"${match[1]}"`,
+			},
+		});
+	});
+
 	app.get(
 		'/admin/cosmetics',
 		RateLimitMiddleware(AdminRateLimitConfigs.ADMIN_LOOKUP),
@@ -201,12 +223,12 @@ export function CosmeticAdminController(app: HonoApp) {
 			}
 			const sha256 = createHash('sha256').update(bytes).digest('hex');
 			const storageKey = `cosmetics/${kind}/${id}/${role}/${sha256}.${extension}`;
-			const catalogResponse = await profileServiceRequest(ctx, `/internal/cosmetics?kind=${kind}&limit=100&include_archived=true`);
+			const catalogResponse = await profileServiceRequest(ctx, `/internal/cosmetics/${kind}/${encodeURIComponent(id)}`);
 			if (!catalogResponse.ok) {
 				return relayJson(catalogResponse);
 			}
-			const catalog = (await catalogResponse.json()) as {items?: Array<{id: string; assets?: Array<{role: string; storage_key: string; version: number}>}>};
-			const current = catalog.items?.find((item) => item.id === id);
+			const catalog = (await catalogResponse.json()) as {item?: {id: string; assets?: Array<{role: string; storage_key: string; version: number}>}};
+			const current = catalog.item;
 			if (!current) return ctx.json({error: 'cosmetic not found'}, 404);
 			const assetUrl = `${Config.endpoints.staticCdn.replace(/\/$/, '')}/${storageKey}`;
 			const existing = current.assets?.find((asset) => asset.role === role && asset.storage_key === storageKey);
@@ -235,10 +257,10 @@ export function CosmeticAdminController(app: HonoApp) {
 			};
 			const saved = await profileServiceRequest(ctx, `/internal/cosmetic-assets/${kind}/${id}`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(assetMetadata)});
 			if (!saved.ok) {
-				const retryResponse = await profileServiceRequest(ctx, `/internal/cosmetics?kind=${kind}&limit=100&include_archived=true`);
+				const retryResponse = await profileServiceRequest(ctx, `/internal/cosmetics/${kind}/${encodeURIComponent(id)}`);
 				if (retryResponse.ok) {
-					const retryCatalog = (await retryResponse.json()) as {items?: Array<{id: string; assets?: Array<{role: string; storage_key: string; sha256: string; version: number}>}>};
-					const retryAsset = retryCatalog.items?.find((item) => item.id === id)?.assets?.find((asset) => asset.role === role && asset.storage_key === storageKey && asset.sha256 === sha256);
+					const retryCatalog = (await retryResponse.json()) as {item?: {assets?: Array<{role: string; storage_key: string; sha256: string; version: number}>}};
+					const retryAsset = retryCatalog.item?.assets?.find((asset) => asset.role === role && asset.storage_key === storageKey && asset.sha256 === sha256);
 					if (retryAsset) return ctx.json({asset: {...retryAsset, url: assetUrl}}, 200);
 				}
 				return relayJson(saved);

@@ -14,6 +14,8 @@ import {
 } from "@app/api/auth/services/SsoUtils";
 import type { UserID } from "@app/api/BrandedTypes";
 import { EMPTY_USER_ROW, type UserRow } from "@app/api/database/types/UserTypes";
+import type { GuildRepository } from "@app/api/guild/repositories/GuildRepository";
+import { GuildMemberSearchIndexService } from "@app/api/guild/services/member/GuildMemberSearchIndexService";
 import { emitActivity } from "@app/api/infrastructure/activity/ActivityEvents";
 import type { DiscriminatorService } from "@app/api/infrastructure/DiscriminatorService";
 import type { KVActivityTracker } from "@app/api/infrastructure/KVActivityTracker";
@@ -33,9 +35,12 @@ import {
 import type { InviteService } from "@app/api/invite/InviteService";
 import { Logger } from "@app/api/Logger";
 import { profileSubstringBlocklistCache } from "@app/api/middleware/ProfileSubstringBlocklistCache";
+import { isProfileSubstringExempt } from "@app/api/user/UserHelpers";
 import type { RequestCache } from "@app/api/middleware/RequestCacheMiddleware";
 import type { User } from "@app/api/models/User";
 import { UserSettings } from "@app/api/models/UserSettings";
+import type { PartialUserChangePropagationDeps } from "@app/api/user/services/PartialUserChangePropagation";
+import { propagateUserUpdate } from "@app/api/user/services/PartialUserChangePropagation";
 import { deriveAvailableUsername, reserveUsername, type UsernameReservation } from "@app/api/user/UniqueUsernames";
 import { USERNAME_MODE_DISCRIMINATOR } from "@app/api/user/UserTag";
 import { EXTERNAL_RESPONSE_LIMITS } from "@app/api/utils/ExternalResponseLimits";
@@ -81,6 +86,7 @@ interface SsoStatePayload {
 interface PublicSsoStatus {
 	enabled: boolean;
 	enforced: boolean;
+	username_from_provider: boolean;
 	display_name: string | null;
 	button_label: string | null;
 	redirect_uri: string;
@@ -99,6 +105,7 @@ interface ResolvedSsoClaims {
 	email: string;
 	emailVerified: boolean;
 	name?: string | null;
+	preferredUsername?: string | null;
 	sub: string;
 	groups: Array<string> | null;
 }
@@ -232,7 +239,8 @@ function parseTestProviderClaims(rawPayload: string, groupsClaim: string): Resol
 	const sub = normalizeSsoSubject(parsed ? (readStringClaim(parsed, "sub") ?? email) : email);
 	const emailVerified = parsed ? (coerceEmailVerified(parsed["email_verified"]) ?? true) : true;
 	const name = parsed ? (readStringClaim(parsed, "name") ?? "Test SSO User") : "Test SSO User";
-	return { email, emailVerified, name, sub, groups: readSsoGroupValues(parsed, groupsClaim) };
+	const preferredUsername = parsed ? readStringClaim(parsed, "preferred_username") ?? null : null;
+	return { email, emailVerified, name, preferredUsername, sub, groups: readSsoGroupValues(parsed, groupsClaim) };
 }
 
 function readMatchingEmailVerified(
@@ -289,6 +297,8 @@ export class SsoService {
 		private readonly kvActivityTracker: KVActivityTracker,
 		private readonly singleCommunityService: SingleCommunityService,
 		private readonly inviteService: InviteService,
+		private readonly userUpdateDeps: PartialUserChangePropagationDeps,
+		private readonly guildRepository: GuildRepository,
 	) {}
 
 	async getPublicStatus(): Promise<PublicSsoStatus> {
@@ -297,10 +307,20 @@ export class SsoService {
 		return {
 			enabled,
 			enforced: enabled && config.enforced,
+			username_from_provider: enabled && (await this.takesUsernameFromProvider(config)),
 			display_name: config.displayName ?? null,
 			button_label: config.buttonLabel ?? null,
 			redirect_uri: config.redirectUri,
 		};
+	}
+
+	private async takesUsernameFromProvider(config: ResolvedSsoConfig): Promise<boolean> {
+		return (
+			config.enabled &&
+			config.ready &&
+			config.usernameFromProvider &&
+			(await this.instanceConfigRepository.getAccountIdentityMode()) === AccountIdentityModes.USERNAME
+		);
 	}
 
 	async isEnforced(): Promise<boolean> {
@@ -419,12 +439,12 @@ export class SsoService {
 				);
 				throw InputValidationError.fromCode("sub", ValidationErrorCodes.SSO_IDENTITY_MISMATCH);
 			}
-			return this.bindSsoIdentity(user, claims.sub, config);
+			return this.syncProviderUsername(await this.bindSsoIdentity(user, claims.sub, config), claims, config);
 		}
 		const { users } = this.apiContext.services;
 		const existingUser = await users.findByEmail(emailLower);
 		if (existingUser) {
-			return this.bindSsoIdentity(existingUser, claims.sub, config);
+			return this.syncProviderUsername(await this.bindSsoIdentity(existingUser, claims.sub, config), claims, config);
 		}
 		AuthUtility.assertNetworkAllowed(this.apiContext);
 		if (!config.autoProvision) {
@@ -448,6 +468,84 @@ export class SsoService {
 		});
 		await this.singleCommunityService.joinStockCommunity(user.id, requestCache);
 		return user;
+	}
+
+	private async syncProviderUsername(user: User, claims: ResolvedSsoClaims, config: ResolvedSsoConfig): Promise<User> {
+		if (user.isBot || !(await this.takesUsernameFromProvider(config))) return user;
+		const preferredUsername = claims.preferredUsername?.split("@")[0];
+		const username = preferredUsername ? deriveUsernameFromDisplayName(preferredUsername) : null;
+		if (!username || username === user.username) return user;
+		if (
+			!isProfileSubstringExempt(user) &&
+			profileSubstringBlocklistCache.containsBannedSubstring("username", username)
+		) {
+			getLogger().warn(
+				{ user_id: user.id.toString() },
+				"SSO provider username is blocked; keeping the current username",
+			);
+			return user;
+		}
+		const { users, cache, contactChangeLog } = this.apiContext.services;
+		let updatedUser: User;
+		let reservation: UsernameReservation | null = null;
+		try {
+			reservation = await reserveUsername({ users, cache }, username, user.id);
+			updatedUser = await users.patchUpsert(
+				user.id,
+				{ username, discriminator: USERNAME_MODE_DISCRIMINATOR },
+				user.toRow(),
+			);
+		} catch (error) {
+			getLogger().warn(
+				{ user_id: user.id.toString(), error },
+				"SSO provider username is unavailable; keeping the current username",
+			);
+			return user;
+		} finally {
+			try {
+				await reservation?.release();
+			} catch (error) {
+				getLogger().warn(
+					{ user_id: user.id.toString(), error },
+					"Failed to release SSO username reservation",
+				);
+			}
+		}
+		try {
+			await contactChangeLog.recordDiff({
+				oldUser: user,
+				newUser: updatedUser,
+				reason: "sso_sync",
+				actorUserId: null,
+			});
+		} catch (error) {
+			getLogger().error(
+				{ user_id: user.id.toString(), error },
+				"Failed to record provider-managed username change",
+			);
+		}
+		try {
+			await propagateUserUpdate(this.userUpdateDeps, user, updatedUser, { continueAfterDispatchFailure: true });
+		} catch (error) {
+			getLogger().error(
+				{ user_id: user.id.toString(), error },
+				"Failed to propagate provider-managed username change",
+			);
+		}
+		void this.reindexGuildMembers(updatedUser);
+		return updatedUser;
+	}
+
+	private async reindexGuildMembers(user: User): Promise<void> {
+		try {
+			const guildIds = await this.apiContext.services.users.getUserGuildIds(user.id);
+			await new GuildMemberSearchIndexService().updateUserMembers(user, guildIds, this.guildRepository);
+		} catch (error) {
+			getLogger().error(
+				{ user_id: user.id.toString(), error },
+				"Failed to reindex guild members after an SSO username sync",
+			);
+		}
 	}
 
 	private async claimSsoIdentity(userId: UserID, sub: string, config: ResolvedSsoConfig): Promise<void> {
@@ -558,8 +656,12 @@ export class SsoService {
 		const usernameMode = accountIdentity.mode === AccountIdentityModes.USERNAME;
 		const uniqueUsernames = accountIdentity.tagStyle === TagStyles.NONE;
 		const userId = (await snowflake.generate()) as UserID;
-		const baseName = claims.name?.trim() || claims.email.split("@")[0] || generateRandomUsername();
-		const derivedUsername = deriveUsernameFromDisplayName(baseName) ?? generateRandomUsername();
+		const providerUsername =
+			config.usernameFromProvider && usernameMode
+				? deriveUsernameFromDisplayName(claims.preferredUsername?.split("@")[0] ?? "")
+				: null;
+		const baseName = providerUsername || claims.name?.trim() || claims.email.split("@")[0] || generateRandomUsername();
+		const derivedUsername = providerUsername ?? deriveUsernameFromDisplayName(baseName) ?? generateRandomUsername();
 		const username = uniqueUsernames ? await deriveAvailableUsername(users, derivedUsername) : derivedUsername;
 		const discriminator = uniqueUsernames ? USERNAME_MODE_DISCRIMINATOR : await this.allocateDiscriminator(username);
 		const now = new Date();
@@ -747,12 +849,18 @@ export class SsoService {
 			throw InputValidationError.fromCode("email_verified", ValidationErrorCodes.INVALID_SSO_TOKEN);
 		}
 		const name = readStringClaim(primaryClaims, "name") ?? null;
+		const preferredUsername =
+			readStringClaim(primaryClaims, "preferred_username") ??
+			readStringClaim(claims, "preferred_username") ??
+			readStringClaim(userInfo, "preferred_username") ??
+			null;
 		validateEmailAgainstAllowlist(email, config.allowedEmailDomains);
 		const groupSource = claims && Object.hasOwn(claims, config.groupsClaim) ? claims : userInfo;
 		const resolvedClaims: ResolvedSsoClaims = {
 			email,
 			emailVerified,
 			name,
+			preferredUsername,
 			sub,
 			groups: readSsoGroupValues(groupSource, config.groupsClaim),
 		};

@@ -17,6 +17,7 @@ import {
 	selectRoleReorderResolution,
 } from '@app/features/guild/components/modals/guild_tabs/RoleReorderStateMachine';
 import type {GuildRole} from '@app/features/guild/models/GuildRole';
+import {RoleIcon} from '@app/features/guild/components/RoleIcon';
 import {openRoleContextMenu} from '@app/features/ui/action_menu/RoleContextMenu';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
@@ -241,7 +242,10 @@ export const RoleItem: React.FC<RoleItemProps> = observer(
 						data-flx="guild.guild-tabs.guild-roles-tab.role-item.role-dot"
 					/>
 					<span className={styles.overwriteName} data-flx="guild.guild-tabs.guild-roles-tab.role-item.overwrite-name">
-						{role.name || '\u00A0'}
+						<span style={{display: 'inline-flex', alignItems: 'center', gap: '0.4rem'}}>
+							<RoleIcon role={role} sizePx={16} />
+							{role.name || '\u00A0'}
+						</span>
 					</span>
 					{isLocked && (
 						<Tooltip

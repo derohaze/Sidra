@@ -65,7 +65,7 @@ export const SELF_HOSTED_API_TOPOLOGY_DOCUMENT = {
 		static_cdn: 'https://chat.example.test',
 		marketing: 'https://chat.example.test/marketing',
 		admin: 'https://admin.chat.example.test',
-		invite: 'https://chat.example.test/invite',
+		invite: 'https://chat.example.test',
 		gift: 'https://chat.example.test/gift',
 		webapp: 'https://chat.example.test',
 	},

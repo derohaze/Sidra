@@ -665,6 +665,7 @@ const VoiceParticipantTileInner = observer(function VoiceParticipantTileInner({
 	const showTileSpectatorPill = !isFocusPresentationTile && isScreenShare && viewerUsers.length > 0;
 	const showTileControlPill = shouldShowTileControlPill({
 		isFocusedPlaceholderTile,
+		showParticipantMetadata,
 		showStreamAudioControls,
 		showSpectatorPill: showTileSpectatorPill,
 		showGroupHiddenPill: isGridTile && groupHiddenCount > 0,

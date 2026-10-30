@@ -10,12 +10,14 @@ import {isBillingActive} from '@app/api/stripe/BillingConfigCache';
 import {canProvisionPremiumFromSubscriptionStatus} from '@app/api/stripe/StripeSubscriptionAccessPolicy';
 import {
 	getInvoiceLatestLinePeriodEnd,
+	getInvoicePaymentRef,
 	getSubscriptionBillingCycle,
 	getSubscriptionCurrentPeriodStart,
 	getSubscriptionPremiumPeriodEnd,
 	getSubscriptionStartDate,
 } from '@app/api/stripe/StripeSubscriptionPeriod';
 import {extractId} from '@app/api/stripe/StripeUtils';
+import {isFullChargeRefund} from '@app/api/stripe/services/RefundRevocationPolicy';
 import {shiftGiftExtensionPastPremiumUntil} from '@app/api/user/GiftExtensionShift';
 import {clearPerksSanitizedFlag, createPremiumClearPatch, getEffectivePremiumUntil} from '@app/api/user/UserHelpers';
 import {dispatchUserUpdate} from '@app/api/user/UserMappers';
@@ -162,6 +164,7 @@ async function getPaidThroughFromSubscriptionInvoices(
 			subscription: subscription.id,
 			status: 'paid',
 			limit: PAID_INVOICE_LOOKUP_LIMIT,
+			expand: ['data.payments.data.payment'],
 		});
 	} catch (error) {
 		Logger.warn(
@@ -173,11 +176,64 @@ async function getPaidThroughFromSubscriptionInvoices(
 	let paidThrough: Date | null = null;
 	for (const invoice of invoices.data) {
 		const periodEnd = getInvoiceLatestLinePeriodEnd(invoice);
-		if (periodEnd && (paidThrough === null || periodEnd.getTime() > paidThrough.getTime())) {
+		if (
+			periodEnd &&
+			(paidThrough === null || periodEnd.getTime() > paidThrough.getTime()) &&
+			!(await wasInvoicePaymentFullyReturned(stripe, invoice))
+		) {
 			paidThrough = periodEnd;
 		}
 	}
 	return paidThrough;
+}
+
+async function wasInvoicePaymentFullyReturned(stripe: Stripe, invoice: Stripe.Invoice): Promise<boolean> {
+	if (hasFullPostPaymentCredit(invoice)) {
+		return true;
+	}
+	const charge = await getInvoiceCharge(stripe, invoice);
+	if (!charge) {
+		return false;
+	}
+	if (charge.refunded || (charge.amount_refunded > 0 && isFullChargeRefund(charge))) {
+		return true;
+	}
+	if (!charge.disputed) {
+		return false;
+	}
+	const disputes = await stripe.disputes.list({charge: charge.id});
+	return disputes.data.some((dispute) => isFullLostDispute(dispute, charge));
+}
+
+function hasFullPostPaymentCredit(invoice: Stripe.Invoice): boolean {
+	return (
+		typeof invoice.post_payment_credit_notes_amount === 'number' &&
+		typeof invoice.amount_paid === 'number' &&
+		invoice.amount_paid > 0 &&
+		invoice.post_payment_credit_notes_amount >= invoice.amount_paid
+	);
+}
+
+async function getInvoiceCharge(stripe: Stripe, invoice: Stripe.Invoice): Promise<Stripe.Charge | null> {
+	const paymentRef = getInvoicePaymentRef(invoice);
+	if (paymentRef?.chargeId) {
+		return stripe.charges.retrieve(paymentRef.chargeId);
+	}
+	if (!paymentRef?.paymentIntentId) {
+		return null;
+	}
+	const paymentIntent = await stripe.paymentIntents.retrieve(paymentRef.paymentIntentId, {expand: ['latest_charge']});
+	return typeof paymentIntent.latest_charge === 'object' ? paymentIntent.latest_charge : null;
+}
+
+function isFullLostDispute(dispute: Stripe.Dispute, charge: Stripe.Charge): boolean {
+	if (dispute.status !== 'lost') {
+		return false;
+	}
+	if (typeof charge.amount !== 'number' || charge.amount <= 0 || typeof dispute.amount !== 'number') {
+		return true;
+	}
+	return dispute.amount >= charge.amount;
 }
 
 async function getEffectiveActiveStripeSubscription(

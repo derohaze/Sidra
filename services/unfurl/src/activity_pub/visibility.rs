@@ -20,16 +20,17 @@ pub fn is_hidden_from_unauthed_web(
     author: Option<&ActivityPubActor>,
 ) -> bool {
     let Some(author) = author else {
-        return false;
+        return true;
     };
+    let visibility = web_visibility(post);
     if author.hides_to_public_from_unauthed_web.is_none()
         && author.hides_cc_public_from_unauthed_web.is_none()
     {
-        return false;
+        return visibility != WebVisibility::Public;
     }
     let hides_to = author.hides_to_public_from_unauthed_web.unwrap_or(false);
     let hides_cc = author.hides_cc_public_from_unauthed_web.unwrap_or(true);
-    match web_visibility(post) {
+    match visibility {
         WebVisibility::Public => hides_to,
         WebVisibility::Unlocked => hides_cc,
         WebVisibility::Restricted => true,
@@ -135,19 +136,21 @@ mod tests {
     }
 
     #[test]
-    fn non_gotosocial_actor_without_flags_is_never_filtered() {
-        let post = post(json!({
+    fn actor_without_visibility_flags_can_only_show_explicitly_public_posts() {
+        let unlisted_post = post(json!({
             "to": ["https://mastodon.test/users/bob/followers"],
             "cc": [PUBLIC],
         }));
-        let actor = actor(json!({ "preferredUsername": "bob" }));
-        assert!(!is_hidden_from_unauthed_web(&post, Some(&actor)));
+        let author = actor(json!({ "preferredUsername": "bob" }));
+        assert!(is_hidden_from_unauthed_web(&unlisted_post, Some(&author)));
+        let public_post = post(json!({ "to": [PUBLIC] }));
+        assert!(!is_hidden_from_unauthed_web(&public_post, Some(&author)));
     }
 
     #[test]
-    fn missing_author_actor_is_never_filtered() {
+    fn missing_author_actor_fails_closed() {
         let post = post(json!({ "to": ["https://gts.test/users/alice/followers"] }));
-        assert!(!is_hidden_from_unauthed_web(&post, None));
+        assert!(is_hidden_from_unauthed_web(&post, None));
     }
 
     #[test]

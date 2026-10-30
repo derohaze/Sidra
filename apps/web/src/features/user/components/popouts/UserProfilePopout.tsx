@@ -13,7 +13,9 @@ import Permission from '@app/features/permissions/state/Permission';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {usePresenceCustomStatus} from '@app/features/presence/hooks/usePresenceCustomStatus';
 import MemberPresenceSubscription from '@app/features/presence/state/MemberPresenceSubscription';
+import * as RelationshipActionUtils from '@app/features/relationship/utils/RelationshipActionUtils';
 import Relationships from '@app/features/relationship/state/Relationships';
+import {UserContextMenu} from '@app/features/ui/action_menu/UserContextMenu';
 import {
 	getUserMenuAvatarUrl,
 	getUserMenuBannerUrl,
@@ -24,6 +26,7 @@ import * as ContextMenuCommands from '@app/features/ui/commands/ContextMenuComma
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import * as PopoutCommands from '@app/features/ui/commands/PopoutCommands';
+import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import {usePopoutRevealHold} from '@app/features/ui/popover/PopoutRevealContext';
 import FocusRingScope from '@app/features/ui/focus_ring/FocusRingScope';
 import * as UserProfileCommands from '@app/features/user/commands/UserProfileCommands';
@@ -40,6 +43,7 @@ import {
 } from '@app/features/user/components/popouts/UserProfileShared';
 import {ProfileCardActions} from '@app/features/user/components/profile/profile_card/ProfileCardActions';
 import {ProfileCardBanner} from '@app/features/user/components/profile/profile_card/ProfileCardBanner';
+import bannerStyles from '@app/features/user/components/profile/profile_card/ProfileCardBanner.module.css';
 import {ProfileCardContent} from '@app/features/user/components/profile/profile_card/ProfileCardContent';
 import {ProfileCardFooter} from '@app/features/user/components/profile/profile_card/ProfileCardFooter';
 import {ProfileCardLayout} from '@app/features/user/components/profile/profile_card/ProfileCardLayout';
@@ -51,6 +55,7 @@ import {PROFILE_POPOUT_GEOMETRY_STYLE} from '@app/features/user/constants/UserPr
 import {useAutoplayExpandedProfileAnimations} from '@app/features/user/hooks/useAutoplayExpandedProfileAnimations';
 import {useUserProfileSurfaceState} from '@app/features/user/hooks/useUserProfileSurfaceState';
 import type {User} from '@app/features/user/models/User';
+import Users from '@app/features/user/state/Users';
 import {blockedDmConfirmModal, openDMChannelOrShowError} from '@app/features/user/utils/DMActionUtils';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import {resolveProfileGuildMembership} from '@app/features/user/utils/ProfileGuildMembership';
@@ -59,9 +64,28 @@ import {getProfileFrame} from '@app/features/user/utils/ProfileFrames';
 import {createMockProfile} from '@app/features/user/utils/ProfileUtils';
 import {Permissions} from '@sidra/constants/src/ChannelConstants';
 import {MEDIA_PROXY_PROFILE_BANNER_SIZE_POPOUT} from '@sidra/constants/src/MediaProxyAssetSizes';
-import {RelationshipTypes} from '@sidra/constants/src/UserConstants';
+import {PublicUserFlags, RelationshipTypes} from '@sidra/constants/src/UserConstants';
+import {
+	ACCEPT_FRIEND_REQUEST_DESCRIPTOR,
+	CANCEL_FRIEND_REQUEST_DESCRIPTOR,
+	REMOVE_FRIEND_DESCRIPTOR,
+} from '@app/features/relationship/utils/RelationshipMessageDescriptors';
+import {
+	MORE_ACTIONS_DESCRIPTOR,
+	SEND_FRIEND_REQUEST_DESCRIPTOR,
+	UNBLOCK_USER_DESCRIPTOR,
+} from '@app/features/user/utils/UserMessageDescriptors';
 import {Trans, useLingui} from '@lingui/react/macro';
-import {ChatTeardropIcon, PencilIcon} from '@phosphor-icons/react';
+import {
+	ChatTeardropIcon,
+	CheckCircleIcon,
+	ClockCounterClockwiseIcon,
+	DotsThreeIcon,
+	PencilIcon,
+	ProhibitIcon,
+	UserMinusIcon,
+	UserPlusIcon,
+} from '@phosphor-icons/react';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useCallback, useEffect, useMemo, useRef} from 'react';
@@ -115,6 +139,8 @@ export const UserProfilePopout: React.FC<UserProfilePopoutProps> = observer(
 		const isCurrentUser = user.id === Authentication.currentUserId;
 		const relationshipType = Relationships.getRelationship(user.id)?.type;
 		const isBlocked = relationshipType === RelationshipTypes.BLOCKED;
+		const isFriendlyBot = user.bot && (user.flags & PublicUserFlags.FRIENDLY_BOT) === PublicUserFlags.FRIENDLY_BOT;
+		const currentUserUnclaimed = !(Users.currentUser?.isClaimed() ?? true);
 		const directMessagesDisabled = RuntimeConfig.directMessagesDisabled;
 		const showProfileFooter = !isWebhook && (isCurrentUser || !directMessagesDisabled);
 		const requestClose = useCallback(() => {
@@ -183,6 +209,29 @@ export const UserProfilePopout: React.FC<UserProfilePopoutProps> = observer(
 				),
 			);
 		};
+		const handleRelationshipAction = () => {
+			switch (relationshipType) {
+				case RelationshipTypes.BLOCKED:
+					RelationshipActionUtils.showUnblockUserConfirmation(i18n, user);
+					break;
+				case RelationshipTypes.FRIEND:
+					RelationshipActionUtils.showRemoveFriendConfirmation(i18n, user);
+					break;
+				case RelationshipTypes.INCOMING_REQUEST:
+					RelationshipActionUtils.showAcceptFriendRequestConfirmation(i18n, user);
+					break;
+				case RelationshipTypes.OUTGOING_REQUEST:
+					void RelationshipActionUtils.cancelFriendRequest(i18n, user.id);
+					break;
+				default:
+					RelationshipActionUtils.sendFriendRequest(i18n, user.id);
+			}
+		};
+		const handleOpenUserContextMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
+			ContextMenuCommands.openFromElementBottomRight(event, ({onClose}) => (
+				<UserContextMenu user={user} guildId={guildId} onClose={onClose} />
+			));
+		};
 		const handleEditProfile = () => {
 			ModalCommands.push(
 				modal(
@@ -243,6 +292,33 @@ export const UserProfilePopout: React.FC<UserProfilePopoutProps> = observer(
 		const shouldAutoplayProfileAnimations = useAutoplayExpandedProfileAnimations();
 		const presenceCustomStatus = usePresenceCustomStatus({userId: user.id, enabled: !isWebhook});
 		const popoutContainerRef = useRef<HTMLDivElement | null>(null);
+		const showRelationshipAction =
+			!isCurrentUser &&
+			!isWebhook &&
+			(!user.bot || isFriendlyBot) &&
+			(!RuntimeConfig.friendsDisabled || relationshipType === RelationshipTypes.BLOCKED);
+		const relationshipActionLabel =
+			relationshipType === RelationshipTypes.BLOCKED
+				? i18n._(UNBLOCK_USER_DESCRIPTOR)
+				: relationshipType === RelationshipTypes.FRIEND
+					? i18n._(REMOVE_FRIEND_DESCRIPTOR)
+					: relationshipType === RelationshipTypes.INCOMING_REQUEST
+						? i18n._(ACCEPT_FRIEND_REQUEST_DESCRIPTOR)
+						: relationshipType === RelationshipTypes.OUTGOING_REQUEST
+							? i18n._(CANCEL_FRIEND_REQUEST_DESCRIPTOR)
+							: i18n._(SEND_FRIEND_REQUEST_DESCRIPTOR);
+		const relationshipActionIcon =
+			relationshipType === RelationshipTypes.BLOCKED ? (
+				<ProhibitIcon />
+			) : relationshipType === RelationshipTypes.FRIEND ? (
+				<UserMinusIcon />
+			) : relationshipType === RelationshipTypes.INCOMING_REQUEST ? (
+				<CheckCircleIcon />
+			) : relationshipType === RelationshipTypes.OUTGOING_REQUEST ? (
+				<ClockCounterClockwiseIcon />
+			) : (
+				<UserPlusIcon />
+			);
 		if (showProfileSkeleton) {
 			return (
 				<FocusRingScope containerRef={popoutContainerRef} data-flx="user.user-profile-popout.skeleton.focus-ring-scope">
@@ -282,6 +358,43 @@ export const UserProfilePopout: React.FC<UserProfilePopoutProps> = observer(
 							onAvatarClick={!isWebhook ? handleOpenFullProfile : undefined}
 							onAvatarContextMenu={handleAvatarContextMenu}
 							onBannerContextMenu={handleBannerContextMenu}
+							actions={
+							!isWebhook && (
+								<>
+									{showRelationshipAction && (
+										<Tooltip text={relationshipActionLabel}>
+											<div>
+												<Button
+													variant="secondary"
+													small
+													square
+													icon={relationshipActionIcon}
+													className={bannerStyles.quickActionButton}
+													aria-label={relationshipActionLabel}
+													onClick={handleRelationshipAction}
+													disabled={relationshipType === undefined && currentUserUnclaimed}
+													data-flx="user.user-profile-popout.button.relationship-action"
+												/>
+											</div>
+										</Tooltip>
+									)}
+									<Tooltip text={i18n._(MORE_ACTIONS_DESCRIPTOR)}>
+										<div>
+											<Button
+												variant="secondary"
+												small
+												square
+												icon={<DotsThreeIcon weight="bold" />}
+												className={bannerStyles.quickActionButton}
+												aria-label={i18n._(MORE_ACTIONS_DESCRIPTOR)}
+												onClick={handleOpenUserContextMenu}
+												data-flx="user.user-profile-popout.button.more-actions"
+											/>
+										</div>
+									</Tooltip>
+								</>
+							)
+							}
 							data-flx="user.user-profile-popout.profile-card-banner"
 						/>
 						<ProfileCardContent isWebhook={isWebhook} data-flx="user.user-profile-popout.profile-card-content">

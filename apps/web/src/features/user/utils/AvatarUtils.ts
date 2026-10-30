@@ -289,6 +289,12 @@ export function getGuildIconURL({id, icon}: IconOptions, animated = false) {
 	});
 }
 
+export function getRoleIconURL({id, icon}: IconOptions) {
+	if (!icon) return '';
+	const {hash} = parseMediaHashForRequest(icon, false);
+	return buildWebpMediaUrl({path: 'role-icons', id, hash, size: 32});
+}
+
 export function getGuildSplashURL({id, splash}: {id: string; splash: string | null}) {
 	if (!splash) {
 		return '';

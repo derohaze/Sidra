@@ -4,9 +4,10 @@ import type {User} from '@app/features/user/models/User';
 import ProfileFrameStore from '@app/features/user/state/ProfileFrameStore';
 import SidraBadgeStore from '@app/features/user/state/SidraBadgeStore';
 import CosmeticCatalogStore from '@app/features/user/state/CosmeticCatalogStore';
-import {hasPremiumBadge} from '@app/features/user/utils/ProfileEffectIds';
+import {hasPremiumBadge, REMOVED_PROFILE_COSMETIC_IDS} from '@app/features/user/utils/ProfileEffectIds';
 import {
 	isPremiumProfileFrame,
+	isProfileFrameId,
 	type ProfileFrameChoice,
 } from '@app/features/user/utils/ProfileFrameIds';
 
@@ -31,6 +32,20 @@ function hasPremiumFrameAccess(user: FrameUser, profilePremiumType?: number | nu
 	return isAccountPremium || hasPremiumBadge(SidraBadgeStore.getBadges(user.id));
 }
 
+export function canUseProfileFrame(user: FrameUser, frame: string, requireAssignment = false): boolean {
+	if (REMOVED_PROFILE_COSMETIC_IDS.has(frame)) return false;
+	if (CosmeticCatalogStore.isUnavailable('avatar_frame', frame)) return false;
+	const item = CosmeticCatalogStore.getItem('avatar_frame', frame);
+	if (!item && !isProfileFrameId(frame)) return false;
+	if (item && !item.enabled) return false;
+	if (requireAssignment && item?.assignment_required) {
+		const assignedIds = CosmeticCatalogStore.getAssignedIds('avatar_frame', user.id);
+		if (!assignedIds?.has(frame)) return false;
+	}
+	const premiumRequired = item ? item.premium_required : isPremiumProfileFrame(frame);
+	return !premiumRequired || hasPremiumFrameAccess(user);
+}
+
 /** The frame to draw on this user's card, or null. Reading it from an observer subscribes and queues a batched lookup. */
 export function getProfileFrame(
 	user: FrameUser | null | undefined,
@@ -39,8 +54,12 @@ export function getProfileFrame(
 	if (user == null || user.bot || user.system) return null;
 	const stored = ProfileFrameStore.getChoice(user.id);
 	if (stored == null || stored === 'none') return null;
+	if (REMOVED_PROFILE_COSMETIC_IDS.has(stored)) return null;
 	const catalogItem = CosmeticCatalogStore.getItem('avatar_frame', stored);
-	if ((catalogItem?.premium_required || isPremiumProfileFrame(stored)) && !hasPremiumFrameAccess(user, profilePremiumType)) return null;
+	if (!catalogItem && !isProfileFrameId(stored)) return null;
+	if (CosmeticCatalogStore.isUnavailable('avatar_frame', stored) || (catalogItem && !catalogItem.enabled)) return null;
+	const premiumRequired = catalogItem ? catalogItem.premium_required : isPremiumProfileFrame(stored);
+	if (premiumRequired && !hasPremiumFrameAccess(user, profilePremiumType)) return null;
 	return stored;
 }
 
@@ -49,7 +68,7 @@ export function getOwnProfileFrameChoice(user: FrameUser): ProfileFrameChoice | 
 	const stored = ProfileFrameStore.getChoice(user.id);
 	if (stored === undefined) return undefined;
 	const item = stored != null && stored !== 'none' ? CosmeticCatalogStore.getItem('avatar_frame', stored) : undefined;
-	if (stored != null && stored !== 'none' && (item?.premium_required || isPremiumProfileFrame(stored)) && !hasPremiumFrameAccess(user)) {
+	if (stored != null && stored !== 'none' && !canUseProfileFrame(user, stored, true)) {
 		return 'none';
 	}
 	return stored ?? 'none';

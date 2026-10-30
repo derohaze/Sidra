@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type {User} from '@app/features/user/models/User';
+import CosmeticCatalogStore from '@app/features/user/state/CosmeticCatalogStore';
 import ProfileEffectStore from '@app/features/user/state/ProfileEffectStore';
-import {DISABLED_PROFILE_EFFECT_IDS, type ProfileEffectChoice, type ProfileEffectId} from '@app/features/user/utils/ProfileEffectIds';
+import {DISABLED_PROFILE_EFFECT_IDS, REMOVED_PROFILE_COSMETIC_IDS, type ProfileEffectChoice, type ProfileEffectId} from '@app/features/user/utils/ProfileEffectIds';
 
 /**
  * Sidra profile effects: animated SVG layers drawn in front of and behind a profile card
@@ -42,7 +43,8 @@ export function getProfileEffect(user: EffectUser | null | undefined): string | 
 	const stored = ProfileEffectStore.getChoice(user.id);
 	if (stored === undefined) return null;
 	if (stored === 'none') return null;
-	if (stored != null && !DISABLED_PROFILE_EFFECT_IDS.has(stored)) return stored;
+	const item = stored ? CosmeticCatalogStore.getItem('profile_effect', stored) : undefined;
+	if (stored != null && !REMOVED_PROFILE_COSMETIC_IDS.has(stored) && !CosmeticCatalogStore.isUnavailable('profile_effect', stored) && (item ? item.enabled : !DISABLED_PROFILE_EFFECT_IDS.has(stored))) return stored;
 	return getDefaultProfileEffect(user);
 }
 
@@ -50,6 +52,7 @@ export function getProfileEffect(user: EffectUser | null | undefined): string | 
 export function getOwnProfileEffectChoice(user: EffectUser): ProfileEffectChoice | null | undefined {
 	const stored = ProfileEffectStore.getChoice(user.id);
 	if (stored === undefined) return undefined;
-	if (stored != null && !DISABLED_PROFILE_EFFECT_IDS.has(stored)) return stored;
+	const item = stored && stored !== 'none' ? CosmeticCatalogStore.getItem('profile_effect', stored) : undefined;
+	if (stored != null && stored !== 'none' && !REMOVED_PROFILE_COSMETIC_IDS.has(stored) && !CosmeticCatalogStore.isUnavailable('profile_effect', stored) && (item ? item.enabled : !DISABLED_PROFILE_EFFECT_IDS.has(stored))) return stored;
 	return getDefaultProfileEffect(user) ?? 'none';
 }

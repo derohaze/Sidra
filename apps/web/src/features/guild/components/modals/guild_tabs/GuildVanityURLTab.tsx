@@ -6,6 +6,7 @@ import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import Channels from '@app/features/channel/state/Channels';
 import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import * as GuildCommands from '@app/features/guild/commands/GuildCommands';
+import * as InviteUtils from '@app/features/invite/utils/InviteUtils';
 import styles from '@app/features/guild/components/modals/guild_tabs/GuildVanityURLTab.module.css';
 import Guilds from '@app/features/guild/state/Guilds';
 import * as PermissionUtils from '@app/features/permissions/utils/PermissionUtils';
@@ -47,9 +48,9 @@ const VANITY_URL_MAX_LENGTH_DESCRIPTOR = msg({
 	comment: 'Description text in the guild vanity url tab.',
 });
 const VANITY_URL_SET_DESCRIPTOR = msg({
-	message: 'Your vanity URL has been set to {inviteEndpoint}/{vanitySlug}',
+	message: 'Your vanity URL has been set to {inviteUrl}',
 	comment:
-		'Success toast after saving a community vanity invite URL. inviteEndpoint is the deployment invite URL base; vanitySlug is the custom invite slug.',
+		'Success toast after saving a community vanity invite URL. inviteUrl is the full invite URL.',
 });
 const VANITY_URL_REMOVED_DESCRIPTOR = msg({
 	message: 'Your vanity URL has been removed.',
@@ -125,8 +126,7 @@ const GuildVanityURLTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 				type: 'success',
 				children: nextCode
 					? i18n._(VANITY_URL_SET_DESCRIPTOR, {
-							inviteEndpoint: RuntimeConfig.inviteEndpoint,
-							vanitySlug: nextCode,
+						inviteUrl: InviteUtils.getVanityInviteUrl(nextCode),
 						})
 					: i18n._(VANITY_URL_REMOVED_DESCRIPTOR),
 			});

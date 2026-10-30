@@ -29,6 +29,7 @@ interface ProfileCardBannerProps {
 	onAvatarClick?: () => void;
 	onAvatarContextMenu?: (event: React.MouseEvent) => void;
 	onBannerContextMenu?: (event: React.MouseEvent) => void;
+	actions?: React.ReactNode;
 }
 
 export const ProfileCardBanner: React.FC<ProfileCardBannerProps> = observer(
@@ -44,6 +45,7 @@ export const ProfileCardBanner: React.FC<ProfileCardBannerProps> = observer(
 		onAvatarClick,
 		onAvatarContextMenu,
 		onBannerContextMenu,
+		actions,
 	}) => {
 		const bannerHeight = PROFILE_POPOUT_GEOMETRY.bannerHeightPx;
 		const reactId = useId();
@@ -131,6 +133,7 @@ export const ProfileCardBanner: React.FC<ProfileCardBannerProps> = observer(
 					</svg>
 					{showGifIndicator && <GifIndicator data-flx="user.profile.profile-card.profile-card-banner.gif-indicator" />}
 				</div>
+				{actions && <div className={styles.quickActions}>{actions}</div>}
 				<FocusRing offset={-2} data-flx="user.profile.profile-card.profile-card-banner.focus-ring">
 					<button
 						type="button"

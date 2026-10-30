@@ -18,25 +18,21 @@ export const PROFILE_EFFECT_IDS = [
 	'glitch',
 	'synthwave',
 	'gilded_banner',
-	// The Angelic collection (premium, video effects).
-	'seraph',
-	'moonwing',
-	'halo_light',
-	'feather_fall',
-	'stardust_veil',
 ] as const;
 
-export type ProfileEffectId = (typeof PROFILE_EFFECT_IDS)[number];
-
-/** Effects switched off for now: hidden from the picker and never shown. Keep in sync with DISABLED_EFFECT_IDS in
- * services/profile/service/server.ts. */
-export const DISABLED_PROFILE_EFFECT_IDS: ReadonlySet<string> = new Set([
+/** Keep retired ids out of profile rendering while old clients or catalog caches age out. */
+export const REMOVED_PROFILE_COSMETIC_IDS: ReadonlySet<string> = new Set([
 	'seraph',
 	'moonwing',
 	'halo_light',
 	'feather_fall',
 	'stardust_veil',
 ]);
+
+export type ProfileEffectId = (typeof PROFILE_EFFECT_IDS)[number];
+
+/** Effects explicitly hidden by the profile service. Keep in sync with DISABLED_EFFECT_IDS in services/profile/service/server.ts. */
+export const DISABLED_PROFILE_EFFECT_IDS: ReadonlySet<string> = new Set();
 /** What can be stored for a user: an effect, or 'none' for an explicit "no effect". */
 export type ProfileEffectChoice = string | 'none';
 
@@ -44,13 +40,7 @@ export type ProfileEffectChoice = string | 'none';
  * Effects only premium users (see PREMIUM_BADGE_IDS) may pick. The sidecar enforces this too: keep in sync with
  * PREMIUM_EFFECT_IDS / PREMIUM_BADGES in services/profile/service/server.ts.
  */
-export const PREMIUM_PROFILE_EFFECT_IDS: ReadonlySet<ProfileEffectId> = new Set<ProfileEffectId>([
-	'seraph',
-	'moonwing',
-	'halo_light',
-	'feather_fall',
-	'stardust_veil',
-]);
+export const PREMIUM_PROFILE_EFFECT_IDS: ReadonlySet<ProfileEffectId> = new Set<ProfileEffectId>();
 
 /** Holding any of these Sidra badges makes a user premium. */
 export const PREMIUM_BADGE_IDS: ReadonlySet<string> = new Set(['subscriber', 'staff']);

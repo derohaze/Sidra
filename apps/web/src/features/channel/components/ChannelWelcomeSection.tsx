@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import styles from '@app/features/channel/components/ChannelWelcomeSection.module.css';
-import {DMWelcomeSection} from '@app/features/channel/components/direct_message/DMWelcomeSection';
 import {GroupDMWelcomeSection} from '@app/features/channel/components/direct_message/GroupDMWelcomeSection';
 import {PersonalNotesWelcomeSection} from '@app/features/channel/components/direct_message/PersonalNotesWelcomeSection';
 import type {Channel} from '@app/features/channel/models/Channel';
@@ -19,15 +18,7 @@ interface ChannelWelcomeSectionProps {
 
 export const ChannelWelcomeSection = observer(({channel}: ChannelWelcomeSectionProps) => {
 	const recipient = Users.getUser(channel.recipientIds[0]);
-	if (channel.type === ChannelTypes.DM && recipient) {
-		return (
-			<DMWelcomeSection
-				userId={recipient.id}
-				channel={channel}
-				data-flx="channel.channel-welcome-section.dm-welcome-section"
-			/>
-		);
-	}
+	if (channel.type === ChannelTypes.DM) return null;
 	if (channel.type === ChannelTypes.DM_PERSONAL_NOTES && recipient) {
 		return (
 			<PersonalNotesWelcomeSection

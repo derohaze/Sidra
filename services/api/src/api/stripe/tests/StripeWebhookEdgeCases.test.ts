@@ -2,10 +2,13 @@
 
 import {createTestAccount} from '@app/api/auth/tests/AuthTestUtils';
 import {Config} from '@app/api/Config';
+import {upsertOne} from '@app/api/database/CassandraQueryExecution';
+import {Db} from '@app/api/database/CassandraTypes';
 import {createGuild, createRole, getMember} from '@app/api/guild/tests/GuildTestUtils';
 import {getUserRepository} from '@app/api/middleware/ServiceSingletons';
+import {GiftCodes} from '@app/api/Tables';
 import {type ApiTestHarness, createApiTestHarness} from '@app/api/test/ApiTestHarness';
-import {createBuilder} from '@app/api/test/TestRequestBuilder';
+import {createBuilder, createBuilderWithoutAuth} from '@app/api/test/TestRequestBuilder';
 import {APIErrorCodes} from '@sidra/constants/src/ApiErrorCodes';
 import {UserPremiumTypes} from '@sidra/constants/src/UserConstants';
 import {createUserID} from '@app/api/BrandedTypes';
@@ -146,6 +149,79 @@ describe('Stripe Webhook Edge Cases', () => {
 				firstGift?.redemptionPremiumTargetUntil?.getTime(),
 			);
 			expect(retriedPremium.premium_until).toBe(firstPremium.premium_until);
+		});
+		test('treats a legacy redeemed gift as complete without granting premium twice', async () => {
+			const gifter = await createTestAccount(harness);
+			const receiver = await createTestAccount(harness);
+			const code = 'LEGACYREDEEMED';
+			await createBuilderWithoutAuth(harness)
+				.post(`/test/gifts/${code}`)
+				.body({
+					duration_type: 'months',
+					duration_quantity: 1,
+					created_by_user_id: gifter.userId.toString(),
+				})
+				.execute();
+			await createBuilder(harness, receiver.token).post(`/gifts/${code}/redeem`).expect(204).execute();
+			const premiumBeforeRetry = await createBuilder<{premium_until: string | null}>(harness, receiver.token)
+				.get('/users/@me')
+				.execute();
+
+			await upsertOne(
+				GiftCodes.patchByPk(
+					{code},
+					{
+						redemption_status: Db.set(null),
+						redemption_mode: Db.set(null),
+						redemption_premium_target_until: Db.set(null),
+						redemption_completed_at: Db.set(null),
+					},
+				),
+			);
+
+			await createBuilder(harness, receiver.token).post(`/gifts/${code}/redeem`).expect(204).execute();
+			const premiumAfterRetry = await createBuilder<{premium_until: string | null}>(harness, receiver.token)
+				.get('/users/@me')
+				.execute();
+			expect(premiumAfterRetry.premium_until).toBe(premiumBeforeRetry.premium_until);
+			expect((await getUserRepository().findGiftCode(code))?.redemptionStatus).toBeNull();
+		});
+		test('preserves both durations when retrying a gift with a saved pending target', async () => {
+			const gifter = await createTestAccount(harness);
+			const receiver = await createTestAccount(harness);
+			const firstCode = 'RESERVEDGIFT_A';
+			const secondCode = 'RESERVEDGIFT_B';
+			for (const code of [firstCode, secondCode]) {
+				await createBuilderWithoutAuth(harness)
+					.post(`/test/gifts/${code}`)
+					.body({
+						duration_type: 'months',
+						duration_quantity: 1,
+						created_by_user_id: gifter.userId.toString(),
+					})
+					.execute();
+			}
+			const receiverId = createUserID(BigInt(receiver.userId));
+			await getUserRepository().redeemGiftCode(firstCode, receiverId);
+			const firstTarget = new Date(Date.now());
+			firstTarget.setMonth(firstTarget.getMonth() + 1);
+			await getUserRepository().prepareGiftCodeRedemption(firstCode, receiverId, 'premium_until', firstTarget);
+
+			await createBuilder(harness, receiver.token).post(`/gifts/${secondCode}/redeem`).expect(204).execute();
+			const secondGift = await getUserRepository().findGiftCode(secondCode);
+			expect(secondGift?.redemptionPremiumTargetUntil).not.toBeNull();
+			expect(secondGift!.redemptionPremiumTargetUntil!.getTime() - firstTarget.getTime()).toBeGreaterThanOrEqual(
+				27 * 24 * 60 * 60 * 1000,
+			);
+
+			await createBuilder(harness, receiver.token).post(`/gifts/${firstCode}/redeem`).expect(204).execute();
+			const firstGiftAfterRetry = await getUserRepository().findGiftCode(firstCode);
+			const premiumAfterRetry = await createBuilder<{premium_until: string | null}>(harness, receiver.token)
+				.get('/users/@me')
+				.execute();
+			expect(firstGiftAfterRetry?.redemptionStatus).toBe('completed');
+			expect(firstGiftAfterRetry?.redemptionPremiumTargetUntil?.getTime()).toBe(firstTarget.getTime());
+			expect(premiumAfterRetry.premium_until).toBe(secondGift?.redemptionPremiumTargetUntil?.toISOString());
 		});
 		test('does not report success for a pending redemption without a saved entitlement target', async () => {
 			const gifter = await createTestAccount(harness);

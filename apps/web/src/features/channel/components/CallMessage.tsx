@@ -242,13 +242,14 @@ export const CallMessage = observer(({message}: {message: Message}) => {
 		iconStateClassname = styles.iconEnded;
 	}
 	const iconClassname = clsx(styles.icon, iconStateClassname);
+	const localizedMessageContent = <span dir="auto">{messageContent}</span>;
 	return (
 		<SystemMessage
 			icon={PhoneIcon}
 			iconWeight="fill"
 			iconClassname={iconClassname}
 			message={message}
-			messageContent={messageContent}
+			messageContent={localizedMessageContent}
 			data-flx="channel.call-message.system-message"
 		/>
 	);

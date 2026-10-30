@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {isDirectInvitePathname} from '@app/features/invite/utils/InvitePathUtils';
+
 const APP_NAVIGATION_EXACT_PATHS = new Set([
 	'/app',
 	'/login',
@@ -35,5 +37,7 @@ export function isAppNavigationPath(pathname: string): boolean {
 	if (APP_NAVIGATION_EXACT_PATHS.has(normalizedPathname)) {
 		return true;
 	}
-	return APP_NAVIGATION_PREFIXES.some((prefix) => normalizedPathname.startsWith(prefix));
+	return (
+		isDirectInvitePathname(normalizedPathname) || APP_NAVIGATION_PREFIXES.some((prefix) => normalizedPathname.startsWith(prefix))
+	);
 }

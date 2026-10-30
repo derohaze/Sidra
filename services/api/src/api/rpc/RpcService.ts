@@ -92,7 +92,6 @@ import {
 	mapUserToPrivateResponse,
 	mapWebAuthnCredentialToResponse,
 } from '@app/api/user/UserMappers';
-import {canUserAccessNsfwContent} from '@app/api/utils/AgeUtils';
 import {deriveDominantAvatarColor} from '@app/api/utils/AvatarColorUtils';
 import {allSettledWithConcurrency} from '@app/api/utils/ConcurrencyUtils';
 import {calculateDistance, parseCoordinate} from '@app/api/utils/GeoUtils';
@@ -596,7 +595,7 @@ export class RpcService {
 	}
 
 	private parseTokenType(token: string): 'user' | 'bot' | 'unknown' {
-		if (token.startsWith('flx_')) {
+		if (token.startsWith('sidra_')) {
 			return 'user';
 		}
 		const dotIndex = token.indexOf('.');
@@ -1593,11 +1592,10 @@ export class RpcService {
 			const needsIncomingCallRepair = settings.incomingCallFlags === 0;
 			const needsGroupDmRepair = settings.groupDmAddPermissionFlags === 0;
 			if (needsIncomingCallRepair || needsGroupDmRepair) {
-				const isAdult = canUserAccessNsfwContent({isBot: false, dateOfBirth: user.dateOfBirth});
 				const updatedRow = {
 					...settings.toRow(),
 					...(needsIncomingCallRepair && {
-						incoming_call_flags: isAdult ? IncomingCallFlags.EVERYONE : IncomingCallFlags.FRIENDS_ONLY,
+						incoming_call_flags: IncomingCallFlags.EVERYONE,
 					}),
 					...(needsGroupDmRepair && {group_dm_add_permission_flags: GroupDmAddPermissionFlags.FRIENDS_ONLY}),
 				};

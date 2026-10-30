@@ -25,7 +25,7 @@ const SKIP_PATHS = new Set([
 	'/webhooks/app-store',
 	'/webhooks/google-play',
 ]);
-const SESSION_TOKEN_PATTERN = /^flx_[A-Za-z0-9]{36}$/;
+const SESSION_TOKEN_PATTERN = /^sidra_[A-Za-z0-9]{36}$/;
 
 function parseAuthHeader(authHeader?: string | null): ParsedAuthHeader | null {
 	if (!authHeader) return null;

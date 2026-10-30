@@ -4,6 +4,7 @@ import {ConfirmModal} from '@app/features/app/components/dialogs/ConfirmModal';
 import {GuildSettingsModal} from '@app/features/app/components/dialogs/LoadableSettingsModals';
 import styles from '@app/features/guild/components/RoleManagement.module.css';
 import type {GuildRole} from '@app/features/guild/models/GuildRole';
+import {RoleIcon} from '@app/features/guild/components/RoleIcon';
 import GuildSettingsModalState from '@app/features/guild/state/GuildSettingsModal';
 import Guilds from '@app/features/guild/state/Guilds';
 import * as GuildMemberCommands from '@app/features/member/commands/GuildMemberCommands';
@@ -110,6 +111,7 @@ const RoleBadge: React.FC<{
 				</div>
 			)}
 			<div className={styles.roleName} data-flx="guild.role-management.role-badge.role-name">
+				<RoleIcon role={role} sizePx={16} />
 				{role.name}
 			</div>
 		</div>
@@ -246,6 +248,7 @@ const ManageRolesMenuContent: React.FC<ManageRolesMenuContentProps> = observer(f
 								className={clsx(itemStyles.roleName, !canManage && itemStyles.roleDisabled)}
 								data-flx="guild.role-management.manage-roles-menu-content.span"
 							>
+								<RoleIcon role={role} sizePx={16} />
 								{role.name}
 							</span>
 						</div>

@@ -3,6 +3,7 @@
 import {PermissionRoleCategory} from '@app/features/app/components/dialogs/shared/PermissionComponents';
 import {LayoutToggleButtons} from '@app/features/channel/components/modals/channel_tabs/channel_permissions_tab/LayoutToggleButtons';
 import styles from '@app/features/guild/components/modals/guild_tabs/GuildRolesTab.module.css';
+import {RoleIconField} from '@app/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleIconField';
 import type {RoleUpdate} from '@app/features/guild/components/modals/guild_tabs/guild_roles_tab/shared';
 import type {GuildRole} from '@app/features/guild/models/GuildRole';
 import type * as PermissionUtils from '@app/features/permissions/utils/PermissionUtils';
@@ -141,6 +142,17 @@ export const RoleEditor: React.FC<RoleEditorProps> = observer(
 										</Button>
 									)}
 								</div>
+								{!selectedRoleWithUpdates.isEveryone && (
+									<div className={styles.settingsGroup}>
+										<div className={styles.sectionSubtitle}><Trans>Role icon</Trans></div>
+										<RoleIconField
+											guildId={selectedRoleWithUpdates.guildId}
+											role={selectedRoleWithUpdates}
+											disabled={selectedRoleLocked || !canManageRoles}
+											onChange={(value) => selectedRole && onRoleUpdate(selectedRole.id, value)}
+										/>
+									</div>
+								)}
 								<div className={styles.sectionSubtitle} data-flx="guild.guild-tabs.guild-roles-tab.section-subtitle">
 									<Trans>Display</Trans>
 								</div>

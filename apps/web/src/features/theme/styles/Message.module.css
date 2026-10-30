@@ -454,6 +454,11 @@
 	-webkit-user-select: text;
 }
 
+.messageUsernameRoleIcon {
+	margin-inline-start: 0.25rem;
+	vertical-align: -0.125em;
+}
+
 .message,
 .messageCompact,
 .messageContent,

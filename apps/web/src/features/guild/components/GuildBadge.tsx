@@ -109,7 +109,13 @@ export const GuildBadge = observer(function GuildBadge({
 		<>
 			{standard}
 			{customBadges.map((badge) => {
-				const image = CosmeticCatalogStore.assetUrl(badge, 'icon') ?? CosmeticCatalogStore.assetUrl(badge, 'badge');
+				const cdn = RuntimeConfig.getSnapshotOrNull()?.staticCdnEndpoint?.replace(/\/+$/, '');
+				const legacyImage = cdn && badge.legacy_origin?.startsWith('app-badges/') ? `${cdn}/${badge.legacy_origin}` : null;
+				const image =
+					CosmeticCatalogStore.assetUrl(badge, 'icon') ??
+					CosmeticCatalogStore.assetUrl(badge, 'icon_64') ??
+					CosmeticCatalogStore.assetUrl(badge, 'badge') ??
+					legacyImage;
 				if (!image) return null;
 				const customIcon = <img src={image} alt="" className={styles.customBadge} width={badgeSize} height={badgeSize} draggable={false} />;
 				return showTooltip ? (

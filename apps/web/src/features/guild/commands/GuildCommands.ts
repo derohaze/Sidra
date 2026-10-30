@@ -262,7 +262,7 @@ export async function createRole(
 	options?: {color?: number; permissions?: bigint},
 ): Promise<GuildRole> {
 	try {
-		const body: {name: string; color?: number; permissions?: string} = {name};
+			const body: {name: string; color?: number; permissions?: string; icon?: string | null; unicode_emoji?: string | null} = {name};
 		if (options?.color !== undefined) body.color = options.color;
 		if (options?.permissions !== undefined) body.permissions = options.permissions.toString();
 		const response = await http.post<GuildRole>(Endpoints.GUILD_ROLES(guildId), {body});

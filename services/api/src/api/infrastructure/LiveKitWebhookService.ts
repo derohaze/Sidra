@@ -524,8 +524,13 @@ export class LiveKitWebhookService {
 		}
 		const {width, height} = track;
 		const geometryKnown = Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0;
-		const pixelBudget = FREE_TIER_SCREEN_SHARE_MAX_WIDTH * FREE_TIER_SCREEN_SHARE_MAX_HEIGHT;
-		if (geometryKnown && width * height <= pixelBudget) {
+		const longSide = Math.max(width, height);
+		const shortSide = Math.min(width, height);
+		if (
+			geometryKnown &&
+			longSide <= FREE_TIER_SCREEN_SHARE_MAX_WIDTH &&
+			shortSide <= FREE_TIER_SCREEN_SHARE_MAX_HEIGHT
+		) {
 			return;
 		}
 		Logger.warn(
@@ -536,7 +541,8 @@ export class LiveKitWebhookService {
 				height,
 				geometryKnown,
 				entitlementUnknown: isPremium === null,
-				maxPixels: pixelBudget,
+				maxWidth: FREE_TIER_SCREEN_SHARE_MAX_WIDTH,
+				maxHeight: FREE_TIER_SCREEN_SHARE_MAX_HEIGHT,
 			},
 			geometryKnown
 				? 'Muting video published above the free-tier ceiling'

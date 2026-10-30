@@ -27,7 +27,6 @@ import {
 } from '@app/features/ui/action_menu/ContextMenuIcons';
 import {StartVoiceCallMenuItem} from '@app/features/ui/action_menu/items/CallMenuItems';
 import {CopyUserIdMenuItem} from '@app/features/ui/action_menu/items/CopyMenuItems';
-import {StaffControlsMenuItem} from '@app/features/ui/action_menu/items/StaffControlsMenuItem';
 import {ChangeNicknameMenuItem, ManageRolesMenuItem} from '@app/features/ui/action_menu/items/GuildMemberMenuItems';
 import {InviteToCommunityMenuItem} from '@app/features/ui/action_menu/items/InviteMenuItems';
 import {MentionUserMenuItem} from '@app/features/ui/action_menu/items/MentionUserMenuItem';
@@ -39,7 +38,6 @@ import {
 	UnblockUserMenuItem,
 } from '@app/features/ui/action_menu/items/RelationshipMenuItems';
 import {ReportMessageMenuItem} from '@app/features/ui/action_menu/items/ReportMessageMenuItem';
-import {shouldShowStaffUserControlsMenuItems} from '@app/features/ui/action_menu/items/StaffUserControlsMenuItems';
 import {AddNoteMenuItem} from '@app/features/ui/action_menu/items/UserNoteMenuItems';
 import {UserProfileMenuItem} from '@app/features/ui/action_menu/items/UserProfileMenuItem';
 import {MenuGroup} from '@app/features/ui/action_menu/MenuGroup';
@@ -47,7 +45,6 @@ import {MenuItem} from '@app/features/ui/action_menu/MenuItem';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import type {User} from '@app/features/user/models/User';
-import Users from '@app/features/user/state/Users';
 import {Permissions} from '@sidra/constants/src/ChannelConstants';
 import {RelationshipTypes} from '@sidra/constants/src/UserConstants';
 import {msg} from '@lingui/core/macro';
@@ -92,15 +89,6 @@ export const GuildMemberContextMenu: React.FC<GuildMemberContextMenuProps> = obs
 		);
 		const isOwner = guild?.ownerId === currentUserId;
 		const canTransfer = Boolean(member) && !isCurrentUser && !isBot && isOwner;
-		const currentUser = Users.currentUser;
-		const restrictUserActions = user.system;
-		const canShowStaffUserControls = shouldShowStaffUserControlsMenuItems({
-			currentUser,
-			user,
-			isCurrentUser,
-			restrictUserActions,
-		});
-
 		const hasRoles = guild && Object.values(guild.roles).some((r) => !r.isEveryone);
 		const canManageRoles = Permission.can(Permissions.MANAGE_ROLES, {guildId});
 		const hasVisibleRoles = Boolean(member && hasRoles && (canManageRoles || member.roles.size > 0));
@@ -258,11 +246,6 @@ export const GuildMemberContextMenu: React.FC<GuildMemberContextMenuProps> = obs
 								data-flx="ui.action-menu.guild-member-context-menu.block-user-menu-item"
 							/>
 						)}
-					</MenuGroup>
-				)}
-				{canShowStaffUserControls && (
-					<MenuGroup data-flx="ui.action-menu.guild-member-context-menu.menu-group--4">
-						<StaffControlsMenuItem user={user} />
 					</MenuGroup>
 				)}
 				{removableThread && (

@@ -5,7 +5,7 @@
 -behaviour(gen_server).
 
 -export([start_link/0, get_connection/0, subscribe/2]).
--export([enable_rpc_subscription/0, disable_rpc_subscription/0]).
+-export([enable_rpc_subscription/0, disable_rpc_subscription/0, nats_ready/0]).
 
 -export([init/1, handle_call/3, handle_cast/2, handle_info/2, terminate/2, code_change/3]).
 
@@ -16,6 +16,8 @@
         conn_from_term/1
     ]}
 ).
+
+-define(STATUS_KEY, {?MODULE, subscription_status}).
 
 -spec start_link() -> gen_server:start_ret().
 start_link() ->
@@ -37,15 +39,27 @@ enable_rpc_subscription() ->
 disable_rpc_subscription() ->
     gen_server:call(?MODULE, disable_rpc_subscription, 5000).
 
+-spec nats_ready() -> boolean().
+nats_ready() ->
+    case persistent_term:get(?STATUS_KEY, missing) of
+        not_required -> true;
+        ready -> gateway_nats_pool:has_ready_connection();
+        _ -> false
+    end.
+
 -spec init([]) -> {ok, map()}.
 init([]) ->
     process_flag(trap_exit, true),
     erlang:process_flag(fullsweep_after, 10),
     RpcEnabled = nats_rpc_enabled(),
     self() ! connect,
-    {ok, #{
+    {ok, publish_status(#{
         conn => undefined,
         sub => undefined,
+        ready => false,
+        rpc_subs => #{},
+        subscribe_timer => undefined,
+        subscribe_failures => 0,
         handler_count => 0,
         handler_refs => #{},
         max_handlers => gateway_nats_rpc_handler:max_handlers(),
@@ -55,27 +69,27 @@ init([]) ->
         connecting_timer => undefined,
         rpc_enabled => RpcEnabled,
         extra_subscriptions => #{}
-    }}.
+    })}.
 
 -spec handle_call(term(), gen_server:from(), map()) -> {reply, term(), map()}.
 handle_call(get_connection, _From, #{conn := Conn} = State) ->
     {reply, {ok, Conn}, State};
-handle_call({subscribe_subject, Subject, QueueGroup}, _From, #{conn := Conn} = State) when
-    Conn =/= undefined, is_binary(Subject), is_binary(QueueGroup)
+handle_call({subscribe_subject, Subject, QueueGroup}, _From, State) when
+    is_binary(Subject), is_binary(QueueGroup)
 ->
-    {Reply, NewState} = subscribe_extra_subject(Conn, Subject, QueueGroup, State),
+    {Reply, NewState} = subscribe_extra_subject(Subject, QueueGroup, State),
     {reply, Reply, NewState};
 handle_call({subscribe_subject, _Subject, _QueueGroup}, _From, State) ->
     {reply, {error, not_connected}, State};
 handle_call(enable_rpc_subscription, _From, #{conn := Conn} = State) when
     Conn =/= undefined
 ->
-    NewState = gateway_nats_rpc_handler:do_subscribe(State#{rpc_enabled => true}),
+    NewState = ensure_subscriptions(State#{rpc_enabled => true}),
     ignore_pool_enable_subscription(),
     {reply, ok, NewState};
 handle_call(enable_rpc_subscription, _From, State) ->
     ignore_pool_enable_subscription(),
-    {reply, ok, State#{rpc_enabled => true}};
+    {reply, ok, publish_status(State#{rpc_enabled => true})};
 handle_call(disable_rpc_subscription, _From, State) ->
     {reply, ok, do_disable_rpc(State)};
 handle_call(_Request, _From, State) ->
@@ -95,14 +109,21 @@ handle_info({nats_connect_result, Pid, {error, Reason}}, State) when is_pid(Pid)
 handle_info({connect_timeout, Token}, State) when is_reference(Token) ->
     {noreply, handle_connect_timeout(Token, State)};
 handle_info({Conn, ready}, #{conn := Conn} = State) ->
-    RpcState = gateway_nats_rpc_handler:do_subscribe(State),
-    {noreply, subscribe_extra_subjects(Conn, RpcState)};
+    {noreply, handle_ready(State)};
+handle_info(resubscribe, State) ->
+    {noreply, ensure_subscriptions(State#{subscribe_timer => undefined})};
 handle_info({Conn, closed}, #{conn := Conn} = State) ->
     logger:warning("Gateway NATS RPC connection closed, reconnecting"),
     {noreply, reconnect_after_disconnect(Conn, State)};
 handle_info({Conn, {error, Reason}}, #{conn := Conn} = State) ->
     logger:warning("Gateway NATS RPC connection error, reconnecting", #{reason => Reason}),
     {noreply, reconnect_after_disconnect(Conn, State)};
+handle_info({Conn, closed}, State) when is_pid(Conn) ->
+    ignore_disconnect(Conn),
+    {noreply, State};
+handle_info({Conn, {error, _Reason}}, State) when is_pid(Conn) ->
+    ignore_disconnect(Conn),
+    {noreply, State};
 handle_info({Conn, _Sid, {msg, Subject, Payload, MsgOpts}}, #{conn := Conn} = State) when
     is_binary(Subject), is_binary(Payload), is_map(MsgOpts)
 ->
@@ -140,12 +161,16 @@ decrement_handler_count(State) ->
 
 -spec terminate(term(), map()) -> ok.
 terminate(_Reason, #{conn := Conn} = State) when Conn =/= undefined ->
+    persistent_term:erase(?STATUS_KEY),
     cleanup_connect_attempt(State),
+    cancel_subscription_timer(State),
     ignore_disconnect(Conn),
     logger:info("Gateway NATS RPC subscriber stopped"),
     ok;
 terminate(_Reason, State) ->
+    persistent_term:erase(?STATUS_KEY),
     cleanup_connect_attempt(State),
+    cancel_subscription_timer(State),
     ok.
 
 -spec code_change(term(), map(), term()) -> {ok, map()}.
@@ -180,16 +205,20 @@ reconnect_after_disconnect(Conn, State) ->
 -spec schedule_conn_reconnect(map()) -> map().
 schedule_conn_reconnect(State) ->
     cancel_connect_timer(State),
+    cancel_subscription_timer(State),
     gateway_nats_rpc_handler:schedule_reconnect(
-        State#{
+        publish_status(State#{
             conn => undefined,
             sub => undefined,
+            ready => false,
+            rpc_subs => #{},
             monitor_ref => undefined,
             connecting_pid => undefined,
             connecting_token => undefined,
             connecting_timer => undefined,
+            subscribe_timer => undefined,
             extra_subscriptions => clear_extra_subscription_sids(State)
-        }
+        })
     ).
 
 -spec handle_connect_ok(pid(), nats:conn(), map()) -> map().
@@ -197,16 +226,17 @@ handle_connect_ok(Pid, Conn, State) ->
     case maps:find(connecting_pid, State) of
         {ok, Pid} ->
             cleanup_old(State),
-            cancel_connect_timer(State),
             MRef = nats:monitor(Conn),
-            logger:info("Gateway NATS RPC connected"),
-            State#{
+            OpenState = State#{
                 conn => Conn,
+                ready => false,
                 monitor_ref => MRef,
-                connecting_pid => undefined,
-                connecting_token => undefined,
-                connecting_timer => undefined
-            };
+                connecting_pid => undefined
+            },
+            case gateway_nats_pool_conn:conn_ready(Conn) of
+                true -> handle_ready(OpenState);
+                false -> publish_status(OpenState)
+            end;
         _ ->
             ignore_disconnect(Conn),
             State
@@ -268,8 +298,11 @@ handle_connect_error(Pid, Reason, State) ->
 
 -spec handle_connect_timeout(reference(), map()) -> map().
 handle_connect_timeout(Token, State) ->
-    case maps:get(connecting_token, State, undefined) of
-        Token ->
+    case {maps:get(connecting_token, State, undefined), maps:get(conn, State, undefined)} of
+        {Token, Conn} when Conn =/= undefined ->
+            logger:warning("Gateway NATS connection did not become ready, reconnecting"),
+            reconnect_after_disconnect(Conn, State);
+        {Token, undefined} ->
             Pid = maps:get(connecting_pid, State, undefined),
             maybe_kill_connect_pid(Pid),
             logger:warning("Gateway NATS RPC connect attempt timed out, retrying"),
@@ -284,31 +317,104 @@ handle_connect_timeout(Token, State) ->
             State
     end.
 
--spec subscribe_extra_subject(nats:conn(), binary(), binary(), map()) ->
+-spec handle_ready(map()) -> map().
+handle_ready(State) ->
+    cancel_connect_timer(State),
+    logger:info("Gateway NATS RPC connected"),
+    ensure_subscriptions(State#{
+        ready => true,
+        connecting_token => undefined,
+        connecting_timer => undefined
+    }).
+
+-spec ensure_subscriptions(map()) -> map().
+ensure_subscriptions(#{ready := true, conn := Conn} = State) when Conn =/= undefined ->
+    {RpcState, RpcDone} = gateway_nats_rpc_handler:do_subscribe(State),
+    {ExtraState, ExtraDone} = subscribe_extra_subjects(Conn, RpcState),
+    subscribe_outcome(RpcDone andalso ExtraDone, ExtraState);
+ensure_subscriptions(State) ->
+    publish_status(State).
+
+-spec subscribe_outcome(boolean(), map()) -> map().
+subscribe_outcome(true, State) ->
+    cancel_subscription_timer(State),
+    publish_status(State#{subscribe_timer => undefined, subscribe_failures => 0});
+subscribe_outcome(false, #{subscribe_timer := TimerRef} = State) when is_reference(TimerRef) ->
+    publish_status(State);
+subscribe_outcome(false, State) ->
+    Failures = maps:get(subscribe_failures, State, 0) + 1,
+    Delay = gateway_nats_pool_conn:subscribe_retry_delay(Failures),
+    logger:warning("Gateway NATS RPC will retry its subscriptions", #{
+        attempt => Failures, delay_ms => Delay
+    }),
+    Timer = erlang:send_after(Delay, self(), resubscribe),
+    publish_status(State#{subscribe_failures => Failures, subscribe_timer => Timer}).
+
+-spec subscription_status(map()) -> not_required | ready | missing.
+subscription_status(#{rpc_enabled := false}) ->
+    not_required;
+subscription_status(#{ready := true, rpc_subs := Subs} = State) ->
+    Subjects = gateway_nats_rpc_handler:rpc_subjects_for_role(sidra_gateway_sup:current_role()),
+    RpcReady = lists:all(fun(Subject) -> maps:is_key(Subject, Subs) end, Subjects),
+    ExtraReady = lists:all(
+        fun(#{sid := Sid}) -> Sid =/= undefined end,
+        maps:values(maps:get(extra_subscriptions, State, #{}))
+    ),
+    case RpcReady andalso ExtraReady of
+        true -> ready;
+        false -> missing
+    end;
+subscription_status(_State) ->
+    missing.
+
+-spec publish_status(map()) -> map().
+publish_status(State) ->
+    Status = subscription_status(State),
+    case persistent_term:get(?STATUS_KEY, undefined) of
+        Status -> ok;
+        _ -> persistent_term:put(?STATUS_KEY, Status)
+    end,
+    State.
+
+-spec cancel_subscription_timer(map()) -> ok.
+cancel_subscription_timer(State) ->
+    case maps:get(subscribe_timer, State, undefined) of
+        TimerRef when is_reference(TimerRef) ->
+            _ = erlang:cancel_timer(TimerRef, [{async, true}, {info, false}]),
+            ok;
+        _ ->
+            ok
+    end.
+
+-spec subscribe_extra_subject(binary(), binary(), map()) ->
     {{ok, term()} | {error, term()}, map()}.
-subscribe_extra_subject(Conn, Subject, QueueGroup, #{extra_subscriptions := Extra} = State) ->
+subscribe_extra_subject(Subject, QueueGroup, #{extra_subscriptions := Extra} = State) ->
     Key = {Subject, QueueGroup},
     case maps:get(Key, Extra, undefined) of
         #{sid := Sid} when Sid =/= undefined ->
             {{ok, Sid}, State};
         _ ->
-            subscribe_new_extra_subject(Conn, Subject, QueueGroup, Key, Extra, State)
+            Wanted = #{subject => Subject, queue_group => QueueGroup, sid => undefined},
+            subscribe_wanted_extra_subject(
+                Key,
+                State#{extra_subscriptions => Extra#{Key => Wanted}}
+            )
     end.
 
--spec subscribe_new_extra_subject(nats:conn(), binary(), binary(), term(), map(), map()) ->
+-spec subscribe_wanted_extra_subject(term(), map()) ->
     {{ok, term()} | {error, term()}, map()}.
-subscribe_new_extra_subject(Conn, Subject, QueueGroup, Key, Extra, State) ->
-    case nats:sub(Conn, Subject, subscription_opts(QueueGroup)) of
-        {ok, Sid} ->
-            NewExtra = Extra#{
-                Key => #{subject => Subject, queue_group => QueueGroup, sid => Sid}
-            },
-            {{ok, Sid}, State#{extra_subscriptions => NewExtra}};
-        {error, Reason} ->
-            {{error, Reason}, State}
-    end.
+subscribe_wanted_extra_subject(Key, #{ready := true, conn := Conn} = State) when
+    Conn =/= undefined
+->
+    NewState = ensure_subscriptions(State),
+    case maps:get(Key, maps:get(extra_subscriptions, NewState)) of
+        #{sid := Sid} when Sid =/= undefined -> {{ok, Sid}, NewState};
+        _ -> {{error, subscribe_failed}, NewState}
+    end;
+subscribe_wanted_extra_subject(_Key, State) ->
+    {{error, not_connected}, State}.
 
--spec subscribe_extra_subjects(nats:conn(), map()) -> map().
+-spec subscribe_extra_subjects(nats:conn(), map()) -> {map(), boolean()}.
 subscribe_extra_subjects(Conn, #{extra_subscriptions := Extra} = State) ->
     NewExtra = maps:fold(
         fun(Key, Sub, Acc) ->
@@ -317,7 +423,8 @@ subscribe_extra_subjects(Conn, #{extra_subscriptions := Extra} = State) ->
         Extra,
         Extra
     ),
-    State#{extra_subscriptions => NewExtra}.
+    Done = lists:all(fun(#{sid := Sid}) -> Sid =/= undefined end, maps:values(NewExtra)),
+    {State#{extra_subscriptions => NewExtra}, Done}.
 
 -spec subscribe_recorded_extra_subject(nats:conn(), term(), map(), map()) -> map().
 subscribe_recorded_extra_subject(_Conn, _Key, #{sid := Sid}, Acc) when Sid =/= undefined ->
@@ -325,7 +432,7 @@ subscribe_recorded_extra_subject(_Conn, _Key, #{sid := Sid}, Acc) when Sid =/= u
 subscribe_recorded_extra_subject(
     Conn, Key, #{subject := Subject, queue_group := QueueGroup} = Sub, Acc
 ) ->
-    case nats:sub(Conn, Subject, subscription_opts(QueueGroup)) of
+    case gateway_nats_pool_conn:guarded_sub(Conn, Subject, subscription_opts(QueueGroup)) of
         {ok, Sid} ->
             notify_resubscribed(Subject),
             Acc#{Key => Sub#{sid => Sid}};
@@ -452,17 +559,20 @@ do_disable_rpc(#{conn := Conn, sub := Sids} = State) when
     [ignore_unsub(Conn, Sid) || Sid <- Sids],
     ignore_pool_disable_subscription(),
     logger:info("Gateway NATS RPC unsubscribed", #{subscription_count => length(Sids)}),
-    State#{sub => undefined, rpc_enabled => false};
+    cancel_subscription_timer(State),
+    publish_status(State#{sub => undefined, rpc_subs => #{}, rpc_enabled => false, subscribe_timer => undefined});
 do_disable_rpc(#{conn := Conn, sub := Sid} = State) when
     Conn =/= undefined, Sid =/= undefined
 ->
     ignore_unsub(Conn, Sid),
     ignore_pool_disable_subscription(),
     logger:info("Gateway NATS RPC unsubscribed"),
-    State#{sub => undefined, rpc_enabled => false};
+    cancel_subscription_timer(State),
+    publish_status(State#{sub => undefined, rpc_subs => #{}, rpc_enabled => false, subscribe_timer => undefined});
 do_disable_rpc(State) ->
     ignore_pool_disable_subscription(),
-    State#{rpc_enabled => false}.
+    cancel_subscription_timer(State),
+    publish_status(State#{rpc_enabled => false, rpc_subs => #{}, subscribe_timer => undefined}).
 
 -spec conn_from_term(term()) -> nats:conn().
 conn_from_term(Conn) when is_pid(Conn) ->

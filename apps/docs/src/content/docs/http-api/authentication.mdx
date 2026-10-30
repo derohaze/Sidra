@@ -48,7 +48,7 @@ A newly issued session token and the account it belongs to. Password login witho
 | user_id | snowflake | The authenticated user ID |
 | user | [partial user](/http-api/users/#partial-user-object) object | The public representation of the authenticated account |
 
-<sup>1</sup> The token is the literal prefix `flx_` followed by exactly 36 base62 characters, and this response is the only way to read it
+<sup>1</sup> The token is the literal prefix `sidra_` followed by exactly 36 base62 characters, and this response is the only way to read it
 
 :::caution[A session token is returned once]
 A lost session token cannot be recovered through any operation. The account MUST authenticate again to obtain a new session.

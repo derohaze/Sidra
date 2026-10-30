@@ -166,7 +166,8 @@ function applyDocumentLocale(localeCode: LocaleCode): void {
 		return;
 	}
 	document.documentElement.lang = localeCode;
-	document.documentElement.dir = getLocaleDirection(localeCode);
+	document.documentElement.dir = 'ltr';
+	document.documentElement.dataset.localeDirection = getLocaleDirection(localeCode);
 }
 
 function activateLocale(localeCode: LocaleCode, messages: Messages): void {

@@ -43,6 +43,7 @@ import type {StatusType} from '@sidra/constants/src/StatusConstants';
 import {normalizeStatus, StatusTypes} from '@sidra/constants/src/StatusConstants';
 import {
 	DEFAULT_GUILD_FOLDER_ICON,
+	IncomingCallFlags,
 	type GuildFolderIcon,
 	type ProfilePrivacyLevel,
 	ProfilePrivacyLevels,
@@ -295,7 +296,7 @@ class UserSettingsState {
 	messageDisplayCompact: boolean = false;
 	developerMode: boolean = false;
 	friendSourceFlags: number = 0;
-	incomingCallFlags: number = 0;
+	incomingCallFlags: number = IncomingCallFlags.EVERYONE;
 	groupDmAddPermissionFlags: number = 0;
 	profilePrivacy: ProfilePrivacyLevel = ProfilePrivacyLevels.ALL_GUILDS;
 	defaultShareVoiceActivity: boolean = true;
@@ -445,7 +446,13 @@ class UserSettingsState {
 	}
 
 	isPrivacySetupPending(): boolean {
-		return this.hydrated && this.privacySetupVersion !== null && this.privacySetupVersion < PRIVACY_SETUP_VERSION;
+		const hasCommunityDmRestrictions = this.defaultGuildsRestricted || this.restrictedGuilds.length > 0;
+		return (
+			this.hydrated &&
+			this.privacySetupVersion !== null &&
+			this.privacySetupVersion < PRIVACY_SETUP_VERSION &&
+			hasCommunityDmRestrictions
+		);
 	}
 
 	getCustomStatus(): CustomStatus | null {

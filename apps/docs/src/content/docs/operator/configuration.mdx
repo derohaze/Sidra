@@ -191,7 +191,7 @@ Sidra builds its public endpoints from the scheme, the base domain, and the port
 | static_cdn | scheme, base domain, optional port. With `SIDRA_STATIC_CDN_DOMAIN` set it becomes `https://` and that domain, with no port |
 | admin | scheme, `SIDRA_ADMIN_DOMAIN`, optional public port |
 | marketing | scheme, base domain, optional port, `/marketing` |
-| invite | scheme, `SIDRA_INVITE_DOMAIN` or the base domain, optional port, `/invite` |
+| invite | scheme, `SIDRA_INVITE_DOMAIN` or the base domain, optional port |
 | gift | scheme, `SIDRA_GIFT_DOMAIN` or the base domain, optional port, `/gift` |
 
 Nothing in the stack reads `X-Forwarded-Proto` or `X-Forwarded-Host`. Every absolute URL comes from configuration, so set the scheme, the host, and the port by hand and keep them in sync with whatever terminates TLS.

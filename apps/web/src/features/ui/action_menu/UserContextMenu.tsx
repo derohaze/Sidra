@@ -28,7 +28,6 @@ import {
 	MarkChannelAsReadMenuItem,
 } from '@app/features/ui/action_menu/items/ChannelMenuItems';
 import {CopyUserIdMenuItem} from '@app/features/ui/action_menu/items/CopyMenuItems';
-import {StaffControlsMenuItem} from '@app/features/ui/action_menu/items/StaffControlsMenuItem';
 import {MuteDMMenuItem} from '@app/features/ui/action_menu/items/DMMenuItems';
 import {InviteToCommunityMenuItem} from '@app/features/ui/action_menu/items/InviteMenuItems';
 import {MentionUserMenuItem} from '@app/features/ui/action_menu/items/MentionUserMenuItem';
@@ -40,7 +39,7 @@ import {
 	UnblockUserMenuItem,
 } from '@app/features/ui/action_menu/items/RelationshipMenuItems';
 import {ReportMessageMenuItem} from '@app/features/ui/action_menu/items/ReportMessageMenuItem';
-import {shouldShowStaffUserControlsMenuItems} from '@app/features/ui/action_menu/items/StaffUserControlsMenuItems';
+import {ShareProfileMenuItem} from '@app/features/ui/action_menu/items/ShareProfileMenuItem';
 import {AddNoteMenuItem} from '@app/features/ui/action_menu/items/UserNoteMenuItems';
 import {UserProfileMenuItem} from '@app/features/ui/action_menu/items/UserProfileMenuItem';
 import {
@@ -135,18 +134,11 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = observer(
 			: true;
 		const canMention = channel !== null && canSendMessages;
 		const isCurrentUser = user.id === Authentication.currentUserId;
-		const currentUser = Users.currentUser;
 		const relationship = Relationships.getRelationship(user.id);
 		const relationshipType = relationship?.type;
 		const currentUserId = Authentication.currentUserId;
 		const isSystemUser = user.system;
 		const restrictUserActions = isSystemUser;
-		const canShowStaffUserControls = shouldShowStaffUserControlsMenuItems({
-			currentUser,
-			user,
-			isCurrentUser,
-			restrictUserActions,
-		});
 		const dmPartnerId = channel?.isDM()
 			? (channel.recipientIds.find((id) => id !== currentUserId) ?? channel.recipientIds[0])
 			: null;
@@ -349,16 +341,6 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = observer(
 				)}
 			</MenuGroup>
 		);
-		const renderStaffControlsMenuGroup = (restricted: boolean) => {
-			if (restricted || !canShowStaffUserControls) {
-				return null;
-			}
-			return (
-				<MenuGroup data-flx="ui.action-menu.user-context-menu.render-staff-controls-menu-group.menu-group">
-					<StaffControlsMenuItem user={user} />
-				</MenuGroup>
-			);
-		};
 		const renderDmSelfMenu = (restricted: boolean) => {
 			if (!channel) return renderDefaultMenu(restricted);
 			return (
@@ -384,6 +366,7 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = observer(
 							onClose={onClose}
 							data-flx="ui.action-menu.user-context-menu.render-dm-self-menu.user-profile-menu-item"
 						/>
+						<ShareProfileMenuItem user={user} onClose={onClose} />
 						{!privateCallContext && (
 							<MenuItem
 								icon={<CloseDMIcon data-flx="ui.action-menu.user-context-menu.render-dm-self-menu.close-dm-icon" />}
@@ -434,6 +417,9 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = observer(
 							onClose={onClose}
 							data-flx="ui.action-menu.user-context-menu.render-dm-other-menu.user-profile-menu-item"
 						/>
+						{!restricted && (
+							<ShareProfileMenuItem user={user} onClose={onClose} />
+						)}
 						{showCallItems && channelId && !privateCallContext && (
 							<RingUserMenuItem
 								userId={user.id}
@@ -521,7 +507,6 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = observer(
 						</MenuGroup>
 					)}
 					{renderPrivateCallDisplayGroup()}
-					{renderStaffControlsMenuGroup(restricted)}
 					{renderAdvancedMenuGroup(privateCallContext !== undefined)}
 				</>
 			);
@@ -552,6 +537,7 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = observer(
 							onClose={onClose}
 							data-flx="ui.action-menu.user-context-menu.render-default-menu.user-profile-menu-item"
 						/>
+						<ShareProfileMenuItem user={user} onClose={onClose} />
 						{isGroupDM && isCurrentUser && !privateCallContext && (
 							<MenuItem
 								icon={
@@ -684,7 +670,6 @@ export const UserContextMenu: React.FC<UserContextMenuProps> = observer(
 						)}
 					</MenuGroup>
 					{renderReportActions(restricted)}
-					{renderStaffControlsMenuGroup(restricted)}
 					{renderAdvancedMenuGroup()}
 				</>
 			);

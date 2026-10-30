@@ -51,6 +51,10 @@ class ProfileFrameStore {
 		return value;
 	}
 
+	getCachedChoice(userId: string): ProfileFrameChoice | null | undefined {
+		return this.choices.get(userId);
+	}
+
 	/** Queue a lookup (no observable state changes here, so it may run inside a render/reaction). */
 	request(userId: string): void {
 		if (!userId || this.pending.has(userId) || this.inFlight.has(userId)) return;

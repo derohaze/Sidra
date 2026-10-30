@@ -49,6 +49,13 @@
 			import upstream livekit:7880
 		}
 
+		handle /cosmetics/* {
+			import upstream api:8080
+		}
+
+		@sidraInternal path /sidra/internal/*
+		respond @sidraInternal "Not Found" 404
+
 		# Sidra sidecar (services/profile/service): profile effects and other Sidra-only per-user state.
 		handle_path /sidra/* {
 			import upstream sidra-svc:3000

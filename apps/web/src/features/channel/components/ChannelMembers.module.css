@@ -30,6 +30,10 @@
 	white-space: nowrap;
 }
 
+.groupHeaderRoleIcon {
+	margin-inline-end: 0.25rem;
+}
+
 .groupHeaderSeparator {
 	flex-shrink: 0;
 }

@@ -41138,3 +41138,13 @@ msgstr "Chỉnh sửa hồ sơ của bạn"
 #: src/features/auth/hooks/useVerifyEmailAction.tsx
 msgid "Resend verification email"
 msgstr "Gửi lại email xác minh"
+
+#. Label of the role icon field in the community role editor.
+#: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleEditor.tsx
+msgid "Role icon"
+msgstr "Biểu tượng vai trò"
+
+#. Button in the role icon field that opens the emoji picker. Keep it short.
+#: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleIconField.tsx
+msgid "Choose emoji"
+msgstr "Chọn biểu tượng cảm xúc"

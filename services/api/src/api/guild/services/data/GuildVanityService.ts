@@ -15,6 +15,7 @@ import {serializeGuildForAudit} from '@app/api/utils/AuditSerializationUtils';
 import {AuditLogActionType} from '@sidra/constants/src/AuditLogActionType';
 import {InviteTypes, Permissions} from '@sidra/constants/src/ChannelConstants';
 import {GuildFeatures} from '@sidra/constants/src/GuildConstants';
+import {isReservedDirectInviteSegment} from '@sidra/constants/src/InviteConstants';
 import {ValidationErrorCodes} from '@sidra/constants/src/ValidationErrorCodes';
 import {InputValidationError} from '@sidra/errors/src/domains/core/InputValidationError';
 import {UnknownGuildError} from '@sidra/errors/src/domains/guild/UnknownGuildError';
@@ -71,6 +72,9 @@ export class GuildVanityService {
 		}
 		if (code != null && guild.vanityUrlCode === code) {
 			return {code};
+		}
+		if (code != null && isReservedDirectInviteSegment(code)) {
+			throw InputValidationError.fromCode('code', ValidationErrorCodes.VANITY_URL_CODE_ALREADY_TAKEN);
 		}
 		if (code == null) {
 			if (guild.vanityUrlCode != null) {

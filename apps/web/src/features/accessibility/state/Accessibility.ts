@@ -751,7 +751,7 @@ class Accessibility {
 	screenReaderAnnounceNewMessages = false;
 	showFadedUnreadOnMutedChannels = false;
 	showContextMenuShortcuts = false;
-	confirmBeforeStartingCalls = true;
+	confirmBeforeStartingCalls = false;
 	confirmBeforeJoiningVoiceChannels = false;
 	hdrDisplayMode = HdrDisplayMode.FULL;
 	preserveEditDraft = false;

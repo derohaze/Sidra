@@ -36,7 +36,7 @@ const INSTANCE_CONFIG_KEYS: Record<string, string[]> = {
   sso: [
     "enabled", "enforced", "display_name", "button_label", "groups_claim", "group_role_mappings", "issuer",
     "authorization_url", "token_url", "userinfo_url", "jwks_url", "client_id", "client_secret", "scope",
-    "allowed_domains", "auto_provision",
+    "allowed_domains", "auto_provision", "username_from_provider",
   ],
   app_public: ["branding", "setup", "legal", "registration"],
   "app_public.branding": [

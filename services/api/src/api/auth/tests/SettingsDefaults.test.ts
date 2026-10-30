@@ -11,6 +11,7 @@ import {
 } from '@app/api/auth/tests/AuthTestUtils';
 import {createBuilder} from '@app/api/test/TestRequestBuilder';
 import type {ApiTestHarness} from '@app/api/test/ApiTestHarness';
+import {IncomingCallFlags} from '@sidra/constants/src/UserConstants';
 import {afterAll, beforeAll, beforeEach, describe, expect, it} from 'vitest';
 
 describe('User settings defaults', () => {
@@ -24,8 +25,7 @@ describe('User settings defaults', () => {
 	afterAll(async () => {
 		await harness?.shutdown();
 	});
-	it('defaults incoming calls to friends-only (adult and minor)', async () => {
-		const incomingCallFriendsOnly = 8;
+	it('defaults incoming calls to everyone (adult and minor)', async () => {
 		const adult = await createTestAccount(harness, {dateOfBirth: '2000-01-01'});
 		const adultSettings = await fetchSettings(harness, adult.token);
 		expect(adultSettings.response.status).toBe(200);
@@ -35,7 +35,7 @@ describe('User settings defaults', () => {
 					incoming_call_flags: number;
 				}
 			).incoming_call_flags,
-		).toBe(incomingCallFriendsOnly);
+		).toBe(IncomingCallFlags.EVERYONE);
 		const minorReg = await registerUser(harness, {
 			email: createUniqueEmail(),
 			username: createUniqueUsername(),
@@ -52,7 +52,7 @@ describe('User settings defaults', () => {
 					incoming_call_flags: number;
 				}
 			).incoming_call_flags,
-		).toBe(incomingCallFriendsOnly);
+		).toBe(IncomingCallFlags.EVERYONE);
 	});
 
 	it('preserves member settings when signing in', async () => {

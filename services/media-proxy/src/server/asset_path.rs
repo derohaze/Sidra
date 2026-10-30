@@ -30,6 +30,7 @@ pub(in crate::server) fn parse_standard_asset_path(path: &str) -> Option<ParsedA
         "banners" => AssetKind::Banner,
         "splashes" => AssetKind::Splash,
         "embed-splashes" => AssetKind::EmbedSplash,
+        "role-icons" => AssetKind::RoleIcon,
         _ => return None,
     };
     if !valid_asset_owner_key(prefix, owner_key) {
@@ -266,6 +267,15 @@ mod tests {
             &HashMap::from([("animated".to_owned(), "false".to_owned())]),
             &parsed.hash
         ));
+    }
+
+    #[test]
+    fn role_icon_paths_map_to_the_role_icon_kind() {
+        let parsed = parse_standard_asset_path("/role-icons/123456789012345678/a1b2c3d4.webp")
+            .expect("role icon path");
+        assert_eq!(AssetKind::RoleIcon, parsed.kind);
+        assert_eq!("role-icons/123456789012345678/a1b2c3d4", parsed.storage_key);
+        assert_eq!(AssetExtension::Webp, parsed.original_ext);
     }
 
     #[test]

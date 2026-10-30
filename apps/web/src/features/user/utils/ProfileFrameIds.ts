@@ -8,21 +8,10 @@ export const PROFILE_FRAME_IDS = [
 	'eclipse',
 	'rose_filigree',
 	'kitty_ears',
-	'seraph',
-	'moonwing',
-	'halo_light',
-	'feather_fall',
-	'stardust_veil',
 ] as const;
 
 export type ProfileFrameId = (typeof PROFILE_FRAME_IDS)[number];
-export const PREMIUM_PROFILE_FRAME_IDS: ReadonlySet<ProfileFrameId> = new Set<ProfileFrameId>([
-	'seraph',
-	'moonwing',
-	'halo_light',
-	'feather_fall',
-	'stardust_veil',
-]);
+export const PREMIUM_PROFILE_FRAME_IDS: ReadonlySet<ProfileFrameId> = new Set<ProfileFrameId>();
 
 export function isPremiumProfileFrame(id: string): boolean {
 	return (PREMIUM_PROFILE_FRAME_IDS as ReadonlySet<string>).has(id);

@@ -19,7 +19,7 @@ import { useAdminApi } from "@/lib/use-admin-api";
 import { isRecord } from "@/lib/format";
 
 const PAGE_SIZE = 25;
-type SearchMode = "q" | "email" | "last_active_ip";
+type SearchMode = "q" | "user_id" | "email" | "last_active_ip";
 
 function recordsFrom(data: unknown): AdminRecord[] {
   if (!isRecord(data) || !Array.isArray(data.users)) return [];
@@ -76,7 +76,7 @@ export function UsersDirectory() {
   }
 
   const searchPlaceholder =
-    mode === "email" ? "Exact email address" : mode === "last_active_ip" ? "Exact IP address" : "Username, display name, or user ID";
+    mode === "user_id" ? "Exact user ID" : mode === "email" ? "Exact email address" : mode === "last_active_ip" ? "Exact IP address" : "Username or display name";
 
   return (
     <div className="mx-auto w-full max-w-[1560px] space-y-4">
@@ -92,7 +92,7 @@ export function UsersDirectory() {
       />
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label="Matching accounts" value={total.toLocaleString()} hint={applied.query ? `Search by ${applied.mode === "q" ? "name or ID" : applied.mode === "email" ? "email" : "IP address"}` : "All indexed accounts"} icon={Users} />
+        <StatCard label="Matching accounts" value={total.toLocaleString()} hint={applied.query ? `Search by ${applied.mode === "q" ? "name or display name" : applied.mode === "user_id" ? "exact user ID" : applied.mode === "email" ? "email" : "IP address"}` : "All indexed accounts"} icon={Users} />
         <StatCard label="Visible on this page" value={records.length} hint={`Showing ${firstResult.toLocaleString()}–${lastResult.toLocaleString()}`} icon={Activity} tone="sky" />
         <StatCard label="Page" value={`${page + 1} / ${pages}`} hint={`${PAGE_SIZE} accounts per page`} icon={Search} tone="violet" />
       </div>
@@ -110,6 +110,7 @@ export function UsersDirectory() {
               onChange={(event) => setMode(event.target.value as SearchMode)}
             >
               <option value="q">Name or user ID</option>
+              <option value="user_id">Exact user ID</option>
               <option value="email">Email address</option>
               <option value="last_active_ip">Last active IP</option>
             </SelectInput>

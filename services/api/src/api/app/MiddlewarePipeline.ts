@@ -6,6 +6,7 @@ import {ClientFeaturesMiddleware} from '@app/api/middleware/ClientFeaturesMiddle
 import {ConcurrencyLimitMiddleware} from '@app/api/middleware/ConcurrencyLimitMiddleware';
 import ContentFilterMiddleware from '@app/api/middleware/ContentFilterMiddleware';
 import {GuildAvailabilityMiddleware} from '@app/api/middleware/GuildAvailabilityMiddleware';
+import {FileSizeTooLargeError} from '@sidra/errors/src/domains/core/FileSizeTooLargeError';
 import {IpBanMiddleware} from '@app/api/middleware/IpBanMiddleware';
 import {LocaleMiddleware} from '@app/api/middleware/LocaleMiddleware';
 import {RequestCacheMiddleware} from '@app/api/middleware/RequestCacheMiddleware';
@@ -19,6 +20,7 @@ import {PeerAddressMiddleware} from '@app/api/utils/RequestClientIp';
 import {Headers as HttpHeaders} from '@sidra/constants/src/Headers';
 import {InvalidApiOriginError} from '@sidra/errors/src/domains/core/InvalidApiOriginError';
 import {cors} from '@sidra/hono/src/middleware/Cors';
+import {bodyLimit} from 'hono/body-limit';
 import {applyMiddlewareStack} from '@sidra/hono/src/middleware/MiddlewareStack';
 import {createInfoRequestLogger, requestLogger} from '@sidra/hono/src/middleware/RequestLogger';
 import {resolveClientIpHeaderName} from '@sidra/ip_utils/src/ClientIp';
@@ -32,6 +34,8 @@ interface MiddlewarePipelineOptions {
 	clientIpHeaderName?: string;
 	maxInflightRequests: number;
 }
+
+const ROLE_ICON_REQUEST_MAX_BODY_BYTES = 360 * 1024;
 
 export function configureMiddleware(routes: HonoApp, options: MiddlewarePipelineOptions): void {
 	const {logger, nodeEnv, corsOrigins, trustClientIpHeader, clientIpHeaderName, maxInflightRequests} = options;
@@ -114,6 +118,24 @@ export function configureMiddleware(routes: HonoApp, options: MiddlewarePipeline
 	routes.use(ActivityContextMiddleware);
 	routes.use(ServiceMiddleware);
 	routes.use(UserMiddleware);
+	routes.use(
+		'/guilds/:guild_id/roles',
+		bodyLimit({
+			maxSize: ROLE_ICON_REQUEST_MAX_BODY_BYTES,
+			onError: () => {
+				throw new FileSizeTooLargeError(ROLE_ICON_REQUEST_MAX_BODY_BYTES);
+			},
+		}),
+	);
+	routes.use(
+		'/guilds/:guild_id/roles/:role_id',
+		bodyLimit({
+			maxSize: ROLE_ICON_REQUEST_MAX_BODY_BYTES,
+			onError: () => {
+				throw new FileSizeTooLargeError(ROLE_ICON_REQUEST_MAX_BODY_BYTES);
+			},
+		}),
+	);
 	routes.use(ContentFilterMiddleware);
 	routes.use(GuildAvailabilityMiddleware);
 	routes.use(LocaleMiddleware);

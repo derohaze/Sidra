@@ -15,6 +15,7 @@ import {
 import {isClientBooting} from '@app/features/app/state/ClientReadiness';
 import Initialization from '@app/features/app/state/Initialization';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
+import {isDirectInvitePathname} from '@app/features/invite/utils/InvitePathUtils';
 import {isHandoffRequest} from '@app/features/auth/flow/auth_login_core/useDesktopHandoffFlow';
 import Accounts from '@app/features/auth/state/Accounts';
 import Authentication from '@app/features/auth/state/Authentication';
@@ -78,6 +79,7 @@ export const RootComponent: React.FC<{children?: React.ReactNode}> = observer(({
 			pathname.startsWith(Routes.AGE_VERIFICATION_CALLBACK) ||
 			pathname.startsWith(Routes.CONNECTION_CALLBACK) ||
 			pathname === '/__notfound' ||
+			isDirectInvitePathname(pathname) ||
 			pathname.startsWith('/invite/') ||
 			pathname.startsWith('/gift/') ||
 			pathname.startsWith('/theme/')

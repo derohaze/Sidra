@@ -60,6 +60,15 @@ describe('Admin Search Endpoints without a search backend', () => {
 			.expect(HTTP_STATUS.FORBIDDEN, 'FEATURE_TEMPORARILY_DISABLED')
 			.execute();
 	});
+	test('GET /admin/users with an exact user_id bypasses the search index', async () => {
+		const admin = await createTestAccount(harness);
+		await setUserACLs(harness, admin, ['admin:authenticate', 'user:lookup']);
+		const target = await createTestAccount(harness);
+		await createBuilder(harness, `${admin.token}`)
+			.get(`/admin/users?user_id=${target.userId}`)
+			.expect(HTTP_STATUS.OK)
+			.execute();
+	});
 	test('GET /admin/reports answers 403 FEATURE_TEMPORARILY_DISABLED on the status branch', async () => {
 		const admin = await createTestAccount(harness);
 		await setUserACLs(harness, admin, ['admin:authenticate', 'report:view']);

@@ -418,6 +418,10 @@ pub fn task_table() -> Result<BTreeMap<&'static str, DevTask>> {
                 Some(public_url.clone()),
             ),
             (
+                "SIDRA_PROFILE_SERVICE_URL".to_owned(),
+                Some(format!("http://{LOOPBACK_HOST}:{SIDRA_SERVICE_PORT}")),
+            ),
+            (
                 "SIDRA_S3_FORCE_PATH_STYLE".to_owned(),
                 Some(
                     std::env::var("SIDRA_S3_FORCE_PATH_STYLE")

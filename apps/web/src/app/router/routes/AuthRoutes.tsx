@@ -217,6 +217,14 @@ const inviteRoutes = createShortLinkAuthRoutes({
 	loginPage: InviteLoginPage,
 	handlers: inviteRouteEnterHandlers,
 });
+const directInviteRoutes = createShortLinkAuthRoutes({
+	id: 'directInvite',
+	dataFlxPrefix: 'app.router.auth-routes.direct-invite',
+	paths: {register: Routes.DIRECT_INVITE_REGISTER, login: Routes.DIRECT_INVITE_LOGIN},
+	registerPage: InviteRegisterPage,
+	loginPage: InviteLoginPage,
+	handlers: inviteRouteEnterHandlers,
+});
 const giftRoutes = createShortLinkAuthRoutes({
 	id: 'gift',
 	dataFlxPrefix: 'app.router.auth-routes.gift',
@@ -296,6 +304,7 @@ export const authRouteTree = authLayoutRoute.addChildren([
 	inviteBaseRoute,
 	giftBaseRoute,
 	themeBaseRoute,
+	...directInviteRoutes,
 	...inviteRoutes,
 	...giftRoutes,
 	themeRegisterRoute,

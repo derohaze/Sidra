@@ -43,4 +43,11 @@ describe('VanityURLCodeType', () => {
 			error: {issues: [{message: ValidationErrorCodes.VANITY_URL_INVALID_CHARACTERS}]},
 		});
 	});
+
+	it.each(['login', 'channels', 'passkey-bridge'])('reserves root route %j for the app', (input) => {
+		expect(VanityURLCodeType.safeParse(input)).toMatchObject({
+			success: false,
+			error: {issues: [{message: ValidationErrorCodes.VANITY_URL_CODE_ALREADY_TAKEN}]},
+		});
+	});
 });

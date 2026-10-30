@@ -41138,3 +41138,13 @@ msgstr "編輯你的個人檔案"
 #: src/features/auth/hooks/useVerifyEmailAction.tsx
 msgid "Resend verification email"
 msgstr "重新傳送驗證電子郵件"
+
+#. Label of the role icon field in the community role editor.
+#: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleEditor.tsx
+msgid "Role icon"
+msgstr "身分組圖示"
+
+#. Button in the role icon field that opens the emoji picker. Keep it short.
+#: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleIconField.tsx
+msgid "Choose emoji"
+msgstr "選擇表情符號"

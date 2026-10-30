@@ -44,7 +44,7 @@ func TestAutoUpgradeCrontabUpdatePreservesOtherDeployments(t *testing.T) {
 }
 
 func TestAutoUpgradeCronEntryBacksUpBeforeUpgrade(t *testing.T) {
-	deployment := deploy.Deployment{Dir: "/srv/sidra", ProjectName: "sidra-one"}
+	deployment := deploy.Deployment{Dir: "/srv/sidra", ProjectName: "sidra-one", Runtime: deploy.Runtime{Name: "podman"}, Overlays: []string{"/srv/sidra/compose.proxy.yml", "/srv/sidra/compose.monitoring.yml"}}
 	entry, _, err := autoUpgradeCronEntry(deployment, "/usr/local/bin/sidractl", 245)
 	if err != nil {
 		t.Fatal(err)
@@ -56,6 +56,11 @@ func TestAutoUpgradeCronEntryBacksUpBeforeUpgrade(t *testing.T) {
 	}
 	if !strings.Contains(entry, "--project-name 'sidra-one'") {
 		t.Fatalf("project selection missing from schedule: %q", entry)
+	}
+	for _, expected := range []string{"--runtime 'podman'", "--overlay '/srv/sidra/compose.proxy.yml'", "--overlay '/srv/sidra/compose.monitoring.yml'"} {
+		if !strings.Contains(entry, expected) {
+			t.Fatalf("deployment option %q missing from schedule: %q", expected, entry)
+		}
 	}
 	if !strings.Contains(entry, "auto-upgrade.log") || !strings.Contains(entry, "SIDRA_AUTO_UPGRADE_EXIT") {
 		t.Fatalf("schedule does not record logs and failure status: %q", entry)

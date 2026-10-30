@@ -43,6 +43,7 @@ export interface VoiceParticipantTileStreamAudioSignals {
 
 export interface VoiceParticipantTileControlPillSignals {
 	isFocusedPlaceholderTile: boolean;
+	showParticipantMetadata: boolean;
 	showStreamAudioControls: boolean;
 	showSpectatorPill: boolean;
 	showGroupHiddenPill: boolean;
@@ -173,6 +174,7 @@ export function shouldShowTileStreamAudioControls(signals: VoiceParticipantTileS
 }
 
 export function shouldShowTileControlPill(signals: VoiceParticipantTileControlPillSignals): boolean {
+	if (!signals.showParticipantMetadata) return false;
 	if (signals.isFocusedPlaceholderTile) return false;
 	return (
 		signals.showStreamAudioControls ||

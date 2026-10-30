@@ -94,6 +94,10 @@ export class StripeGiftService {
 					Logger.debug({userId, giftCode: code}, 'Gift code was already redeemed by this user');
 					return;
 				}
+				if (giftCode.redemptionStatus === null && giftCode.redeemedAt !== null) {
+					Logger.debug({userId, giftCode: code}, 'Legacy gift code was already redeemed by this user');
+					return;
+				}
 				if (giftCode.redemptionStatus !== 'pending') {
 					throw new StripeGiftRedemptionInProgressError();
 				}
@@ -176,10 +180,23 @@ export class StripeGiftService {
 			await this.premiumService.recordGiftTrialExtension(user.id, stackedGift.subscription);
 			return;
 		}
+		const pendingReservations = await this.userRepository.findGiftCodesByRedeemer(user.id);
+		const reservedUntil = pendingReservations
+			.filter(
+				(reservation) =>
+					reservation.redemptionStatus === 'pending' &&
+					reservation.redemptionMode === 'premium_until' &&
+					reservation.redemptionPremiumTargetUntil !== null,
+			)
+			.reduce<Date | null>((latest, reservation) => {
+				const target = reservation.redemptionPremiumTargetUntil!;
+				return !latest || target > latest ? target : latest;
+			}, null);
 		const targetUntil = this.premiumService.calculateGiftExtensionTarget(
 			user,
 			giftCode.durationType,
 			giftCode.durationQuantity,
+			reservedUntil,
 		);
 		if (!targetUntil) {
 			throw new StripeError('Subscription gift duration did not produce a premium target');

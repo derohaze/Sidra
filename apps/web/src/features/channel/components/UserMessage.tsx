@@ -27,6 +27,7 @@ import * as MessageCommands from '@app/features/messaging/commands/MessageComman
 import {SafeMarkdown} from '@app/features/messaging/components/markdown';
 import {parse} from '@app/features/messaging/components/markdown/renderers';
 import {MarkdownContext} from '@app/features/messaging/components/markdown/renderers/RendererTypes';
+import {ProfileShareCard} from '@app/features/messaging/components/ProfileShareCard';
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
 import MessageEdit from '@app/features/messaging/state/MessageEdit';
 import {hasStyleableMessageText} from '@app/features/messaging/utils/FailedMessageDisplayUtils';
@@ -38,6 +39,7 @@ import {
 } from '@app/features/messaging/utils/MessageEditContentUtils';
 import {retryFailedMessage} from '@app/features/messaging/utils/MessageRetryUtils';
 import {NodeType} from '@app/features/messaging/utils/markdown/parser/Enums';
+import {parseProfileShareContent} from '@app/features/messaging/utils/ProfileShareUtils';
 import {SpoilerSyncProvider} from '@app/features/messaging/utils/SpoilerUtils';
 import {compactMarkdownProps} from '@app/features/theme/layout/MessageLayoutAttributes';
 import markupStyles from '@app/features/theme/styles/Markup.module.css';
@@ -116,6 +118,10 @@ export const UserMessage = observer(() => {
 		onHeadingActivate,
 	} = useMessageViewContext();
 	const isEditing = MessageEdit.isEditing(message.channelId, message.id);
+	const profileShare = useMemo(
+		() => (message.isCrosspostSourceDeleted ? null : parseProfileShareContent(message.content)),
+		[message.content, message.isCrosspostSourceDeleted],
+	);
 	const userAuthor = Users.getUser(message.author.id);
 	const author = message.webhookId != null ? message.author : (userAuthor ?? message.author);
 	const formattedDate = DateUtils.getRelativeDateString(message.timestamp, i18n);
@@ -171,6 +177,7 @@ export const UserMessage = observer(() => {
 		message.embeds.every(isMediaOnlyEmbed) &&
 		astNodes.length === 1 &&
 		astNodes[0].type === NodeType.Link &&
+		!profileShare &&
 		!message.suppressEmbeds;
 	const hasStyleableTextContent = useMemo(() => hasStyleableMessageText(astNodes), [astNodes]);
 	const guild = Guilds.getGuild(channel.guildId ?? '');
@@ -313,10 +320,11 @@ export const UserMessage = observer(() => {
 				{...messageContentCopyBlockProps(contentCopyText)}
 			>
 				<SafeMarkdown
-					content={getDisplayedContent(message, i18n)}
+					content={profileShare?.snapshot ? profileShare.message : getDisplayedContent(message, i18n)}
 					options={markdownOptions}
 					data-flx="channel.user-message.render-message-content.safe-markdown"
 				/>
+				{profileShare?.snapshot && <ProfileShareCard snapshot={profileShare.snapshot} />}
 				{(message.editedTimestamp || message.isEditing) &&
 					(message.isEditing ? (
 						<span className={styles.editedLabel} data-flx="channel.user-message.render-message-content.edited-label">
@@ -351,6 +359,7 @@ export const UserMessage = observer(() => {
 		message.channelId,
 		message.editedTimestamp,
 		message.isEditing,
+		profileShare,
 		channel,
 		cancelEditing,
 		onSubmit,
@@ -600,7 +609,7 @@ export const UserMessage = observer(() => {
 								{showMetadata && compactAuthorPrefix}
 								{!shouldHideContent && (
 									<SafeMarkdown
-										content={getDisplayedContent(message, i18n)}
+									content={profileShare?.snapshot ? profileShare.message : getDisplayedContent(message, i18n)}
 										options={markdownOptions}
 										data-flx="channel.user-message.safe-markdown--2"
 									/>
@@ -628,6 +637,7 @@ export const UserMessage = observer(() => {
 					}
 				</CompactMessageLayout>
 				<div className={styles.container} data-flx="channel.user-message.container--2">
+					{profileShare?.snapshot && !isEditing && <ProfileShareCard snapshot={profileShare.snapshot} />}
 					<MessageAttachments data-flx="channel.user-message.message-attachments--2" />
 					{!previewContext && (
 						<CrosspostPublishNudge

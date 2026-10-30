@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {Routes} from '@app/app/Routes';
+import {isDirectInvitePathname} from '@app/features/invite/utils/InvitePathUtils';
 import {UserSettingsModal} from '@app/features/app/components/dialogs/LoadableSettingsModals';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import Authentication from '@app/features/auth/state/Authentication';
@@ -78,6 +79,7 @@ function normalizeAppRoutePath(rawUrl: string): string | null {
 function isRoutableDeepLinkPath(path: string): boolean {
 	return (
 		path === Routes.ME ||
+		isDirectInvitePathname(path) ||
 		path.startsWith('/channels/') ||
 		path.startsWith('/invite/') ||
 		path.startsWith('/gift/') ||

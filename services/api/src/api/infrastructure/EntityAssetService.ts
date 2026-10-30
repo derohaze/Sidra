@@ -12,15 +12,15 @@ import {stripNonJpegImageMetadata} from '@app/api/infrastructure/StorageObjectHe
 import {Logger} from '@app/api/Logger';
 import type {LimitConfigService} from '@app/api/limits/LimitConfigService';
 import {awaitAll} from '@app/api/utils/ConcurrencyUtils';
-import type {AssetKind} from '@sidra/constants/src/AssetFormatPolicy';
+import {getPolicy, type AssetKind} from '@sidra/constants/src/AssetFormatPolicy';
 import {AVATAR_MAX_SIZE} from '@sidra/constants/src/LimitConstants';
 import {ValidationErrorCodes} from '@sidra/constants/src/ValidationErrorCodes';
 import {InputValidationError} from '@sidra/errors/src/domains/core/InputValidationError';
 import {ms} from 'itty-time';
 import sharp from 'sharp';
 
-type AssetType = 'avatar' | 'banner' | 'icon' | 'splash' | 'embed_splash' | 'branding';
-type EntityType = 'user' | 'guild' | 'guild_member' | 'instance';
+type AssetType = 'avatar' | 'banner' | 'icon' | 'splash' | 'embed_splash' | 'branding' | 'role_icon';
+type EntityType = 'user' | 'guild' | 'guild_member' | 'instance' | 'role';
 
 const ASSET_TYPE_TO_PREFIX: Record<AssetType, string> = {
 	avatar: 'avatars',
@@ -29,6 +29,7 @@ const ASSET_TYPE_TO_PREFIX: Record<AssetType, string> = {
 	splash: 'splashes',
 	embed_splash: 'embed-splashes',
 	branding: 'branding',
+	role_icon: 'role-icons',
 };
 
 function normalizeContentType(contentType: string | null | undefined): string {
@@ -92,6 +93,8 @@ export class EntityAssetService {
 				return 'embed_splash';
 			case 'branding':
 				return 'guild_icon';
+			case 'role_icon':
+				return 'role_icon';
 		}
 	}
 
@@ -276,8 +279,19 @@ export class EntityAssetService {
 			base64Image,
 			errorPath,
 			kind: this.mapAssetTypeToAssetKind(assetType),
-			maxSize: resolveAssetSizeLimit(this.limitConfigService, 'avatar_max_size', AVATAR_MAX_SIZE),
+			maxSize:
+				assetType === 'role_icon'
+					? getPolicy('role_icon').maxBytes
+					: resolveAssetSizeLimit(this.limitConfigService, 'avatar_max_size', AVATAR_MAX_SIZE),
 		});
+		if (assetType === 'role_icon') {
+			const {dims} = getPolicy('role_icon');
+			if (dims && (metadata.width == null || metadata.height == null ||
+				metadata.width < dims.min || metadata.width > dims.max ||
+				metadata.height < dims.min || metadata.height > dims.max)) {
+				throw InputValidationError.fromCode(errorPath, ValidationErrorCodes.INVALID_IMAGE_FORMAT);
+			}
+		}
 		const isAnimatedImage = metadata.animated ?? false;
 		const keepDimensions = !isSvgMetadata(metadata);
 		return {

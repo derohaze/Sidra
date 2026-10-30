@@ -8,8 +8,10 @@ import {
 	getProfileFrameDefinition,
 	getProfileFrameSpill,
 	profileFrameAssetUrl,
+	profileFrameVideoAssetUrl,
 } from '@app/features/user/components/profile_frames/registry';
 import {isProfileFrameId, type ProfileFrameId} from '@app/features/user/utils/ProfileFrameIds';
+import {sidraServiceBaseUrl} from '@app/features/user/utils/SidraService';
 import {clsx} from 'clsx';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
@@ -17,6 +19,7 @@ import {useId, useLayoutEffect, useRef, useState} from 'react';
 
 interface ProfileFrameProps {
 	frame: string | null | undefined;
+	loadCatalog?: boolean;
 	/** Draw a still frame (no twinkle/flicker), as under reduced motion. */
 	still?: boolean;
 	/**
@@ -72,7 +75,14 @@ function dynamicVideo(item: CosmeticCatalogItem | undefined) {
  * should not clip, or the top band can't rise above it). Measures the card and lays the artwork out in card widths, so
  * it fits any card size. Never takes pointer events.
  */
-export const ProfileFrame: React.FC<ProfileFrameProps> = observer(({frame, still = false, contain = false, reserveSpaceOn, className}) => {
+export const ProfileFrame: React.FC<ProfileFrameProps> = observer(({
+	frame,
+	loadCatalog = true,
+	still = false,
+	contain = false,
+	reserveSpaceOn,
+	className,
+}) => {
 	const rootRef = useRef<HTMLDivElement>(null);
 	const [size, setSize] = useState<Size | null>(null);
 	const idPrefix = `pfr${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -94,12 +104,17 @@ export const ProfileFrame: React.FC<ProfileFrameProps> = observer(({frame, still
 		return () => observer.disconnect();
 	}, [frame]);
 
-	const staticDefinition = frame && isProfileFrameId(frame) ? getProfileFrameDefinition(frame) : null;
-	const dynamicItem = frame && !staticDefinition ? CosmeticCatalogStore.getItem('avatar_frame', frame) : undefined;
-	const pieces = staticDefinition?.pieces ?? dynamicPieces(dynamicItem);
-	const video = staticDefinition?.video ?? dynamicVideo(dynamicItem);
-	const spillTop = frame && size ? getProfileFrameSpill(frame, size.width).top : 0;
-	const spillBottom = frame && size ? getProfileFrameSpill(frame, size.width).bottom : 0;
+	const catalogItem = frame
+		? loadCatalog
+			? CosmeticCatalogStore.getItem('avatar_frame', frame)
+			: CosmeticCatalogStore.getCachedItem('avatar_frame', frame)
+		: undefined;
+	const staticDefinition = frame && !catalogItem && isProfileFrameId(frame) ? getProfileFrameDefinition(frame) : null;
+	const dynamicItem = catalogItem;
+	const pieces = dynamicItem ? dynamicPieces(dynamicItem) : staticDefinition?.pieces ?? [];
+	const video = dynamicItem ? dynamicVideo(dynamicItem) : staticDefinition?.video ?? null;
+	const spillTop = frame && size ? getProfileFrameSpill(frame, size.width, loadCatalog).top : 0;
+	const spillBottom = frame && size ? getProfileFrameSpill(frame, size.width, loadCatalog).bottom : 0;
 	const reserveSelector = reserveSpaceOn?.selector;
 	const reserveInset = reserveSpaceOn?.inset ?? 0;
 	useLayoutEffect(() => {
@@ -118,13 +133,19 @@ export const ProfileFrame: React.FC<ProfileFrameProps> = observer(({frame, still
 		};
 	}, [reserveSelector, reserveInset, spillTop, spillBottom]);
 
-	if (!frame) return null;
+	if (
+		!frame ||
+		(loadCatalog
+			? CosmeticCatalogStore.isUnavailable('avatar_frame', frame)
+			: CosmeticCatalogStore.isUnavailableCached('avatar_frame', frame))
+	)
+		return null;
 	const ready = size != null && size.width > 0 && size.height > 0;
 	const Overlay = staticDefinition?.Overlay;
 	let shiftTop = 0;
 	let shiftBottom = 0;
 	if (ready && contain) {
-		const spill = getProfileFrameSpill(frame, size.width);
+		const spill = getProfileFrameSpill(frame, size.width, loadCatalog);
 		shiftTop = spill.top;
 		shiftBottom = -spill.bottom;
 	}
@@ -151,9 +172,9 @@ export const ProfileFrame: React.FC<ProfileFrameProps> = observer(({frame, still
 					position={video.position}
 					still={reducedMotion}
 					assets={dynamicItem ? {
-						poster: CosmeticCatalogStore.assetUrl(dynamicItem, 'poster'),
-						webm: CosmeticCatalogStore.assetUrl(dynamicItem, 'webm_loop'),
-						mp4: CosmeticCatalogStore.assetUrl(dynamicItem, 'mp4_loop'),
+						poster: CosmeticCatalogStore.assetUrl(dynamicItem, 'poster') ?? legacyVideoUrl(frame, dynamicItem, 'poster.webp'),
+						webm: CosmeticCatalogStore.assetUrl(dynamicItem, 'webm_loop') ?? legacyVideoUrl(frame, dynamicItem, 'loop.webm'),
+						mp4: CosmeticCatalogStore.assetUrl(dynamicItem, 'mp4_loop') ?? legacyVideoUrl(frame, dynamicItem, 'loop.mp4'),
 					} : undefined}
 				/>
 			)}
@@ -162,9 +183,9 @@ export const ProfileFrame: React.FC<ProfileFrameProps> = observer(({frame, still
 					const u = size.width;
 						const top =
 						piece.anchor === 'top' ? piece.y * u + shiftTop : size.height + piece.y * u + shiftBottom;
-						const source = dynamicItem
-							? CosmeticCatalogStore.assetUrl(dynamicItem, piece.role ?? piece.name)
-							: profileFrameAssetUrl(frame as ProfileFrameId, piece.name);
+						const source =
+							(dynamicItem && CosmeticCatalogStore.assetUrl(dynamicItem, piece.role ?? piece.name)) ||
+							legacyFrameUrl(frame, dynamicItem, piece.name);
 						if (!source) return null;
 					return (
 						<img
@@ -195,6 +216,19 @@ export const ProfileFrame: React.FC<ProfileFrameProps> = observer(({frame, still
 });
 
 ProfileFrame.displayName = 'ProfileFrame';
+
+function legacyFrameUrl(frame: string, item: CosmeticCatalogItem | undefined, piece: string): string | null {
+	if (item?.legacy_origin?.startsWith('frames/')) {
+		const id = item.legacy_origin.slice('frames/'.length);
+		return `${sidraServiceBaseUrl()}/frame-assets/${id}/${piece}.webp`;
+	}
+	return !item && isProfileFrameId(frame) ? profileFrameAssetUrl(frame, piece) : null;
+}
+
+function legacyVideoUrl(frame: string, item: CosmeticCatalogItem, asset: 'loop.webm' | 'loop.mp4' | 'poster.webp'): string | null {
+	const id = item.legacy_origin?.startsWith('effects/') ? item.legacy_origin.slice('effects/'.length) : isProfileFrameId(frame) ? frame : null;
+	return id ? profileFrameVideoAssetUrl(id, asset) : null;
+}
 
 export {getProfileFrameSpill} from '@app/features/user/components/profile_frames/registry';
 export const profileFrameModalRootClassName = styles.modalRootFramed;

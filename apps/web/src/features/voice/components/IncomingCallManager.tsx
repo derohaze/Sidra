@@ -23,7 +23,6 @@ import {
 import {useIncomingCallPortalRoot} from '@app/features/voice/components/IncomingCallPortal';
 import {IncomingCallUI} from '@app/features/voice/components/IncomingCallUI';
 import MediaEngine, {useMediaEngineVersion} from '@app/features/voice/engine/MediaEngineFacade';
-import CallInitiator from '@app/features/voice/state/CallInitiator';
 import CallState from '@app/features/voice/state/CallState';
 import MockIncomingCall from '@app/features/voice/state/MockIncomingCall';
 import {areOrderedStringArraysEqual} from '@app/features/voice/utils/StringArrayUtils';
@@ -129,8 +128,7 @@ export const IncomingCallManager: React.FC = observer(function IncomingCallManag
 		for (const call of calls) {
 			const isRingingForCurrentUser =
 				Boolean(currentUserId && CallState.isUserPendingRinging(call.channelId, currentUserId)) &&
-				!isInCurrentCall(call.channelId) &&
-				!CallInitiator.hasInitiated(call.channelId);
+				!isInCurrentCall(call.channelId);
 			if (isRingingForCurrentUser) {
 				hasRinging = true;
 			}
