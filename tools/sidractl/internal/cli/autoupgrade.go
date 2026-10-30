@@ -171,8 +171,14 @@ func autoUpgradeCronEntry(deployment deploy.Deployment, binary string, minute in
 	}
 	logPath := filepath.Join(deployment.Dir, ".sidractl", autoUpgradeLogName)
 	commandPrefix := shellQuote(binary) + " --dir " + shellQuote(deployment.Dir)
+	if deployment.Runtime.Name != "" {
+		commandPrefix += " --runtime " + shellQuote(deployment.Runtime.Name)
+	}
 	if deployment.ProjectName != "" {
 		commandPrefix += " --project-name " + shellQuote(deployment.ProjectName)
+	}
+	for _, overlay := range deployment.Overlays {
+		commandPrefix += " --overlay " + shellQuote(overlay)
 	}
 	command := commandPrefix + " backup --keep 7 --jobs 2 >> " + shellQuote(logPath) + " 2>&1 && " +
 		commandPrefix + " upgrade --yes >> " + shellQuote(logPath) + " 2>&1; result=$?; echo SIDRA_AUTO_UPGRADE_EXIT=$result >> " +

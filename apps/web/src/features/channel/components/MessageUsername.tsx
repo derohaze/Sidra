@@ -4,6 +4,7 @@ import {useContextMenuHoverState} from '@app/features/app/hooks/useContextMenuHo
 import {CrosspostCommunityPopout} from '@app/features/channel/components/CrosspostCommunityPopout';
 import {useMaybeMessageViewContext} from '@app/features/channel/components/MessageViewContext';
 import {PreloadableUserPopout} from '@app/features/channel/components/PreloadableUserPopout';
+import {RoleIcon} from '@app/features/guild/components/RoleIcon';
 import type {Guild} from '@app/features/guild/models/Guild';
 import {isKeyboardActivationKey} from '@app/features/input/utils/KeyboardUtils';
 import type {GuildMember} from '@app/features/member/models/GuildMember';
@@ -11,6 +12,7 @@ import type {Message} from '@app/features/messaging/models/MessagingMessage';
 import styles from '@app/features/theme/styles/Message.module.css';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import KeyboardMode from '@app/features/ui/state/KeyboardMode';
+import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import type {User} from '@app/features/user/models/User';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import {clsx} from 'clsx';
@@ -41,6 +43,7 @@ export const MessageUsername = observer(
 		const contextMenuOpen = useContextMenuHoverState(usernameRef);
 		const displayName = previewName || NicknameUtils.getNickname(user, guild?.id, message.channelId);
 		const color = previewColor || member?.getColorString();
+		const roleIcon = member?.getHighestRoleWithIcon();
 		const onPopoutToggle = useMaybeMessageViewContext()?.onPopoutToggle;
 		const handlePopoutOpen = useCallback(() => onPopoutToggle?.(true), [onPopoutToggle]);
 		const handlePopoutClose = useCallback(() => onPopoutToggle?.(false), [onPopoutToggle]);
@@ -65,6 +68,13 @@ export const MessageUsername = observer(
 					data-flx="channel.message-username.context-menu-underline.key-down"
 				>
 					{displayName}
+					{roleIcon && (
+						<Tooltip text={roleIcon.name}>
+							<span>
+								<RoleIcon role={roleIcon} sizePx={14} className={styles.messageUsernameRoleIcon} />
+							</span>
+						</Tooltip>
+					)}
 				</span>
 			</FocusRing>
 		);

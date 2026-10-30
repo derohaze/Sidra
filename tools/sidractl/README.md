@@ -61,6 +61,7 @@ sidractl [--dir DIR] [--runtime auto|docker|podman] [--project-name NAME] [--ove
 | `restore FILE --yes` | Runs `pg_restore --clean --if-exists` against the live database. Requires explicit confirmation. |
 | `search reindex [--api-url URL] [--no-wait]` | Rebuilds every search index through the Admin API. Set `SIDRA_ADMIN_API_KEY` to an admin API key with `GUILD_LOOKUP` permission. Uses HTTPS except for HTTP loopback URLs. |
 | `config validate` | Runs `compose config --quiet` and loads the deployment `.env`. |
+| `use [FOLDER]` | Shows the selected deployment or sets the default for the current OS account. |
 
 Examples:
 
@@ -80,6 +81,7 @@ sidractl --dir /srv/sidra restore /srv/backups/sidra-postgres-20261025-120000.du
 sidractl --dir /srv/sidra auto-upgrade status
 sidractl --dir /srv/sidra auto-upgrade on --at 04:00
 sidractl --dir /srv/sidra auto-upgrade off
+sidractl use /srv/sidra
 SIDRA_ADMIN_API_KEY=... sidractl --dir /srv/sidra search reindex
 SIDRA_ADMIN_API_KEY=... sidractl --dir /srv/sidra search reindex --no-wait
 ```
@@ -96,6 +98,11 @@ SIDRA_ADMIN_API_KEY=... sidractl --dir /srv/sidra search reindex --no-wait
   unset until the operator provisions a key.
 - `upgrade` records the previous tag in `.sidractl/state.json` (mode `0600`).
   `rollback` reads that file; `--tag` can override it when the file is absent.
+- `install` remembers the deployment as the current account's default. `use FOLDER`
+  selects another existing deployment; an explicit `--dir`,
+  `SIDRACTL_DEPLOY_DIR`, or deployment found from the current directory takes
+  precedence. The registry is stored in the current account's configuration
+  directory and does not alter deployment files.
 - `backup` refuses to overwrite: it uses an exclusive create with a timestamped
   name and removes a partial dump if `pg_dump` fails. Parallel archives are
   copied through the running PostgreSQL container and can be restored with the

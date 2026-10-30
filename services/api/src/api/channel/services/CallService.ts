@@ -94,6 +94,9 @@ export class CallService {
 			return {ringable: true, silent: false};
 		}
 		const incomingCallFlags = recipientSettings.incomingCallFlags;
+		if (incomingCallFlags === 0) {
+			return {ringable: true, silent: false};
+		}
 		if ((incomingCallFlags & IncomingCallFlags.NOBODY) === IncomingCallFlags.NOBODY) {
 			return {ringable: false, silent: false};
 		}

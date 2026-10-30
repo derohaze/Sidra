@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import email.utils
 import json
 import os
 import sys
@@ -20,6 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = ROOT / "docs/upstream-sync/2026-10-28/ASSET-MANIFEST.csv"
+MAX_UPLOAD_ATTEMPTS = 6
 
 
 @dataclass(frozen=True)
@@ -115,16 +117,41 @@ def response_json(request: urllib.request.Request) -> dict:
 
 
 def upload(api_base: str, token: str, asset: CosmeticAsset) -> dict:
-	request = build_upload_request(api_base, token, asset)
-	for attempt in range(4):
+	for attempt in range(MAX_UPLOAD_ATTEMPTS):
 		try:
-			return response_json(request)
+			return response_json(build_upload_request(api_base, token, asset))
 		except urllib.error.HTTPError as error:
-			if error.code != 429 or attempt == 3:
+			if error.code not in {429, 500, 502, 503, 504} or attempt == MAX_UPLOAD_ATTEMPTS - 1:
 				message = error.read().decode("utf-8", errors="replace")
-				raise RuntimeError(f"upload failed with HTTP {error.code}: {message}") from error
-			time.sleep(min(30, max(1, int(error.headers.get("Retry-After", "2")))))
-	raise RuntimeError("asset upload retry loop exhausted")
+				raise RuntimeError(f"upload failed for {asset.source_path.relative_to(ROOT)} with HTTP {error.code}: {message}") from error
+			time.sleep(retry_delay(error.headers.get("Retry-After"), attempt))
+		except (urllib.error.URLError, TimeoutError) as error:
+			if attempt == MAX_UPLOAD_ATTEMPTS - 1:
+				raise RuntimeError(f"upload failed for {asset.source_path.relative_to(ROOT)} after {MAX_UPLOAD_ATTEMPTS} attempts: {error}") from error
+			time.sleep(retry_delay(None, attempt))
+	raise RuntimeError(f"upload retry loop exhausted for {asset.source_path.relative_to(ROOT)}")
+
+
+def retry_delay(retry_after: str | None, attempt: int) -> float:
+	if retry_after:
+		try:
+			return min(60.0, max(0.0, float(retry_after)))
+		except ValueError:
+			try:
+				target = email.utils.parsedate_to_datetime(retry_after)
+				return min(60.0, max(0.0, target.timestamp() - time.time()))
+			except (TypeError, ValueError, OverflowError):
+				pass
+	return float(min(60, 2**attempt))
+
+
+def previously_verified(manifest_path: Path, asset: CosmeticAsset, digest: str) -> bool:
+	with manifest_path.open("r", encoding="utf-8-sig", newline="") as file:
+		rows = csv.DictReader(file)
+		for row in rows:
+			if (ROOT / row["source_path"]).resolve() == asset.source_path.resolve():
+				return row.get("imported_sha256") == digest and row.get("verification") == "verified"
+	return False
 
 
 def record_verified_import(manifest_path: Path, asset: CosmeticAsset, digest: str) -> None:
@@ -158,6 +185,9 @@ def print_dry_run(assets: list[CosmeticAsset], quiet: bool) -> None:
 def apply_imports(api_base: str, token: str, assets: list[CosmeticAsset], manifest_path: Path) -> None:
 	for asset in assets:
 		digest = sha256(asset.source_path)
+		if previously_verified(manifest_path, asset, digest):
+			print(f"already verified {asset.source_path.relative_to(ROOT)}")
+			continue
 		response = upload(api_base, token, asset)
 		if response.get("asset", {}).get("sha256") != digest:
 			raise RuntimeError(f"imported hash mismatch for {asset.source_path.relative_to(ROOT)}")

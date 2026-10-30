@@ -12,14 +12,12 @@ import {ProfileEffectThumbnail} from '@app/features/user/components/profile_effe
 import {
 	FREE_PROFILE_EFFECTS,
 	getProfileEffectDefinition,
-	getProfileEffectsInCollection,
-	PROFILE_EFFECT_COLLECTIONS,
 } from '@app/features/user/components/profile_effects/registry';
 import SidraBadgeStore from '@app/features/user/state/SidraBadgeStore';
 import CosmeticCatalogStore from '@app/features/user/state/CosmeticCatalogStore';
 import ProfileEffectStore from '@app/features/user/state/ProfileEffectStore';
 import * as AvatarUtils from '@app/features/user/utils/AvatarUtils';
-import {hasPremiumBadge, isPremiumProfileEffect, PROFILE_EFFECT_IDS} from '@app/features/user/utils/ProfileEffectIds';
+import {hasPremiumBadge, isPremiumProfileEffect, PROFILE_EFFECT_IDS, REMOVED_PROFILE_COSMETIC_IDS} from '@app/features/user/utils/ProfileEffectIds';
 import {getOwnProfileEffectChoice, type ProfileEffectChoice} from '@app/features/user/utils/ProfileEffects';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
@@ -69,14 +67,20 @@ export const ProfileEffectPickerModal: React.FC<ProfileEffectPickerModalProps> =
 	const [hovered, setHovered] = useState<ProfileEffectChoice | null>(null);
 	const saving = ProfileEffectStore.saving;
 	const avatarUrl = AvatarUtils.getUserAvatarURL({id: user.id, avatar: user.avatar}, false, 80);
-	const selectedStatic = selected !== 'none' && (PROFILE_EFFECT_IDS as ReadonlyArray<string>).includes(selected) ? getProfileEffectDefinition(selected as (typeof PROFILE_EFFECT_IDS)[number]) : null;
 	const selectedCatalog = selected !== 'none' ? CosmeticCatalogStore.getItem('profile_effect', selected) : undefined;
-	const selectedName = selectedStatic ? i18n._(selectedStatic.name) : selectedCatalog?.name ?? i18n._(NONE_DESCRIPTOR);
-	const selectedDescription = selectedStatic ? i18n._(selectedStatic.description) : selectedCatalog?.description ?? i18n._(NO_EFFECT_DESCRIPTION_DESCRIPTOR);
+	const selectedStatic = selected !== 'none' && !selectedCatalog && (PROFILE_EFFECT_IDS as ReadonlyArray<string>).includes(selected) ? getProfileEffectDefinition(selected as (typeof PROFILE_EFFECT_IDS)[number]) : null;
+	const selectedName = selectedCatalog?.name ?? (selectedStatic ? i18n._(selectedStatic.name) : i18n._(NONE_DESCRIPTOR));
+	const selectedDescription = selectedCatalog?.description ?? (selectedStatic ? i18n._(selectedStatic.description) : i18n._(NO_EFFECT_DESCRIPTION_DESCRIPTOR));
 	const isPremiumUser = hasPremiumBadge(SidraBadgeStore.getBadges(user.id));
-	const isLocked = (choice: ProfileEffectChoice) => choice !== 'none' && (CosmeticCatalogStore.getItem('profile_effect', choice)?.premium_required || isPremiumProfileEffect(choice)) && !isPremiumUser;
+	const isLocked = (choice: ProfileEffectChoice) => {
+		if (choice === 'none') return false;
+		const item = CosmeticCatalogStore.getItem('profile_effect', choice);
+		return (item ? item.premium_required : isPremiumProfileEffect(choice)) && !isPremiumUser;
+	};
 	const selectedLocked = isLocked(selected);
-	const dynamicEffects = CosmeticCatalogStore.getItems('profile_effect').filter((item) => !(PROFILE_EFFECT_IDS as ReadonlyArray<string>).includes(item.id));
+	const dynamicEffects = CosmeticCatalogStore.getItems('profile_effect').filter(
+		(item) => !(PROFILE_EFFECT_IDS as ReadonlyArray<string>).includes(item.id) && !REMOVED_PROFILE_COSMETIC_IDS.has(item.id),
+	);
 	const dynamicFreeEffects = dynamicEffects.filter((item) => !item.premium_required);
 	const dynamicPremiumGroups = [...new Set(dynamicEffects.filter((item) => item.premium_required).map((item) => item.collection || 'Premium'))];
 
@@ -154,27 +158,13 @@ export const ProfileEffectPickerModal: React.FC<ProfileEffectPickerModalProps> =
 						</div>
 						<div className={styles.grid} role="group" data-flx="user.profile-effect-picker.grid">
 							{renderTile('none', i18n._(NONE_DESCRIPTOR))}
-							{FREE_PROFILE_EFFECTS.map((definition) => renderTile(definition.id, i18n._(definition.name)))}
+							{FREE_PROFILE_EFFECTS.filter((definition) => {
+								if (CosmeticCatalogStore.isUnavailable('profile_effect', definition.id)) return false;
+								const item = CosmeticCatalogStore.getItem('profile_effect', definition.id);
+								return !(item ? item.premium_required : isPremiumProfileEffect(definition.id));
+							}).map((definition) => renderTile(definition.id, CosmeticCatalogStore.getItem('profile_effect', definition.id)?.name ?? i18n._(definition.name)))}
 							{dynamicFreeEffects.map((item) => renderTile(item.id, item.name))}
 						</div>
-						{PROFILE_EFFECT_COLLECTIONS.map((collection) => {
-							const effects = getProfileEffectsInCollection(collection.id);
-							if (effects.length === 0) return null;
-							const collectionName = i18n._(collection.name);
-							return (
-								<div key={collection.id} className={styles.section} data-flx={`user.profile-effect-picker.collection.${collection.id}`}>
-									<div className={styles.columnLabel}>
-										<span>{collectionName}</span>
-										<span className={styles.premiumLabel}>
-											<Trans>Premium</Trans>
-										</span>
-									</div>
-									<div className={styles.grid} role="group" aria-label={collectionName}>
-										{effects.map((definition) => renderTile(definition.id, i18n._(definition.name)))}
-									</div>
-								</div>
-							);
-						})}
 						{dynamicPremiumGroups.map((collection) => {
 							const effects = dynamicEffects.filter((item) => item.premium_required && (item.collection || 'Premium') === collection);
 							return (

@@ -104,6 +104,10 @@ export class GuildMember {
 			});
 	}
 
+	getHighestRoleWithIcon(): GuildRole | undefined {
+		return this.getSortedRoles().find((role) => Boolean(role.icon || role.unicodeEmoji));
+	}
+
 	getColorString(): string | undefined {
 		const sortedRoles = this.getSortedRoles();
 		for (const role of sortedRoles) {

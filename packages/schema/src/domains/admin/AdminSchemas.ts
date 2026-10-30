@@ -544,6 +544,7 @@ const SsoConfigResponse = z.object({
 	scope: z.string().nullable(),
 	allowed_domains: SsoAllowedDomainsSchema,
 	auto_provision: z.boolean(),
+	username_from_provider: z.boolean(),
 	redirect_uri: z.string().nullable(),
 });
 
@@ -858,6 +859,7 @@ export const InstanceConfigUpdateRequest = z.object({
 			scope: z.string().nullish(),
 			allowed_domains: SsoAllowedDomainsSchema.optional(),
 			auto_provision: z.boolean().optional(),
+			username_from_provider: z.boolean().optional(),
 		})
 		.nullish(),
 	app_public: AppPublicConfigUpdateRequest.nullish(),

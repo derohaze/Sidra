@@ -524,6 +524,13 @@ class RequestServices implements RequestScopedServices {
 			getKVActivityTracker(),
 			this.singleCommunityService,
 			this.inviteService,
+			{
+				userCacheService: getUserCacheService(),
+				gatewayService: getGatewayService(),
+				userRepository: getUserRepository(),
+				guildRepository: getGuildRepository(),
+			},
+			getGuildRepository(),
 		);
 		return this.cachedSsoService;
 	}

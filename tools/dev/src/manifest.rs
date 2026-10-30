@@ -62,6 +62,13 @@ pub const PROXY_ROUTES: &[ProxyRoute] = &[
         alternate_ports: &[],
     },
     ProxyRoute {
+        prefix: "/cosmetics",
+        host: LOOPBACK_HOST,
+        port: API_PORT,
+        strip_prefix: false,
+        alternate_ports: &[],
+    },
+    ProxyRoute {
         prefix: "/sidra-uploads",
         host: LOOPBACK_HOST,
         port: 8333,

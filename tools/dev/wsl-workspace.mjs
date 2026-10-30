@@ -1,11 +1,14 @@
 import {spawn, spawnSync} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, rmSync, watch} from 'node:fs';
+import {existsSync, statSync, watch} from 'node:fs';
+import {createRequire} from 'node:module';
 import {dirname, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+const {shouldQueuePath} = createRequire(import.meta.url)('./wsl-sync.cjs');
+
 const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const linuxWorkspace = '/root/projects/sidra';
 const distro = 'Debian';
+const linuxWorkspace = process.env.SIDRA_WSL_WORKSPACE ?? resolveWslWorkspace();
 const sourceHeadFile = `${linuxWorkspace}/.sidra/dev/windows-source-head`;
 const excludedPathParts = new Set([
 	'.git',
@@ -63,12 +66,40 @@ if (!commands.has(requestedCommand)) {
 		}
 	}
 } else {
-	const nativeScript = join(workspaceRoot, 'tools/dev/native-dev.sh');
-	const result = spawnSync('bash', [nativeScript, requestedCommand], {
-		cwd: workspaceRoot,
-		stdio: 'inherit',
-		windowsHide: true,
-	});
+	if (existsSync('/.dockerenv')) {
+		runDevcontainerCommand(requestedCommand);
+	} else {
+		const nativeScript = join(workspaceRoot, 'tools/dev/native-dev.sh');
+		const result = spawnSync('bash', [nativeScript, requestedCommand], {
+			cwd: workspaceRoot,
+			stdio: 'inherit',
+			windowsHide: true,
+		});
+		process.exitCode = result.status ?? 1;
+	}
+}
+
+function runDevcontainerCommand(command) {
+	const sidraDev = join(workspaceRoot, 'target/debug/sidra-dev');
+	const profiles = {
+		frontend: ['services', 'sidra-service', 'media', 'push', 'api', 'gateway-single', 'worker', 'proxy', 'app-proxy', 'app'],
+		admin: ['services', 'sidra-service', 'media', 'push', 'api', 'gateway-single', 'worker', 'proxy', 'admin', 'admin-ui'],
+		backend: ['services', 'sidra-service', 'media', 'push', 'api', 'gateway-single', 'worker', 'proxy'],
+		full: ['services', 'sidra-service', 'media', 'push', 'api', 'gateway-single', 'worker', 'proxy', 'app-proxy', 'app', 'admin', 'admin-ui'],
+	};
+	const args = profiles[command]
+		? ['dev', ...profiles[command]]
+		: command === 'setup'
+			? ['bootstrap', '--skip-install']
+			: command.startsWith('infra-')
+				? ['infra', command === 'infra-start' ? 'start' : command === 'infra-status' ? 'status' : 'stop']
+				: null;
+	if (!args) {
+		console.error(`pnpm dev:${command} is not supported inside a devcontainer.`);
+		process.exitCode = 2;
+		return;
+	}
+	const result = spawnSync(sidraDev, args, {cwd: workspaceRoot, stdio: 'inherit', windowsHide: true});
 	process.exitCode = result.status ?? 1;
 }
 
@@ -143,8 +174,26 @@ function wslPathForWindowsWorkspace() {
 	return result.stdout.trim();
 }
 
+function resolveWslWorkspace() {
+	if (process.platform !== 'win32') return workspaceRoot;
+	const result = spawnSync('wsl.exe', ['-d', distro, '--exec', 'bash', '-lc', 'printf %s "$HOME"'], {
+		encoding: 'utf8',
+		windowsHide: true,
+	});
+	const home = result.status === 0 ? result.stdout.trim().replace(/\/$/, '') : '';
+	if (!home.startsWith('/')) {
+		console.error(result.stderr || 'Could not resolve the effective WSL user home. Set SIDRA_WSL_WORKSPACE to choose the mirror path.');
+		process.exit(1);
+	}
+	return `${home}/projects/sidra`;
+}
+
+function shellQuote(value) {
+	return `'${value.replaceAll("'", "'\\''")}'`;
+}
+
 function runWslCommand(command) {
-	const shellCommand = `cd ${linuxWorkspace} && exec node tools/dev/wsl-workspace.mjs ${command}`;
+	const shellCommand = `cd ${shellQuote(linuxWorkspace)} && exec node tools/dev/wsl-workspace.mjs ${shellQuote(command)}`;
 	if (!['frontend', 'admin', 'backend', 'full'].includes(command)) {
 		const result = spawnSync('wsl.exe', ['-d', distro, '--exec', 'bash', '-lc', shellCommand], {
 			stdio: 'inherit',
@@ -174,21 +223,17 @@ function syncWorkspaceChanges() {
 	const currentHead = readGitOutput(['rev-parse', 'HEAD']);
 	if (!currentHead) {
 		console.error('Could not read the Windows checkout Git revision; source sync was skipped.');
-		return;
+		process.exit(1);
 	}
-
 	const baseHead = readWslSourceHead();
 	const changedPaths = new Set();
 	if (baseHead && baseHead !== currentHead) {
-		for (const file of readGitPaths(['diff', '--name-only', '--no-renames', '-z', `${baseHead}..${currentHead}`])) {
-			changedPaths.add(file);
-		}
+		for (const file of readGitPaths(['diff', '--name-only', '--no-renames', '-z', `${baseHead}..${currentHead}`])) changedPaths.add(file);
 	}
 	for (const file of readGitPaths(['diff', '--name-only', '--no-renames', '-z', 'HEAD'])) changedPaths.add(file);
 	for (const file of readGitPaths(['ls-files', '--others', '--exclude-standard', '-z'])) changedPaths.add(file);
-
 	const sourceRoot = wslPathForWindowsWorkspace();
-	const copiedPaths = copyPathsToWsl(sourceRoot, [...changedPaths]);
+	const copiedPaths = copyPathsToWsl(sourceRoot, [...changedPaths], true);
 	if (copiedPaths < 0) {
 		console.error('Source sync to the WSL workspace failed; development was not started.');
 		process.exit(1);
@@ -198,91 +243,111 @@ function syncWorkspaceChanges() {
 }
 
 function readWslSourceHead() {
-	const marker = spawnSync('wsl.exe', ['-d', distro, '--exec', 'cat', sourceHeadFile], {
-		encoding: 'utf8',
-		windowsHide: true,
-	});
+	const marker = spawnSync('wsl.exe', ['-d', distro, '--exec', 'cat', sourceHeadFile], {encoding: 'utf8', windowsHide: true});
 	if (marker.status === 0 && marker.stdout.trim()) return marker.stdout.trim();
-
-	const workspaceHead = spawnSync('wsl.exe', ['-d', distro, '--exec', 'git', '-C', linuxWorkspace, 'rev-parse', 'HEAD'], {
-		encoding: 'utf8',
-		windowsHide: true,
-	});
+	const workspaceHead = spawnSync('wsl.exe', ['-d', distro, '--exec', 'git', '-C', linuxWorkspace, 'rev-parse', 'HEAD'], {encoding: 'utf8', windowsHide: true});
 	return workspaceHead.status === 0 ? workspaceHead.stdout.trim() : '';
 }
 
 function writeWslSourceHead(head) {
 	const script = `mkdir -p "${linuxWorkspace}/.sidra/dev" && printf '%s\\n' "$1" > "${sourceHeadFile}"`;
-	const result = spawnSync('wsl.exe', ['-d', distro, '--exec', 'bash', '-lc', script, 'sidra-source-head', head], {
-		encoding: 'utf8',
-		windowsHide: true,
-	});
+	const result = spawnSync('wsl.exe', ['-d', distro, '--exec', 'bash', '-lc', script, 'sidra-source-head', head], {encoding: 'utf8', windowsHide: true});
 	if (result.status !== 0) console.error(result.stderr || 'Could not save the WSL source revision marker.');
 }
 
-function copyPathsToWsl(sourceRoot, changedPaths) {
+function copyPathsToWsl(sourceRoot, changedPaths, reconcile = false) {
 	const normalizedPaths = changedPaths.map(normalizeSyncPath).filter(Boolean);
-	if (normalizedPaths.length === 0) return 0;
+	if (normalizedPaths.length === 0 && !reconcile) return 0;
 
 	const script = String.raw`
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
+const {planSync} = require(path.join(process.argv[1], 'tools/dev/wsl-sync.cjs'));
 const blocked = new Set(['.git', '.sidra', '.cache', '.next', '.astro', '.pnpm-store', '.parcel-cache', '.swc', '.turbo', '.venv', '.vite', 'coverage', 'dist', 'node_modules', 'target', '_build']);
 const sourceRoot = process.argv[1];
 const targetRoot = process.argv[2];
+const reconcile = process.argv[3] === 'true';
 const paths = JSON.parse(fs.readFileSync(0, 'utf8'));
-let changed = 0;
-function remove(relativePath) {
-	const parts = relativePath.split('/');
-	if (parts.some((part) => blocked.has(part))) return;
-	const target = path.join(targetRoot, ...parts);
-	let stat;
-	try { stat = fs.lstatSync(target); } catch { return; }
-	if (stat.isDirectory() && !stat.isSymbolicLink()) {
-		for (const entry of fs.readdirSync(target)) remove(relativePath + '/' + entry);
-		try { fs.rmdirSync(target); } catch {}
-	} else {
-		fs.unlinkSync(target);
-	}
-	changed++;
+const manifestPath = path.join(targetRoot, '.sidra/dev/windows-source-manifest.json');
+let previous = {};
+try {
+	const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+	if (manifest.version !== 1 || !manifest.files || typeof manifest.files !== 'object') throw new Error('invalid source sync manifest');
+	previous = manifest.files;
+} catch (error) {
+	if (error.code !== 'ENOENT') { console.error('[sync] Could not read the previous sync manifest:', error.message); process.exit(2); }
 }
-function copy(relativePath) {
+const requested = new Set(paths);
+if (reconcile) for (const relativePath of Object.keys(previous)) requested.add(relativePath);
+const rootPrefix = path.resolve(targetRoot) + path.sep;
+const normalized = [...requested].filter((relativePath) => {
 	const parts = relativePath.split('/');
-	if (parts.some((part) => blocked.has(part)) || relativePath === 'apps/web/.devserver-cache.json') return;
-	const source = path.join(sourceRoot, ...parts);
-	const target = path.join(targetRoot, ...parts);
-	let stat;
-	try { stat = fs.lstatSync(source); } catch { remove(relativePath); return; }
-	if (stat.isDirectory() && !stat.isSymbolicLink()) {
-		try {
-			const targetStat = fs.lstatSync(target);
-			if (!targetStat.isDirectory() || targetStat.isSymbolicLink()) remove(relativePath);
-		} catch {}
-		fs.mkdirSync(target, {recursive: true});
-		for (const entry of fs.readdirSync(source)) copy(relativePath + '/' + entry);
-		return;
-	}
+	return relativePath && !relativePath.startsWith('/') && !parts.includes('..') &&
+		!parts.some((part) => blocked.has(part)) && relativePath !== 'apps/web/.devserver-cache.json' &&
+		path.resolve(targetRoot, ...parts).startsWith(rootPrefix);
+});
+function hashFile(file) {
 	try {
-		const targetStat = fs.lstatSync(target);
-		if (targetStat.isFile() && !targetStat.isSymbolicLink() && fs.readFileSync(source).equals(fs.readFileSync(target))) return;
-		if (targetStat.isDirectory() || targetStat.isSymbolicLink()) remove(relativePath);
-	} catch {}
-	fs.mkdirSync(path.dirname(target), {recursive: true});
-	fs.cpSync(source, target, {force: true});
-	changed++;
+		const stat = fs.lstatSync(file);
+		if (stat.isSymbolicLink() || !stat.isFile()) return 'unsupported';
+		return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+	} catch (error) {
+		if (error.code === 'ENOENT') return null;
+		throw error;
 }
-for (const relativePath of paths) copy(relativePath);
-process.stdout.write(String(changed));
+}
+const decisions = [];
+const conflicts = [];
+for (const relativePath of normalized) {
+	const source = path.join(sourceRoot, ...relativePath.split('/'));
+	const target = path.join(targetRoot, ...relativePath.split('/'));
+	const sourceHash = hashFile(source);
+	const targetHash = hashFile(target);
+	if (sourceHash === 'unsupported' || targetHash === 'unsupported') { conflicts.push(relativePath); continue; }
+	const decision = planSync(sourceHash, targetHash, previous[relativePath]);
+	if (decision.action === 'conflict') conflicts.push(relativePath);
+	else decisions.push({relativePath, source, target, sourceHash, decision});
+}
+if (conflicts.length) {
+	console.error('[sync] Both checkouts changed these files since the last sync; preserved both sides. Resolve conflicts in the Windows source checkout, then rerun:');
+	for (const relativePath of conflicts) console.error('  ' + relativePath);
+	process.exit(2);
+}
+let changed = 0;
+const next = {...previous};
+for (const {relativePath, source, target, sourceHash, decision} of decisions) {
+	if (decision.action === 'copy') {
+		fs.mkdirSync(path.dirname(target), {recursive: true});
+		const temporary = target + '.sidra-sync-' + process.pid + '-' + crypto.randomUUID();
+		fs.copyFileSync(source, temporary);
+		fs.renameSync(temporary, target);
+		changed++;
+	} else if (decision.action === 'delete') {
+		fs.unlinkSync(target);
+		changed++;
+	}
+	if (sourceHash === null) delete next[relativePath];
+	else next[relativePath] = sourceHash;
+}
+fs.mkdirSync(path.dirname(manifestPath), {recursive: true});
+const temporaryManifest = manifestPath + '.tmp-' + process.pid;
+fs.writeFileSync(temporaryManifest, JSON.stringify({version: 1, files: next}), {mode: 0o600});
+fs.renameSync(temporaryManifest, manifestPath);
+process.stdout.write(JSON.stringify({changed}));
 `;
-	const result = spawnSync('wsl.exe', ['-d', distro, '--exec', 'flock', '-x', `${linuxWorkspace}/.sidra/dev/source-sync.lock`, 'node', '-e', script, sourceRoot, linuxWorkspace], {
+	const result = spawnSync('wsl.exe', ['-d', distro, '--exec', 'flock', '-x', `${linuxWorkspace}/.sidra/dev/source-sync.lock`, 'node', '-e', script, sourceRoot, linuxWorkspace, String(reconcile)], {
 		input: JSON.stringify(normalizedPaths),
 		encoding: 'utf8',
 		windowsHide: true,
 	});
 	if (result.status !== 0) console.error(result.stderr || 'WSL rejected the source file sync.');
 	if (result.status !== 0) return -1;
-	const copiedFiles = Number(result.stdout.trim());
-	return Number.isFinite(copiedFiles) ? copiedFiles : -1;
+	try {
+		return JSON.parse(result.stdout.trim()).changed;
+	} catch {
+		return -1;
+	}
 }
 
 function normalizeSyncPath(file) {
@@ -292,14 +357,14 @@ function normalizeSyncPath(file) {
 	return normalized;
 }
 
-function readGitOutput(args) {
-	const result = spawnSync('git', ['-C', workspaceRoot, ...args], {encoding: 'utf8', windowsHide: true});
-	return result.status === 0 ? result.stdout.trim() : '';
-}
-
 function readGitPaths(args) {
 	const result = spawnSync('git', ['-C', workspaceRoot, ...args], {encoding: 'utf8', windowsHide: true});
 	return result.status === 0 ? result.stdout.split('\0').filter(Boolean) : [];
+}
+
+function readGitOutput(args) {
+	const result = spawnSync('git', ['-C', workspaceRoot, ...args], {encoding: 'utf8', windowsHide: true});
+	return result.status === 0 ? result.stdout.trim() : '';
 }
 
 function watchWindowsWorkspace() {
@@ -312,6 +377,13 @@ function watchWindowsWorkspace() {
 	const queuePath = (file) => {
 		const normalized = normalizeSyncPath(file);
 		if (!normalized) return;
+		let isDirectory = false;
+		try {
+			isDirectory = statSync(join(workspaceRoot, normalized)).isDirectory();
+		} catch (error) {
+			if (error.code !== 'ENOENT') return;
+		}
+		if (!shouldQueuePath(normalized, isDirectory)) return;
 		pendingPaths.add(normalized);
 		clearTimeout(syncTimer);
 		syncTimer = setTimeout(() => {
@@ -349,7 +421,7 @@ function watchWindowsWorkspace() {
 }
 
 function runWslSetup() {
-	const shellCommand = `cd ${linuxWorkspace} && exec bash tools/dev/setup-wsl.sh`;
+	const shellCommand = `cd ${shellQuote(linuxWorkspace)} && exec bash tools/dev/setup-wsl.sh`;
 	const result = spawnSync('wsl.exe', ['-d', distro, '--exec', 'bash', '-lc', shellCommand], {
 		stdio: 'inherit',
 		windowsHide: true,

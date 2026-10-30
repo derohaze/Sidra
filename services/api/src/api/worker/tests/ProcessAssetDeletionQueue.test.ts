@@ -12,7 +12,10 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 
 const HELPERS = {logger: new NoopLogger()} as unknown as WorkerTaskHelpers;
 
-function createHarness(deleteObject: IStorageService['deleteObject']) {
+function createHarness(
+	deleteObject: IStorageService['deleteObject'],
+	getRole: (roleId: bigint, guildId: bigint) => Promise<{iconHash: string | null} | null> = async () => null,
+) {
 	const kvClient = new MockKVProvider();
 	const assetDeletionQueue = new AssetDeletionQueue(kvClient);
 	setWorkerDependenciesForTest({
@@ -20,7 +23,7 @@ function createHarness(deleteObject: IStorageService['deleteObject']) {
 		purgeQueue: new NoopPurgeQueue(),
 		storageService: {deleteObject} as unknown as IStorageService,
 		userRepository: {findUnique: async () => null} as never,
-		guildRepository: {findUnique: async () => null, getMember: async () => null} as never,
+		guildRepository: {findUnique: async () => null, getMember: async () => null, getRole} as never,
 	});
 	return {assetDeletionQueue, kvClient};
 }
@@ -73,5 +76,28 @@ describe('processAssetDeletionQueue', () => {
 
 		expect(deleteObject).toHaveBeenCalledTimes(60);
 		expect(await assetDeletionQueue.getQueueSize()).toBe(0);
+	});
+
+	it('keeps a role icon asset while its role still references it', async () => {
+		const deleteObject = vi.fn().mockResolvedValue(undefined);
+		const getRole = vi.fn().mockResolvedValue({iconHash: 'deadbeef'});
+		const {assetDeletionQueue} = createHarness(deleteObject, getRole);
+		await assetDeletionQueue.queueDeletion({
+			s3Key: 'role-icons/100/deadbeef',
+			cdnUrl: null,
+			reason: 'asset_replaced',
+			staleReference: {
+				entityType: 'role',
+				assetType: 'role_icon',
+				guildId: '200',
+				entityId: '100',
+				hash: 'deadbeef',
+			},
+		});
+
+		await processAssetDeletionQueue({}, HELPERS);
+
+		expect(getRole).toHaveBeenCalledWith(100n, 200n);
+		expect(deleteObject).not.toHaveBeenCalled();
 	});
 });

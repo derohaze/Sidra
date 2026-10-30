@@ -44,6 +44,16 @@ role_permissions_are_integer_in_memory_test() ->
     ?assertEqual(55, maps:get(<<"id">>, Role)),
     ?assertEqual(1024, maps:get(<<"permissions">>, Role)).
 
+role_icon_fields_survive_gateway_normalization_test() ->
+    Emoji = <<240, 159, 155, 161, 239, 184, 143>>,
+    Role = normalized_role(#{
+        <<"id">> => <<"55">>,
+        <<"icon">> => <<"a1b2c3d4">>,
+        <<"unicode_emoji">> => Emoji
+    }),
+    ?assertEqual(<<"a1b2c3d4">>, maps:get(<<"icon">>, Role)),
+    ?assertEqual(Emoji, maps:get(<<"unicode_emoji">>, Role)).
+
 int_fields_follow_sidra_non_negative_int32_schema_test() ->
     Guild = #{
         <<"id">> => <<"10">>,

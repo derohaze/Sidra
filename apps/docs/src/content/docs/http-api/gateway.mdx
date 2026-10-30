@@ -68,7 +68,7 @@ These values reserve no capacity. [Session admission](/gateway/limits-and-rate-l
 
 Returns a [Gateway information object](#gateway-information-object).
 
-Accepted forms are `Bot <token>`, `Bearer <token>` and `<token>`. Prefixes ignore case and surrounding token whitespace is trimmed. The token must contain a full stop with decimal digits before it and at least one character after it, and must not start with `flx_`.
+Accepted forms are `Bot <token>`, `Bearer <token>` and `<token>`. Prefixes ignore case and surrounding token whitespace is trimmed. The token must contain a full stop with decimal digits before it and at least one character after it, and must not start with `sidra_`.
 
 :::caution[Only the token form is enforced]
 The route checks the shape of the credential only. A well-formed value naming no live application receives the same 200 as a real bot token.

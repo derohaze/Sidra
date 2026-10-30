@@ -45,7 +45,7 @@ type Cosmetic = {
 
 type CatalogResponse = { items: Cosmetic[]; total: number };
 
-type CosmeticDraft = {
+export type CosmeticDraft = {
   id: string;
   name: string;
   description: string;
@@ -59,26 +59,12 @@ type CosmeticDraft = {
   rendererConfig: string;
 };
 
-const EMPTY_DRAFT: CosmeticDraft = {
-  id: "",
-  name: "",
-  description: "",
-  collection: "",
-  sortOrder: "0",
-  enabled: true,
-  published: true,
-  premiumRequired: false,
-  assignmentRequired: false,
-  renderer: "",
-  rendererConfig: "{}",
-};
-
 const PAGE_SIZE = 30;
 
 const TITLES: Record<CosmeticKind, { title: string; description: string; rendererOptions: Array<[string, string]> }> = {
   badge: {
     title: "Badges",
-    description: "Manage SIDRA user and guild badge definitions, artwork, visibility, and assignments.",
+    description: "Manage SIDRA user and guild badge definitions, artwork, visibility, and assignments. The catalog holds up to 100 custom badges.",
     rendererOptions: [["badge_icon", "Badge icon"]],
   },
   avatar_frame: {
@@ -109,6 +95,23 @@ function toDraft(cosmetic: Cosmetic): CosmeticDraft {
   };
 }
 
+export function emptyDraft(kind: CosmeticKind): CosmeticDraft {
+	const renderer = TITLES[kind].rendererOptions[0]?.[0] ?? "";
+	return {
+		id: "",
+		name: "",
+		description: "",
+		collection: "",
+		sortOrder: "0",
+		enabled: true,
+		published: true,
+		premiumRequired: false,
+		assignmentRequired: false,
+		renderer,
+		rendererConfig: defaultRendererConfig(kind, renderer),
+	};
+}
+
 function assetUrl(cosmetic: Cosmetic) {
   return cosmetic.assets.find((asset) => asset.url)?.url ?? cosmetic.legacy_url ?? null;
 }
@@ -118,7 +121,7 @@ export function CosmeticCatalog({ kind }: { kind: CosmeticKind }) {
   const [includeArchived, setIncludeArchived] = useState(false);
   const [offset, setOffset] = useState(0);
   const [editing, setEditing] = useState<Cosmetic | null>(null);
-  const [draft, setDraft] = useState<CosmeticDraft>(EMPTY_DRAFT);
+  const [draft, setDraft] = useState<CosmeticDraft>(() => emptyDraft(kind));
   const [targetId, setTargetId] = useState("");
   const [assetRole, setAssetRole] = useState("icon");
   const [saving, setSaving] = useState(false);
@@ -133,8 +136,7 @@ export function CosmeticCatalog({ kind }: { kind: CosmeticKind }) {
 
   const startCreate = () => {
     setEditing(null);
-    const renderer = copy.rendererOptions[0]?.[0] ?? "";
-    setDraft({ ...EMPTY_DRAFT, renderer, rendererConfig: defaultRendererConfig(kind, renderer) });
+    setDraft(emptyDraft(kind));
   };
 
   const startEdit = (cosmetic: Cosmetic) => {
@@ -144,6 +146,10 @@ export function CosmeticCatalog({ kind }: { kind: CosmeticKind }) {
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!draft.renderer) {
+      toast.error("Select a supported renderer.");
+      return;
+    }
     let rendererConfig: Record<string, unknown>;
     try {
       const parsed = JSON.parse(draft.rendererConfig);
@@ -171,7 +177,7 @@ export function CosmeticCatalog({ kind }: { kind: CosmeticKind }) {
       else await adminApi.post(`/cosmetics`, { ...body, id: draft.id, kind });
       toast.success(editing ? "Cosmetic saved" : "Cosmetic created");
       setEditing(null);
-      setDraft(EMPTY_DRAFT);
+      setDraft(emptyDraft(kind));
       reload();
     } catch (cause) {
       toast.error(getAdminApiErrorMessage(cause));
@@ -242,7 +248,7 @@ export function CosmeticCatalog({ kind }: { kind: CosmeticKind }) {
             </div>
             <div className="flex gap-2 md:col-span-2">
               <Button type="submit" disabled={saving}><Save className="mr-2 h-4 w-4" />{saving ? "Saving…" : editing ? "Save changes" : "Create"}</Button>
-              {editing ? <Button type="button" variant="secondary" onClick={() => { setEditing(null); setDraft(EMPTY_DRAFT); }}><X className="mr-2 h-4 w-4" />Cancel</Button> : null}
+              {editing ? <Button type="button" variant="secondary" onClick={() => { setEditing(null); setDraft(emptyDraft(kind)); }}><X className="mr-2 h-4 w-4" />Cancel</Button> : null}
             </div>
           </form>
         </Panel>

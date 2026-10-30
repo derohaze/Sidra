@@ -20,9 +20,9 @@ export function resolveSmtpTlsMode(mode: SmtpTlsMode | null | undefined, port: n
 
 export function smtpTlsModeFromSecure(
 	secure: boolean | null | undefined,
-	_port: number | null | undefined,
+	port: number | null | undefined,
 ): SmtpTlsMode | null {
 	if (secure == null) return null;
 	if (!secure) return SmtpTlsModes.OPPORTUNISTIC;
-	return SmtpTlsModes.IMPLICIT;
+	return port === SMTP_IMPLICIT_TLS_PORT ? SmtpTlsModes.IMPLICIT : SmtpTlsModes.STARTTLS;
 }

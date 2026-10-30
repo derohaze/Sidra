@@ -7,6 +7,7 @@ STATE="$ROOT/.sidra/dev"
 DOWNLOADS="$STATE/downloads"
 LOGS="$STATE/logs"
 PNPM_VERSION=11.27.0
+BUN_VERSION=1.3.5
 WASM_BINDGEN_VERSION=0.2.128
 OTP_VERSION=28.5.0.8
 OTP_PREFIX="/opt/erlang/$OTP_VERSION"
@@ -22,7 +23,14 @@ download_file() {
 	mv "$partial" "$archive"
 }
 
-[[ "$(id -u)" -eq 0 ]] || die 'Run setup from the Debian WSL root account.'
+if [[ "$(id -u)" -ne 0 ]]; then
+	command -v sudo >/dev/null 2>&1 || die 'Setup needs sudo to install system services and packages.'
+	exec sudo -E env SIDRA_SETUP_USER="${USER:-$(id -un)}" bash "$0" "$@"
+fi
+DEV_USER="${SIDRA_SETUP_USER:-${SUDO_USER:-root}}"
+DEV_HOME="$(getent passwd "$DEV_USER" | cut -d: -f6)"
+[[ -n "$DEV_HOME" && -d "$DEV_HOME" ]] || die "Could not resolve the home directory for WSL user $DEV_USER."
+export HOME="$DEV_HOME"
 [[ -d /run/systemd/system ]] || die 'Enable systemd in /etc/wsl.conf, run wsl --shutdown, and retry.'
 
 mkdir -p "$DOWNLOADS" "$LOGS" "$STATE/migration" "$STATE/nats" "$STATE/meilisearch" "$STATE/mailpit" "$STATE/profile-service" "$STATE/pnpm-virtual-store"
@@ -47,6 +55,8 @@ export PATH="/usr/local/bin:$PATH"
 if [[ ! -x /usr/local/bin/pnpm ]] || [[ "$(/usr/local/bin/pnpm --version 2>/dev/null || true)" != "$PNPM_VERSION" ]]; then npm install --global --prefix /usr/local "pnpm@$PNPM_VERSION"; fi
 [[ "$(node -p 'Number(process.versions.node.split(".")[0])')" -ge 26 ]] || die 'Node.js 26 or newer is required.'
 [[ "$(/usr/local/bin/pnpm --version)" == "$PNPM_VERSION" ]] || die "Expected Linux pnpm $PNPM_VERSION at /usr/local/bin/pnpm."
+if ! command -v bun >/dev/null 2>&1 || [[ "$(bun --version 2>/dev/null || true)" != "$BUN_VERSION" ]]; then npm install --global --prefix /usr/local "bun@$BUN_VERSION"; fi
+[[ "$(/usr/local/bin/bun --version)" == "$BUN_VERSION" ]] || die "Expected Bun $BUN_VERSION at /usr/local/bin/bun."
 
 log 'Installing Rust, cargo-watch, wasm-bindgen, and Erlang/OTP 28'
 export CARGO_HOME="$ROOT/.sidra/cargo-home"
@@ -156,7 +166,7 @@ logfile ""
 EOF
 
 if [[ ! -f "$STATE/native.env" ]]; then
-	cat >"$STATE/native.env" <<'EOF'
+	cat >"$STATE/native.env" <<EOF
 SIDRA_POSTGRES_HOST=127.0.0.1
 SIDRA_KV_URL=redis://127.0.0.1:16379/0
 SIDRA_NATS_URL=nats://127.0.0.1:4222
@@ -166,17 +176,27 @@ SIDRA_SEARCH_URL=http://127.0.0.1:7700
 SIDRA_EMAIL_SMTP_HOST=127.0.0.1
 SIDRA_LIVEKIT_INTERNAL_URL=http://127.0.0.1:7880
 SIDRA_PROFILE_SERVICE_HOST=127.0.0.1
+SIDRA_PROFILE_SERVICE_URL=http://127.0.0.1:3010
 SIDRA_LIVEKIT_HOST=127.0.0.1
 SIDRA_DEVMAIL_HOST=127.0.0.1
 SIDRA_ADMIN_PORT=3021
 SIDRA_ADMIN_UI_PORT=3020
 SIDRA_ADMIN_ENDPOINT=http://localhost:3020
 SIDRA_S3_ENDPOINT=http://127.0.0.1:8333
-PNPM_CONFIG_VIRTUAL_STORE_DIR=/root/projects/sidra/.sidra/dev/pnpm-virtual-store
+PNPM_CONFIG_VIRTUAL_STORE_DIR=$STATE/pnpm-virtual-store
 AWS_EC2_METADATA_DISABLED=true
 EOF
 	chmod 0600 "$STATE/native.env"
 fi
+
+if ! grep -q '^SIDRA_PROFILE_SERVICE_URL=' "$STATE/native.env"; then
+	printf '%s\n' 'SIDRA_PROFILE_SERVICE_URL=http://127.0.0.1:3010' >>"$STATE/native.env"
+fi
+if ! grep -q '^SIDRA_PROFILE_SERVICE_TOKEN=' "$STATE/native.env"; then
+	printf 'SIDRA_PROFILE_SERVICE_TOKEN=%s\n' "$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')" >>"$STATE/native.env"
+fi
+sed -i "s|^PNPM_CONFIG_VIRTUAL_STORE_DIR=.*|PNPM_CONFIG_VIRTUAL_STORE_DIR=$STATE/pnpm-virtual-store|" "$STATE/native.env"
+chmod 0600 "$STATE/native.env"
 
 install -d -m 0755 "$STATE/nats" "$STATE/meilisearch" "$STATE/mailpit" "$STATE/profile-service" "$STATE/pnpm-virtual-store" "$STATE/seaweedfs"
 
@@ -328,10 +348,10 @@ Type=simple
 WorkingDirectory=$ROOT
 EnvironmentFile=-$STATE/native.env
 Environment=CARGO_HOME=$ROOT/.sidra/cargo-home
-Environment=RUSTUP_HOME=/root/.rustup
-Environment=HOME=/root
-Environment=PNPM_HOME=/root/.local/share/pnpm
-Environment=PATH=$OTP_PREFIX/bin:$ROOT/.sidra/cargo-home/bin:/root/.cargo/bin:/usr/local/bin:/usr/bin:/bin
+Environment=RUSTUP_HOME=$DEV_HOME/.rustup
+Environment=HOME=$DEV_HOME
+Environment=PNPM_HOME=$DEV_HOME/.local/share/pnpm
+Environment=PATH=$OTP_PREFIX/bin:$ROOT/.sidra/cargo-home/bin:$DEV_HOME/.cargo/bin:/usr/local/bin:/usr/bin:/bin
 Environment=CARGO_BUILD_JOBS=$JOBS
 ExecStart=$ROOT/target/debug/sidra-dev dev %i
 Restart=on-failure

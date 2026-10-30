@@ -33,6 +33,7 @@ import {MarkdownContext} from '@app/features/messaging/components/markdown/rende
 import {useMessageReactions as useMessageReactionsSnapshot} from '@app/features/messaging/hooks/useMessageReactionStore';
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
 import {extractEmbeddableCodeLinkContent} from '@app/features/messaging/utils/EmbeddableCodeLinkContent';
+import {getProfileShareUserId, parseProfileShareContent} from '@app/features/messaging/utils/ProfileShareUtils';
 import {useForwardedMessageContext} from '@app/features/messaging/utils/ForwardedMessageUtils';
 import {buildMessageSnapshotCopyText} from '@app/features/messaging/utils/MessageCopyTextUtils';
 import {goToMessage} from '@app/features/messaging/utils/MessageNavigator';
@@ -595,14 +596,25 @@ export const MessageAttachments = observer(() => {
 	const isPreview = Boolean(previewContext);
 	const reactionsIsPreview = isPreview || Boolean(suppressMessageActions);
 	const reactions = useMessageReactionsSnapshot(message.id);
+	const profileShare = useMemo(
+		() => (message.isCrosspostSourceDeleted ? null : parseProfileShareContent(message.content)),
+		[message.content, message.isCrosspostSourceDeleted],
+	);
+	const embeddableCodeLinkContent = useMemo(
+		() => extractEmbeddableCodeLinkContent(profileShare?.message ?? message.content),
+		[message.content, profileShare?.message],
+	);
+	const inviteCodes = useMemo(
+		() => (profileShare ? InviteUtils.findInvites(embeddableCodeLinkContent) : message.invites),
+		[embeddableCodeLinkContent, message.invites, profileShare],
+	);
 	const spoileredUrlEmbeds = useMemo(() => {
-		const embeddableCodeLinkContent = extractEmbeddableCodeLinkContent(message.content);
 		return {
 			invites: buildSpoileredCodeLinkMap(InviteUtils.findSpoileredInvites(embeddableCodeLinkContent), 'invite'),
 			themes: buildSpoileredCodeLinkMap(ThemeUtils.findSpoileredThemes(embeddableCodeLinkContent), 'theme'),
 			gifts: buildSpoileredCodeLinkMap(GiftCodeUtils.findSpoileredGifts(embeddableCodeLinkContent), 'gift'),
 		};
-	}, [message.content]);
+	}, [embeddableCodeLinkContent]);
 	return (
 		<>
 			{message.messageSnapshots && message.messageSnapshots.length > 0 && (
@@ -613,7 +625,7 @@ export const MessageAttachments = observer(() => {
 					data-flx="channel.message-attachments.forwarded-message-content"
 				/>
 			)}
-			{message.invites.map((code) => (
+			{inviteCodes.map((code) => (
 				<SpoileredUrlEmbed
 					key={code}
 					channelId={message.channelId}
@@ -700,7 +712,9 @@ export const MessageAttachments = observer(() => {
 			})()}
 			{UserSettings.renderEmbeds &&
 				!message.suppressEmbeds &&
-				message.embeds.map((embed, index) => {
+				message.embeds
+					.filter((embed) => !profileShare || getProfileShareUserId(embed.url ?? '') !== profileShare.userId)
+					.map((embed, index) => {
 					const embedKey = `${embed.id}-${index}`;
 					return (
 						<Embed
@@ -713,7 +727,7 @@ export const MessageAttachments = observer(() => {
 							data-flx="channel.message-attachments.embed"
 						/>
 					);
-				})}
+					})}
 			{UserSettings.renderReactions && reactions.length > 0 && (
 				<MessageReactions
 					message={message}

@@ -255,6 +255,23 @@
 	border-inline-start: 0.0625rem solid var(--user-area-divider-color);
 }
 
+.dmProfileSidebar {
+	display: flex;
+	height: 100%;
+	min-height: 0;
+	width: min(24rem, 32vw);
+	min-width: 21rem;
+	border-inline-start: 0.0625rem solid var(--user-area-divider-color);
+	background-color: var(--background-secondary);
+	overflow: hidden;
+}
+
+@media (max-width: 1279px) {
+	.dmProfileSidebar {
+		display: none;
+	}
+}
+
 .voiceJoinEmptyState {
 	position: relative;
 	display: flex;

@@ -42,6 +42,13 @@
 			reverse_proxy livekit:7880
 		}
 
+		@sidraInternal path /sidra/internal/*
+		respond @sidraInternal "Not Found" 404
+
+		handle /cosmetics/* {
+			reverse_proxy api:8080
+		}
+
 		handle_path /sidra/* {
 			reverse_proxy sidra:3000
 		}

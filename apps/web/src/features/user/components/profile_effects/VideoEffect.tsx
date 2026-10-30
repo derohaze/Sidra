@@ -7,8 +7,8 @@ import type React from 'react';
 import {useEffect, useRef} from 'react';
 
 /**
- * Video profile effects (the Angelic collection): a short seamless loop of light on pure black, served by the sidecar
- * from services/profile/effects/<id>/ (loop.webm, loop.mp4, poster.webp) at /sidra/effect-assets/<id>/. The layers draw it
+ * Video profile effects: a short seamless loop of light on pure black, served by the sidecar with byte-range support.
+ * The layers draw it from services/profile/effects/<id>/ (loop.webm, loop.mp4, poster.webp) at /sidra/effect-assets/<id>/
  * with `mix-blend-mode: screen` (set on the layer by ProfileEffect), so black disappears and only the light remains.
  *
  * The art is split between the two layers so text stays crisp: over the banner (and around the avatar) it is drawn in

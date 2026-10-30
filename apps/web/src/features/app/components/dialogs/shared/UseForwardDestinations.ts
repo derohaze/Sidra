@@ -41,15 +41,15 @@ import {useNow} from '@app/features/ui/state/Tick';
 import type {User} from '@app/features/user/models/User';
 import Users from '@app/features/user/state/Users';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
+import type {I18n} from '@lingui/core';
+import {msg} from '@lingui/core/macro';
+import {useLingui} from '@lingui/react/macro';
 import {SIDRABOT_ID} from '@sidra/constants/src/AppConstants';
 import {ChannelTypes, Permissions} from '@sidra/constants/src/ChannelConstants';
 import {GuildNSFWLevel, GuildOperations} from '@sidra/constants/src/GuildConstants';
 import {CHANNEL_RATE_LIMIT_PER_USER_MAX} from '@sidra/constants/src/LimitConstants';
 import type {MessageEmbed} from '@sidra/schema/src/domains/message/EmbedSchemas';
 import type {MessageAttachment} from '@sidra/schema/src/domains/message/MessageResponseSchemas';
-import type {I18n} from '@lingui/core';
-import {msg} from '@lingui/core/macro';
-import {useLingui} from '@lingui/react/macro';
 import {useEffect, useMemo, useState} from 'react';
 
 const GUILD_MESSAGES_DISABLED_DESCRIPTOR = msg({
@@ -88,6 +88,11 @@ const NO_DESTINATIONS: ReadonlyArray<ForwardDestination> = Object.freeze([]);
 const NO_STRINGS: ReadonlyArray<string> = Object.freeze([]);
 const NO_ATTACHMENTS: ReadonlyArray<MessageAttachment> = Object.freeze([]);
 const NO_EMBEDS: ReadonlyArray<MessageEmbed> = Object.freeze([]);
+const NO_MEDIA_NEEDS: ForwardMediaNeeds = Object.freeze({
+	hasAgeRestrictedMedia: false,
+	hasAttachments: false,
+	hasEmbeds: false,
+});
 const NO_SEARCH_RESULTS: ReadonlyArray<ForwardSearchResult> = Object.freeze([]);
 const NO_CONFUSABLES: ReadonlyMap<string, string> = new Map();
 const INITIAL_PINNED_DESTINATIONS: ForwardPinnedDestinations = Object.freeze({
@@ -116,7 +121,8 @@ export interface ForwardDestinationOption {
 
 interface UseForwardDestinationsOptions {
 	readonly mediaSelection: ForwardMediaSelection | undefined;
-	readonly message: Message;
+	readonly message?: Message;
+	readonly originChannelId?: string | null;
 }
 
 interface ForwardDestinationsState {
@@ -381,6 +387,7 @@ function resolveForwardComposerChannel(selected: ReadonlyArray<ForwardDestinatio
 export function useForwardDestinations({
 	mediaSelection,
 	message,
+	originChannelId,
 }: UseForwardDestinationsOptions): ForwardDestinationsState {
 	const {i18n} = useLingui();
 	const [filterText, setFilterText] = useState('');
@@ -388,7 +395,10 @@ export function useForwardDestinations({
 	const [stickyPicks, setStickyPicks] = useState(INITIAL_PINNED_DESTINATIONS);
 	const [confusables, setConfusables] = useState(() => getLoadedUnicodeConfusables() ?? NO_CONFUSABLES);
 	const searchCandidates = useMemo(() => createForwardSearchCandidates(i18n), [i18n, i18n.locale]);
-	const mediaNeeds = useMemo(() => resolveForwardMediaNeeds(message, mediaSelection), [message, mediaSelection]);
+	const mediaNeeds = useMemo(
+		() => (message ? resolveForwardMediaNeeds(message, mediaSelection) : NO_MEDIA_NEEDS),
+		[message, mediaSelection],
+	);
 	const parsedQuery = useMemo(() => parseForwardDestinationQuery(filterText), [filterText]);
 	const engineQuery = parsedQuery.query.trim() === '' ? '' : parsedQuery.query;
 	const currentPinned = pinForwardDestinations(stickyPicks, engineQuery, selected);
@@ -425,7 +435,11 @@ export function useForwardDestinations({
 					history: [...new Set(SelectedChannel.sortedRecentVisits.map((visit) => visit.channelId))],
 					accepts: isForwardRowValid,
 					mode: parsedQuery.mode,
-					origin: resolveForwardOrigin(message.channelId, Channels.getChannel(message.channelId)),
+					origin: message
+						? resolveForwardOrigin(message.channelId, Channels.getChannel(message.channelId))
+						: originChannelId
+							? resolveForwardOrigin(originChannelId, Channels.getChannel(originChannelId))
+							: null,
 					pinned: currentPinned.pinned,
 					resolveChannel: resolveForwardChannelRow,
 					resolveDestination: resolveForwardDestinationRow,

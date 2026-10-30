@@ -35,5 +35,5 @@ export const CaretLeftIcon = mirrorInRtl(BaseCaretLeftIcon);
 export const CaretRightIcon = mirrorInRtl(BaseCaretRightIcon);
 
 export function getCollapsedCaretAngle(): number {
-	return document.documentElement.dir === 'rtl' ? 90 : -90;
+	return document.documentElement.dataset.localeDirection === 'rtl' ? 90 : -90;
 }

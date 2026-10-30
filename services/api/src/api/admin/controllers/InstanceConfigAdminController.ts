@@ -158,6 +158,7 @@ async function buildInstanceConfigResponse(): Promise<InstanceConfigResponse> {
 		sso: {
 			enabled: ssoConfig.enabled,
 			enforced: ssoConfig.enforced,
+			username_from_provider: ssoConfig.usernameFromProvider,
 			display_name: ssoConfig.displayName,
 			button_label: ssoConfig.buttonLabel,
 			groups_claim: ssoConfig.groupsClaim,
@@ -191,7 +192,13 @@ async function buildInstanceConfigResponse(): Promise<InstanceConfigResponse> {
 			locked: accountIdentityLocked,
 			tag_style: accountIdentity.tagStyle,
 		},
-		app_public: appPublic,
+		app_public: {
+			...appPublic,
+			branding: {
+				...appPublic.branding,
+				custom_css: appPublic.branding.custom_css ?? null,
+			},
+		},
 		policy: {
 			single_community_enabled: policy.single_community_enabled,
 			single_community_guild_id: policy.single_community_guild_id,
@@ -483,6 +490,10 @@ export function InstanceConfigAdminController(app: HonoApp) {
 						readOptionalField(sso, "allowed_domains"),
 					),
 					autoProvision: mergeOptionalField(current.autoProvision, readOptionalField(sso, "auto_provision")),
+					usernameFromProvider: mergeOptionalField(
+						current.usernameFromProvider,
+						readOptionalField(sso, "username_from_provider"),
+					),
 				};
 				const validated = await normalizeAndValidateSsoConfig(next, {
 					testModeEnabled: Config.dev.testModeEnabled,
@@ -506,6 +517,7 @@ export function InstanceConfigAdminController(app: HonoApp) {
 					scope: supplied("scope", next.scope),
 					allowedEmailDomains: supplied("allowed_domains", validated.allowedEmailDomains),
 					autoProvision: supplied("auto_provision", next.autoProvision),
+					usernameFromProvider: supplied("username_from_provider", next.usernameFromProvider),
 				});
 			}
 			if (data.registration) {

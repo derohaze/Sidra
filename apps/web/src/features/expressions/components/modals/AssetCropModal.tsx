@@ -42,6 +42,10 @@ const CROP_COMMUNITY_ICON_TITLE_DESCRIPTOR = msg({
 	message: 'Crop community icon',
 	comment: 'Modal title for cropping a community icon before upload.',
 });
+const CROP_ROLE_ICON_TITLE_DESCRIPTOR = msg({
+	message: 'Crop role icon',
+	comment: 'Modal title for cropping a guild role icon before upload.',
+});
 const CROP_GROUP_ICON_TITLE_DESCRIPTOR = msg({
 	message: 'Crop group icon',
 	comment: 'Modal title for cropping a group DM icon before upload.',
@@ -136,6 +140,7 @@ export const AssetType = {
 	AVATAR: 'avatar',
 	GUILD_ICON: 'guild_icon',
 	CHANNEL_ICON: 'channel_icon',
+	ROLE_ICON: 'role_icon',
 	GUILD_BANNER: 'guild_banner',
 	PROFILE_BANNER: 'profile_banner',
 	SPLASH: 'splash',
@@ -180,6 +185,14 @@ const ASSET_CONFIGS: Record<AssetType, AssetConfig> = {
 		maxHeight: 1024,
 		minWidth: 256,
 		minHeight: 256,
+	},
+	[AssetType.ROLE_ICON]: {
+		aspectRatio: 1,
+		cropShape: 'round',
+		maxWidth: 1024,
+		maxHeight: 1024,
+		minWidth: 32,
+		minHeight: 32,
 	},
 	[AssetType.GUILD_BANNER]: {
 		aspectRatio: 16 / 9,
@@ -248,6 +261,8 @@ const getTitle = (i18n: I18n, assetType: AssetType): string => {
 			return i18n._(CROP_AVATAR_TITLE_DESCRIPTOR);
 		case AssetType.GUILD_ICON:
 			return i18n._(CROP_COMMUNITY_ICON_TITLE_DESCRIPTOR);
+		case AssetType.ROLE_ICON:
+			return i18n._(CROP_ROLE_ICON_TITLE_DESCRIPTOR);
 		case AssetType.CHANNEL_ICON:
 			return i18n._(CROP_GROUP_ICON_TITLE_DESCRIPTOR);
 		case AssetType.GUILD_BANNER:
@@ -269,6 +284,7 @@ const getDescription = (i18n: I18n, assetType: AssetType): string => {
 		case AssetType.AVATAR:
 			return i18n._(AVATAR_CROP_DESCRIPTION_DESCRIPTOR, dimensions);
 		case AssetType.GUILD_ICON:
+		case AssetType.ROLE_ICON:
 			return i18n._(COMMUNITY_ICON_CROP_DESCRIPTION_DESCRIPTOR, dimensions);
 		case AssetType.CHANNEL_ICON:
 			return i18n._(GROUP_ICON_CROP_DESCRIPTION_DESCRIPTOR, dimensions);
@@ -290,6 +306,7 @@ const getSaveButtonLabel = (i18n: I18n, assetType: AssetType): string => {
 			return i18n._(SAVE_AVATAR_DESCRIPTOR);
 		case AssetType.GUILD_ICON:
 		case AssetType.CHANNEL_ICON:
+		case AssetType.ROLE_ICON:
 			return i18n._(SAVE_ICON_DESCRIPTOR);
 		case AssetType.GUILD_BANNER:
 		case AssetType.PROFILE_BANNER:
@@ -307,6 +324,7 @@ const getErrorMessage = (i18n: I18n, assetType: AssetType): string => {
 			return i18n._(FAILED_TO_CROP_AVATAR_PLEASE_TRY_AGAIN_DESCRIPTOR);
 		case AssetType.GUILD_ICON:
 		case AssetType.CHANNEL_ICON:
+		case AssetType.ROLE_ICON:
 			return i18n._(FAILED_TO_CROP_ICON_PLEASE_TRY_AGAIN_DESCRIPTOR);
 		case AssetType.GUILD_BANNER:
 		case AssetType.PROFILE_BANNER:

@@ -102,6 +102,13 @@ async fn proxy_request(
 ) -> Response<Body> {
     let request_head = request_head_from_request(&request);
 
+    if is_internal_profile_path(&request_head.path) {
+        return Response::builder()
+            .status(StatusCode::NOT_FOUND)
+            .body(Body::empty())
+            .expect("valid 404 response");
+    }
+
     if let Some(location) = tunnel_public_redirect_location(&request_head) {
         return redirect_response(&request_head, &location).into_response();
     }
@@ -130,6 +137,11 @@ async fn proxy_request(
         client_addr,
     )
     .await
+}
+
+fn is_internal_profile_path(path: &str) -> bool {
+    let path = path.split('?').next().unwrap_or(path);
+    path == "/sidra/internal" || path.starts_with("/sidra/internal/")
 }
 
 async fn proxy_http(
@@ -700,6 +712,9 @@ mod tests {
         assert_eq!(sidra.prefix, "/sidra");
         assert_eq!(sidra.host, "sidra-service");
         assert_eq!(rewrite_path("/sidra/effects/@me", sidra), "/effects/@me");
+        assert!(is_internal_profile_path("/sidra/internal/cosmetics?kind=badge"));
+        assert!(!is_internal_profile_path("/sidra/cosmetics/@me"));
+        assert_eq!(route_for_path("/cosmetics/badge/staff/icon/abc.png").port, crate::manifest::API_PORT);
         let hmr = route_for_path("/ws");
         assert_eq!(hmr.host, crate::manifest::LOOPBACK_HOST);
         assert_eq!(hmr.port, crate::manifest::APP_PORT);

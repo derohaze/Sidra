@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {evaluateRefundEntitlementAction} from '@app/api/stripe/services/RefundRevocationPolicy';
+import {evaluateRefundEntitlementAction, isFullChargeRefund} from '@app/api/stripe/services/RefundRevocationPolicy';
 import {describe, expect, test} from 'vitest';
 
 const NOW_MS = Date.UTC(2026, 9, 21, 12, 0, 0);
@@ -78,5 +78,17 @@ describe('evaluateRefundEntitlementAction', () => {
 				refundedPeriodEndSeconds: NOW_SECONDS,
 			}),
 		).toEqual({revoke: false, reason: 'stale_period'});
+	});
+});
+
+describe('isFullChargeRefund', () => {
+	test('recognizes full refunds and preserves partial refunds', () => {
+		expect(isFullChargeRefund({amount: 1000, amount_refunded: 1000, refunded: false})).toBe(true);
+		expect(isFullChargeRefund({amount: 1000, amount_refunded: 300, refunded: false})).toBe(false);
+	});
+
+	test('keeps the existing fallback when refund amounts are missing', () => {
+		expect(isFullChargeRefund({amount: 1000, amount_refunded: 0, refunded: true})).toBe(true);
+		expect(isFullChargeRefund({amount_refunded: 300})).toBe(true);
 	});
 });

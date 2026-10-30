@@ -20,6 +20,22 @@ export interface RefundEntitlementInput {
 	nowMs: number;
 }
 
+export function isFullChargeRefund(charge: {
+	refunded?: boolean | null;
+	amount?: number | null;
+	amount_refunded?: number | null;
+}): boolean {
+	if (charge.refunded === true) {
+		return true;
+	}
+	if (typeof charge.amount !== 'number' || charge.amount <= 0 || typeof charge.amount_refunded !== 'number') {
+		// Without both amounts a partial refund cannot be proven, so keep the
+		// historical behaviour and treat the charge as fully refunded.
+		return true;
+	}
+	return charge.amount_refunded >= charge.amount;
+}
+
 /**
  * Refund policy: only a full refund of the invoice that covers the current
  * paid period revokes Premium, and only for the subscription the user still

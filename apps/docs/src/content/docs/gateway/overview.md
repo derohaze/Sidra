@@ -24,7 +24,7 @@ A client opens the socket, waits for Hello, sends Identify, and then heartbeats 
 {
   "op": 2,
   "d": {
-    "token": "flx_ZDb1GURItsMuYl1zvrgxv2qLBxyNmgNSEaWT",
+    "token": "sidra_ZDb1GURItsMuYl1zvrgxv2qLBxyNmgNSEaWT",
     "properties": {
       "os": "Linux",
       "browser": "Sidra Client",

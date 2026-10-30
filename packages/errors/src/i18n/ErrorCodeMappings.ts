@@ -522,6 +522,7 @@ export const ErrorCodeToI18nKey = {
 	[ValidationErrorCodes.FAVORITE_MEME_NAME_REQUIRED]: 'media_and_memes.favorite_meme_name_required',
 	[ValidationErrorCodes.FAVORITE_MEME_NOT_FOUND]: 'media_and_memes.favorite_meme_not_found',
 	[ValidationErrorCodes.CANNOT_SET_HOIST_FOR_EVERYONE_ROLE]: 'roles.cannot_set_everyone_hoist',
+	[ValidationErrorCodes.CANNOT_SET_ICON_ON_EVERYONE_ROLE]: 'roles.cannot_set_everyone_icon',
 	[ValidationErrorCodes.PARSE_AND_USERS_OR_ROLES_CANNOT_BE_USED_TOGETHER]:
 		'roles.parse_and_users_or_roles_cannot_be_used_together',
 	[ValidationErrorCodes.ANIMATED_GUILD_BANNER_REQUIRES_FEATURE]:

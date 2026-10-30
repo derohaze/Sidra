@@ -8,13 +8,14 @@ services:
       # New accounts join the Sidra community automatically.
       SIDRA_AUTO_JOIN_INVITE_CODE: sidra
       SIDRA_PROFILE_SERVICE_URL: http://sidra-svc:3000
+      SIDRA_PROFILE_SERVICE_TOKEN: ${SIDRA_PROFILE_SERVICE_TOKEN:?set SIDRA_PROFILE_SERVICE_TOKEN in .env}
   worker:
     environment:
       SIDRA_AUTO_JOIN_INVITE_CODE: sidra
   # Sidra sidecar (services/profile/service/server.ts): per-user state Sidra's API has no field for, e.g. profile effects.
   # The edge serves it at /sidra/*.
   sidra-svc:
-    image: oven/bun:1-alpine
+    image: oven/bun:1.3.5-alpine
     restart: ${SIDRA_RESTART_POLICY:-unless-stopped}
     init: true
     stop_grace_period: 30s
@@ -24,6 +25,7 @@ services:
     environment:
       PORT: "3000"
       DATA_DIR: /data
+      SIDRA_PROFILE_SERVICE_TOKEN: ${SIDRA_PROFILE_SERVICE_TOKEN:?set SIDRA_PROFILE_SERVICE_TOKEN in .env}
       SIDRA_API_URL: http://api:8080
       # Sidra's API checks Origin on browser-style requests; send the public origin.
       SIDRA_ORIGIN: ${SIDRA_SIDRA_ORIGIN:-${SIDRA_PUBLIC_ORIGIN:-http://localhost:3131}}

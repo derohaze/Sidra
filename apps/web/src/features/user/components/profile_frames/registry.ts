@@ -17,13 +17,13 @@ import {msg} from '@lingui/core/macro';
 /**
  * Every Sidra profile frame. A frame is illustrated artwork hugging the card's outline: a rich band along the top
  * that rises above the card, optional trims, and a piece along the bottom edge. Still artwork lives in
- * services/profile/frames/<id>/<piece>.webp; animated video frames reuse loop assets in services/profile/effects.
+ * services/profile/frames/<id>/<piece>.webp.
  *
  * To add one:
  *  1. add its id to PROFILE_FRAME_IDS (features/user/utils/ProfileFrameIds.ts) and to FRAME_IDS in
  *     services/profile/service/server.ts (or the SIDRA_FRAME_IDS env var of the sidra-svc container);
  *  2. put still pieces in services/profile/frames/<id>/ (transparent WebP, ~1280px wide for bands) and describe their
- *     placement below, in card widths (see FramePiece), or configure a video asset;
+ *     placement below, in card widths (see FramePiece);
  *  3. optionally add a small animated SVG overlay (overlays.tsx). The picker tiles render it automatically.
  */
 
@@ -61,15 +61,6 @@ export interface ProfileFrameDefinition {
 	Overlay?: FrameOverlay;
 	video?: ProfileFrameVideoDefinition;
 }
-
-const VIDEO_FRAME_SPILL = {
-	spillTop: 0.22,
-	spillBottom: 0.06,
-	spillSides: 0.045,
-	innerTop: 0.04,
-	innerBottom: 0.02,
-	innerSides: 0.02,
-} as const;
 
 const DEFINITIONS: Record<ProfileFrameId, Omit<ProfileFrameDefinition, 'id'>> = {
 	starlit_sparkles: {
@@ -136,51 +127,6 @@ const DEFINITIONS: Record<ProfileFrameId, Omit<ProfileFrameDefinition, 'id'>> = 
 		],
 		Overlay: KittyOverlay,
 	},
-	seraph: {
-		name: msg({message: 'Seraph', comment: 'Name of a premium profile frame with luminous angel wings and a halo.'}),
-		description: msg({
-			message: 'Luminous feathered wings and a halo rise above your card and sweep down the edges.',
-			comment: 'Short description of the Seraph profile frame.',
-		}),
-		pieces: [],
-		video: {...VIDEO_FRAME_SPILL, position: '50% 20%'},
-	},
-	moonwing: {
-		name: msg({message: 'Moonwing', comment: 'Name of a premium profile frame with silver butterflies.'}),
-		description: msg({
-			message: 'Pale silver butterflies flutter above and along the edges of your card.',
-			comment: 'Short description of the Moonwing profile frame.',
-		}),
-		pieces: [],
-		video: {...VIDEO_FRAME_SPILL, position: '50% 30%'},
-	},
-	halo_light: {
-		name: msg({message: 'Halo Light', comment: 'Name of a premium profile frame with a golden halo.'}),
-		description: msg({
-			message: 'A golden halo pours soft rays over the top and edges of your card.',
-			comment: 'Short description of the Halo Light profile frame.',
-		}),
-		pieces: [],
-		video: {...VIDEO_FRAME_SPILL, position: '50% 10%'},
-	},
-	feather_fall: {
-		name: msg({message: 'Feather Fall', comment: 'Name of a premium profile frame with drifting white feathers.'}),
-		description: msg({
-			message: 'White feathers drift around the top and sides of your card, catching the light.',
-			comment: 'Short description of the Feather Fall profile frame.',
-		}),
-		pieces: [],
-		video: {...VIDEO_FRAME_SPILL, position: '50% 30%'},
-	},
-	stardust_veil: {
-		name: msg({message: 'Stardust Veil', comment: 'Name of a premium profile frame with silver sparkles.'}),
-		description: msg({
-			message: 'A fine veil of silver stardust frames your card and twinkles.',
-			comment: 'Short description of the Stardust Veil profile frame.',
-		}),
-		pieces: [],
-		video: {...VIDEO_FRAME_SPILL, position: '50% 40%'},
-	},
 };
 
 export const PROFILE_FRAMES: ReadonlyArray<ProfileFrameDefinition> = PROFILE_FRAME_IDS.map((id) => ({
@@ -206,55 +152,87 @@ export function profileFrameVideoAssetUrl(id: string, file: 'loop.webm' | 'loop.
 const OVERLAY_MARGIN = 0.03;
 
 /**
- * How far a frame reaches beyond the card at a given card width, in px: `top` above the top edge, `bottom` below the
- * bottom edge. Hosts pad by this so popouts are positioned (and kept on screen) with the frame included.
+ * How far a frame reaches beyond each edge of the card at a given card width. Hosts pad by this so the full frame is
+ * included in the rendered surface.
  */
 export function getProfileFrameSpill(
 	id: string | null | undefined,
 	cardWidth: number,
-): {top: number; bottom: number} {
-	if (!id) return {top: 0, bottom: 0};
-	if (!PROFILE_FRAME_IDS.includes(id as ProfileFrameId)) {
-		const item = CosmeticCatalogStore.getItem('avatar_frame', id);
-		if (!item) return {top: 0, bottom: 0};
+	loadCatalog = true,
+): {top: number; bottom: number; left: number; right: number} {
+	if (!id) return {top: 0, bottom: 0, left: 0, right: 0};
+	const item = loadCatalog
+		? CosmeticCatalogStore.getItem('avatar_frame', id)
+		: CosmeticCatalogStore.getCachedItem('avatar_frame', id);
+	if (item || !PROFILE_FRAME_IDS.includes(id as ProfileFrameId)) {
+		if (!item) return {top: 0, bottom: 0, left: 0, right: 0};
 		const config = item.renderer_config;
 		const pieces = Array.isArray(config.pieces) ? config.pieces : [];
 		let top = 0;
 		let bottom = 0;
+		let left = 0;
+		let right = 0;
 		for (const value of pieces) {
 			if (!value || typeof value !== 'object') continue;
 			const piece = value as Record<string, unknown>;
 			const y = piece.y;
 			const h = piece.h;
-			if (typeof y !== 'number' || !Number.isFinite(y) || typeof h !== 'number' || !Number.isFinite(h)) continue;
-			if (piece.anchor === 'top') top = Math.max(top, Math.max(0, -y));
-			else if (piece.anchor === 'bottom') bottom = Math.max(bottom, Math.max(0, y + h));
+			const x = piece.x;
+			const w = piece.w;
+			if (
+				typeof y === 'number' &&
+				Number.isFinite(y) &&
+				typeof h === 'number' &&
+				Number.isFinite(h)
+			) {
+				if (piece.anchor === 'top') top = Math.max(top, Math.max(0, -y));
+				else if (piece.anchor === 'bottom') bottom = Math.max(bottom, Math.max(0, y + h));
+			}
+			if (typeof x === 'number' && Number.isFinite(x) && typeof w === 'number' && Number.isFinite(w)) {
+				left = Math.max(left, Math.max(0, -x));
+				right = Math.max(right, Math.max(0, x + w - 1));
+			}
 		}
 		if (item.renderer === 'video_frame') {
 			const spillTop = config.spillTop;
 			const spillBottom = config.spillBottom;
+			const spillSides = config.spillSides;
 			if (typeof spillTop === 'number' && spillTop >= 0 && spillTop <= 1) top = Math.max(top, spillTop);
 			if (typeof spillBottom === 'number' && spillBottom >= 0 && spillBottom <= 1) bottom = Math.max(bottom, spillBottom);
+			if (typeof spillSides === 'number' && spillSides >= 0 && spillSides <= 1) {
+				left = Math.max(left, spillSides);
+				right = Math.max(right, spillSides);
+			}
 		}
 		return {
 			top: Math.ceil(Math.min(2, top + OVERLAY_MARGIN) * cardWidth),
 			bottom: Math.ceil(Math.min(2, bottom + (bottom > 0 ? OVERLAY_MARGIN : 0)) * cardWidth),
+			left: Math.ceil(Math.min(2, left + (left > 0 ? OVERLAY_MARGIN : 0)) * cardWidth),
+			right: Math.ceil(Math.min(2, right + (right > 0 ? OVERLAY_MARGIN : 0)) * cardWidth),
 		};
 	}
 	const frameId = id as ProfileFrameId;
 	let top = 0;
 	let bottom = 0;
+	let left = 0;
+	let right = 0;
 	for (const piece of DEFINITIONS[frameId].pieces) {
 		if (piece.anchor === 'top') top = Math.max(top, -piece.y);
 		else bottom = Math.max(bottom, piece.y + piece.h);
+		left = Math.max(left, -piece.x);
+		right = Math.max(right, piece.x + piece.w - 1);
 	}
 	const video = DEFINITIONS[frameId].video;
 	if (video) {
 		top = Math.max(top, video.spillTop);
 		bottom = Math.max(bottom, video.spillBottom);
+		left = Math.max(left, video.spillSides);
+		right = Math.max(right, video.spillSides);
 	}
 	return {
 		top: Math.ceil((top + OVERLAY_MARGIN) * cardWidth),
 		bottom: Math.ceil((bottom + (bottom > 0 ? OVERLAY_MARGIN : 0)) * cardWidth),
+		left: Math.ceil((left + (left > 0 ? OVERLAY_MARGIN : 0)) * cardWidth),
+		right: Math.ceil((right + (right > 0 ? OVERLAY_MARGIN : 0)) * cardWidth),
 	};
 }

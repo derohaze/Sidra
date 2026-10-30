@@ -14,7 +14,7 @@ import type {User} from '@app/api/models/User';
 import {getInvoiceLatestLinePeriodEnd, getInvoiceLatestLinePeriodStart} from '@app/api/stripe/StripeSubscriptionPeriod';
 import {extractId} from '@app/api/stripe/StripeUtils';
 import {shouldBlockFurtherPurchases} from '@app/api/stripe/services/RefundAllowance';
-import {evaluateRefundEntitlementAction} from '@app/api/stripe/services/RefundRevocationPolicy';
+import {evaluateRefundEntitlementAction, isFullChargeRefund} from '@app/api/stripe/services/RefundRevocationPolicy';
 import type {StripeGiftReversalHandler} from '@app/api/stripe/services/StripeGiftReversalHandler';
 import type {StripePaymentFraudService} from '@app/api/stripe/services/StripePaymentFraudService';
 import type {StripeSubscriptionService} from '@app/api/stripe/services/StripeSubscriptionService';
@@ -309,15 +309,7 @@ export class StripeDisputeWebhookHandler {
 	}
 
 	private isFullRefund(charge: Stripe.Charge): boolean {
-		if (charge.refunded === true) {
-			return true;
-		}
-		if (typeof charge.amount !== 'number' || charge.amount <= 0 || typeof charge.amount_refunded !== 'number') {
-			// Without both amounts a partial refund cannot be proven, so keep the
-			// historical behaviour and treat the charge as fully refunded.
-			return true;
-		}
-		return charge.amount_refunded >= charge.amount;
+		return isFullChargeRefund(charge);
 	}
 
 	/**

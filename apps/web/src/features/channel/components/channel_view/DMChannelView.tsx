@@ -17,6 +17,7 @@ import {ChannelCompactCallSurface} from '@app/features/channel/components/channe
 import {ChannelViewScaffold} from '@app/features/channel/components/channel_view/ChannelViewScaffold';
 import {CallControls} from '@app/features/channel/components/channel_view/dm_channel_view/CallControls';
 import {CallParticipantsRow} from '@app/features/channel/components/channel_view/dm_channel_view/CallParticipantsRow';
+import {DMWelcomeSection} from '@app/features/channel/components/direct_message/DMWelcomeSection';
 import {
 	CALL_AVAILABLE_DESCRIPTOR,
 	CONNECTING_DESCRIPTOR,
@@ -358,7 +359,7 @@ export const DMChannelView = observer(({channelId}: DMChannelViewProps) => {
 							onVoiceCallChromePinChange={setIsVoiceCallChromePinnedByHeader}
 							data-flx="channel.channel-view.dm-channel-view.channel-header"
 						/>
-						{callExistsAndOngoing &&
+						{showCallBackground &&
 							call &&
 							channel &&
 							(isMobileExperience ? (
@@ -525,6 +526,14 @@ export const DMChannelView = observer(({channelId}: DMChannelViewProps) => {
 						</div>
 					) : shouldRenderMemberList ? (
 						<ChannelMembers channel={channel} data-flx="channel.channel-view.dm-channel-view.channel-members" />
+					) : isDM && recipient && !isMobileLayout && !showCallBackground ? (
+						<aside className={styles.dmProfileSidebar} data-flx="channel.channel-view.dm-channel-view.dm-profile-sidebar">
+							<DMWelcomeSection
+								userId={recipient.id}
+								channel={channel}
+								data-flx="channel.channel-view.dm-channel-view.dm-profile-sidebar.profile"
+							/>
+						</aside>
 					) : null
 				}
 				chatAreaInert={isCompactCallChatSuppressed}

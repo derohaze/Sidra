@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {Routes} from '@app/app/Routes';
+import {isDirectInvitePathname} from '@app/features/invite/utils/InvitePathUtils';
 import {
 	CHANNEL_TEXTAREA_SELECTOR,
 	isChannelTextareaElement,
@@ -51,6 +52,7 @@ export const KeyboardModeListener = observer(() => {
 			path.startsWith(Routes.VERIFY_EMAIL) ||
 			path.startsWith(Routes.AUTHORIZE_IP) ||
 			path.startsWith(Routes.OAUTH_AUTHORIZE) ||
+			isDirectInvitePathname(path) ||
 			path.startsWith('/invite/') ||
 			path.startsWith('/gift/')
 		);

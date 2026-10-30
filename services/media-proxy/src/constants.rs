@@ -55,6 +55,7 @@ pub enum AssetKind {
     EmbedSplash,
     Emoji,
     Sticker,
+    RoleIcon,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
@@ -149,6 +150,7 @@ pub fn dims_for(kind: AssetKind) -> Dims {
         },
         AssetKind::Emoji => Dims { min: 32, max: 512 },
         AssetKind::Sticker => Dims { min: 128, max: 512 },
+        AssetKind::RoleIcon => Dims { min: 16, max: 512 },
     }
 }
 
@@ -209,5 +211,7 @@ mod tests {
         assert_eq!(1024, asset_cache_key(Some("1024"), AssetKind::Avatar));
         assert_eq!(512, asset_cache_key(Some("99999"), AssetKind::Emoji));
         assert_eq!(512, asset_cache_key(Some("99999"), AssetKind::Sticker));
+        assert_eq!(16, asset_cache_key(Some("8"), AssetKind::RoleIcon));
+        assert_eq!(512, asset_cache_key(Some("99999"), AssetKind::RoleIcon));
     }
 }

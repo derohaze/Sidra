@@ -36,6 +36,7 @@ export const SystemMessageUsername = React.forwardRef<
 		>
 			<span
 				className={clsx(styles.systemMessageLink, contextMenuOpen && styles.contextMenuUnderline)}
+				dir="auto"
 				role="button"
 				tabIndex={-1}
 				style={{color: member?.getColorString()}}

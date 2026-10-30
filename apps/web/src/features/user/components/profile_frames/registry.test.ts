@@ -1,22 +1,22 @@
+// @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {installRuntimeBootstrap} from '@app/features/platform/state/__fixtures__/RuntimeBootstrapFixture';
-import {getProfileEffectsInCollection} from '@app/features/user/components/profile_effects/registry';
-import {ProfileFrameVideo} from '@app/features/user/components/profile_frames/ProfileFrameVideo';
 import {
-	getProfileFrameDefinition,
 	getProfileFrameSpill,
 	PROFILE_FRAMES,
 } from '@app/features/user/components/profile_frames/registry';
-import {DISABLED_PROFILE_EFFECT_IDS} from '@app/features/user/utils/ProfileEffectIds';
-import {PREMIUM_PROFILE_FRAME_IDS, type ProfileFrameId} from '@app/features/user/utils/ProfileFrameIds';
-import {createElement} from 'react';
-import {renderToStaticMarkup} from 'react-dom/server';
+import {PROFILE_EFFECT_IDS} from '@app/features/user/utils/ProfileEffectIds';
+import {PROFILE_FRAME_IDS} from '@app/features/user/utils/ProfileFrameIds';
+import type {CosmeticCatalogItem} from '@app/features/user/state/CosmeticCatalogStore';
 import {beforeEach, describe, expect, test, vi} from 'vitest';
 
-vi.mock('@lingui/core/macro', () => ({msg: (descriptor: unknown) => descriptor}));
+const mocks = vi.hoisted(() => ({getItem: vi.fn()}));
 
-const VIDEO_FRAME_IDS: ReadonlyArray<ProfileFrameId> = [
+vi.mock('@lingui/core/macro', () => ({msg: (descriptor: unknown) => descriptor}));
+vi.mock('@app/features/user/state/CosmeticCatalogStore', () => ({default: {getItem: mocks.getItem}}));
+
+const REMOVED_ANGELIC_COSMETIC_IDS: ReadonlyArray<string> = [
 	'seraph',
 	'moonwing',
 	'halo_light',
@@ -26,40 +26,35 @@ const VIDEO_FRAME_IDS: ReadonlyArray<ProfileFrameId> = [
 
 beforeEach(() => {
 	installRuntimeBootstrap();
+	mocks.getItem.mockReset();
 });
 
-describe('animated premium profile frames', () => {
-	test.each(VIDEO_FRAME_IDS)('%s is a frame, not an effect choice', (id) => {
-		expect(PREMIUM_PROFILE_FRAME_IDS.has(id)).toBe(true);
-		expect(PROFILE_FRAMES.some((frame) => frame.id === id)).toBe(true);
-		expect(DISABLED_PROFILE_EFFECT_IDS.has(id)).toBe(true);
-		expect(getProfileEffectsInCollection('angelic').some((effect) => effect.id === id)).toBe(false);
-		expect(getProfileFrameSpill(id, 300).top).toBeGreaterThan(0);
+describe('removed profile cosmetics', () => {
+	test.each(REMOVED_ANGELIC_COSMETIC_IDS)('%s is no longer available', (id) => {
+		expect(PROFILE_FRAMES.some((frame) => frame.id === id)).toBe(false);
+		expect((PROFILE_EFFECT_IDS as ReadonlyArray<string>).includes(id)).toBe(false);
+		expect((PROFILE_FRAME_IDS as ReadonlyArray<string>).includes(id)).toBe(false);
 	});
+});
 
-	test.each(VIDEO_FRAME_IDS)('%s renders a masked looping video that spills outside the card', (id) => {
-		const definition = getProfileFrameDefinition(id).video!;
-		const spill = getProfileFrameSpill(id, 300);
-		const markup = renderToStaticMarkup(
-			createElement(ProfileFrameVideo, {
-				frame: id,
-				width: 300,
-				height: 400,
-				spillTop: spill.top,
-				spillBottom: spill.bottom,
-				spillSides: definition.spillSides * 300,
-				innerTop: definition.innerTop * 300,
-				innerBottom: definition.innerBottom * 300,
-				innerSides: definition.innerSides * 300,
-				position: definition.position,
-				still: false,
-			}),
-		);
+test('uses edited built-in catalog renderer geometry before the static frame definition', () => {
+	const item: CosmeticCatalogItem = {
+		id: 'starlit_sparkles',
+		kind: 'avatar_frame',
+		name: 'Edited frame',
+		description: '',
+		collection: 'Frames',
+		sort_order: 0,
+		enabled: true,
+		premium_required: false,
+		assignment_required: false,
+		renderer: 'image_layers',
+		renderer_config: {pieces: [{name: 'top', role: 'top', anchor: 'top', x: 0, y: -0.7, w: 1, h: 0.1}]},
+		asset_version: 2,
+		legacy_origin: 'frames/starlit_sparkles',
+		assets: [],
+	};
+	mocks.getItem.mockReturnValue(item);
 
-		expect(markup).toContain(`effect-assets/${id}/loop.webm`);
-		expect(markup).toContain(`effect-assets/${id}/loop.mp4`);
-		expect(markup).toContain('autoPlay=""');
-		expect(markup).toContain('mask-image:linear-gradient');
-		expect(markup).toContain(`top:-${spill.top}px`);
-	});
+	expect(getProfileFrameSpill('starlit_sparkles', 300).top).toBe(219);
 });

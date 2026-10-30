@@ -54,12 +54,42 @@ func TestExternalPostgresDetection(t *testing.T) {
 }
 
 func TestDocumentedCommandsAreRouted(t *testing.T) {
-	commands := []string{"init", "install", "doctor", "status", "logs", "start", "stop", "restart", "upgrade", "rollback", "backup", "auto-upgrade", "restore", "search", "config"}
+	commands := []string{"init", "install", "doctor", "status", "logs", "start", "stop", "restart", "upgrade", "rollback", "backup", "auto-upgrade", "restore", "search", "config", "use"}
 	_, stdout, _ := run(t, "help")
 	for _, command := range commands {
 		if !strings.Contains(stdout, "  "+command) {
 			t.Errorf("help does not list %s", command)
 		}
+	}
+}
+
+func TestUseSelectsInstanceWithoutContainerRuntime(t *testing.T) {
+	configDir := t.TempDir()
+	if runtime.GOOS == "windows" {
+		t.Setenv("APPDATA", configDir)
+	} else {
+		t.Setenv("XDG_CONFIG_HOME", configDir)
+	}
+	t.Setenv("SIDRACTL_DEPLOY_DIR", "")
+	instanceDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(instanceDir, "docker-compose.yml"), []byte("services: {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	code, stdout, stderr := run(t, "use", instanceDir)
+	if code != 0 || stderr != "" || !strings.Contains(stdout, "by default for this account") {
+		t.Fatalf("use: code=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+	selected, err := deploy.DefaultInstance()
+	if err != nil {
+		t.Fatal(err)
+	}
+	absolute, err := filepath.Abs(instanceDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if selected != absolute {
+		t.Fatalf("selected instance = %q, want %q", selected, absolute)
 	}
 }
 

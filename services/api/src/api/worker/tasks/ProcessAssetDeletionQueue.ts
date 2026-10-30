@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {createGuildID, createUserID} from '@app/api/BrandedTypes';
+import {createGuildID, createRoleID, createUserID} from '@app/api/BrandedTypes';
 import {Config} from '@app/api/Config';
 import type {GuildRepository} from '@app/api/guild/repositories/GuildRepository';
 import {stripAnimationPrefix} from '@app/api/infrastructure/AssetEntitlementUtils';
@@ -30,7 +30,7 @@ interface ProcessItemResult {
 
 interface AssetReferenceRepositories {
 	userRepository: Pick<UserRepository, 'findUnique'>;
-	guildRepository: Pick<GuildRepository, 'findUnique' | 'getMember'>;
+	guildRepository: Pick<GuildRepository, 'findUnique' | 'getMember' | 'getRole'>;
 }
 
 interface AssetDeletionDependencies extends AssetReferenceRepositories {
@@ -169,7 +169,7 @@ async function isQueuedAssetStillCurrent(
 	item: QueuedAssetDeletion,
 	deps: AssetReferenceRepositories,
 ): Promise<boolean> {
-	const references = inferAssetReferencesFromS3Key(item.s3Key);
+	const references = inferAssetReferencesFromS3Key(item.s3Key, item.staleReference);
 	const {staleReference} = item;
 	if (
 		staleReference &&
@@ -222,10 +222,15 @@ async function getCurrentAssetHash(
 		const member = await deps.guildRepository.getMember(createGuildID(guildId), createUserID(entityId));
 		return (assetType === 'avatar' ? member?.avatarHash : member?.bannerHash) ?? null;
 	}
+	if (reference.entityType === 'role' && assetType === 'role_icon') {
+		const guildId = parseAssetEntityId(reference.guildId, 'guildId');
+		const role = await deps.guildRepository.getRole(createRoleID(entityId), createGuildID(guildId));
+		return role?.iconHash ?? null;
+	}
 	throw new Error('Asset deletion reference has an unsupported entity and asset combination');
 }
 
-function inferAssetReferencesFromS3Key(s3Key: string): Array<QueuedAssetReference> {
+function inferAssetReferencesFromS3Key(s3Key: string, staleReference?: QueuedAssetReference): Array<QueuedAssetReference> {
 	const parts = s3Key.split('/');
 	switch (parts[0]) {
 		case 'avatars':
@@ -240,6 +245,11 @@ function inferAssetReferencesFromS3Key(s3Key: string): Array<QueuedAssetReferenc
 			return [createAssetReference(parts, 'user', 'banner'), createAssetReference(parts, 'guild', 'banner')];
 		case 'branding':
 			throw new Error('Branding asset deletion requires an instance reference lookup');
+		case 'role-icons':
+			if (parts.length !== 3 || staleReference?.entityType !== 'role' || staleReference.assetType !== 'role_icon') {
+				throw new Error('Role icon asset deletion requires a matching role reference');
+			}
+			return [{...staleReference, entityId: parts[1]!, hash: parts[2]!}];
 		case 'guilds':
 			if (parts.length !== 6 || parts[2] !== 'users' || (parts[4] !== 'avatars' && parts[4] !== 'banners')) {
 				throw new Error('Asset deletion storage key has an invalid guild member path');

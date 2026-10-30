@@ -314,6 +314,24 @@ Returns the guild icon under the icon size class.
 
 The [image asset response](#image-asset-response) applies.
 
+## Get role icon
+
+<RouteHeader method="GET" path="/role-icons/{role_id}/{hash}.{ext}" unauthenticated />
+
+Returns a guild role icon under the role icon size class. Requested output sizes are clamped from 16 to 512 pixels.
+
+### Path parameters
+
+| Field | Type | Description |
+| --- | --- | --- |
+| role_id | string | The role [snowflake](/snowflakes/) paired with the icon hash |
+| hash | string | The icon hash, under the [image asset contract](#image-asset-contract) |
+| ext | string | The path extension, which selects the output format |
+
+### Response
+
+The [image asset response](#image-asset-response) applies.
+
 ## Get instance branding
 
 <RouteHeader method="GET" path="/branding/{entity_id}/{hash}.{ext}" unauthenticated />

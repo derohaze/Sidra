@@ -1,5 +1,5 @@
 # Sidra profile sidecar (profile effects, badges and frames) on :3000.
-FROM oven/bun:1-alpine
+FROM oven/bun:1.3.5-alpine
 WORKDIR /app
 COPY services/profile/service/ /app/
 COPY services/profile/frames/ /frames/

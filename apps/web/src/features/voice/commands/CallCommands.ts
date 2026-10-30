@@ -108,29 +108,31 @@ function clearPendingRing(): void {
 	}
 }
 
+function ringPendingCallIfConnected(pending: PendingRing): void {
+	if (pendingRing !== pending || !MediaEngine.connected || MediaEngine.channelId !== pending.channelId) return;
+	clearPendingRing();
+	void ringCallRecipients(pending.channelId, pending.recipients).catch((error) => {
+		if (failureCode(error) === APIErrorCodes.NEW_CONVERSATIONS_LIMITED) {
+			showDmActionErrorModal(error);
+			void leaveCall(pending.channelId);
+			return;
+		}
+		logger.error('Failed to ring call recipients:', error);
+	});
+}
+
 function setupPendingRing(channelId: string, recipients: Array<string>): void {
 	clearPendingRing();
-	const dispose = reaction(
+	const pending: PendingRing = {channelId, recipients, dispose: () => {}};
+	pendingRing = pending;
+	pending.dispose = reaction(
 		() => ({
 			connected: MediaEngine.connected,
 			currentChannelId: MediaEngine.channelId,
 		}),
-		({connected, currentChannelId}) => {
-			if (connected && currentChannelId === channelId && pendingRing?.channelId === channelId) {
-				void ringCallRecipients(channelId, pendingRing.recipients).catch((error) => {
-					if (failureCode(error) === APIErrorCodes.NEW_CONVERSATIONS_LIMITED) {
-						showDmActionErrorModal(error);
-						void leaveCall(channelId);
-						return;
-					}
-					logger.error('Failed to ring call recipients:', error);
-				});
-				clearPendingRing();
-			}
-		},
-		{fireImmediately: true},
+		() => ringPendingCallIfConnected(pending),
 	);
-	pendingRing = {channelId, recipients, dispose};
+	ringPendingCallIfConnected(pending);
 }
 
 export function startCall(channelId: string): void {

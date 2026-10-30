@@ -18,6 +18,7 @@ export const PROFILE_EFFECT_BANNER_ATTR = 'data-profile-effect-banner';
 
 interface ProfileEffectProps {
 	effect: string | null | undefined;
+	loadCatalog?: boolean;
 	/** Corner radius of the card the effect hugs, in px. */
 	radius?: number;
 	/** Draw a still frame instead of animating (as under reduced motion). */
@@ -98,7 +99,13 @@ function makeImageLayer(item: NonNullable<ReturnType<typeof CosmeticCatalogStore
  * `position: relative` and `isolation: isolate` (see `.host` in ProfileEffect.module.css, exported as
  * `profileEffectHostClassName`).
  */
-export const ProfileEffect: React.FC<ProfileEffectProps> = observer(({effect, radius = 6, still = false, fadeOnHover = true}) => {
+export const ProfileEffect: React.FC<ProfileEffectProps> = observer(({
+	effect,
+	loadCatalog = true,
+	radius = 6,
+	still = false,
+	fadeOnHover = true,
+}) => {
 	const backRef = useRef<HTMLDivElement>(null);
 	const [geometry, setGeometry] = useState<ProfileEffectGeometry | null>(null);
 	const idPrefix = `pfx${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -129,14 +136,18 @@ export const ProfileEffect: React.FC<ProfileEffectProps> = observer(({effect, ra
 		};
 	}, [effect]);
 
-	const staticDefinition = effect && isProfileEffectId(effect) ? getProfileEffectDefinition(effect) : null;
-	const cosmetic = effect && !staticDefinition ? CosmeticCatalogStore.getItem('profile_effect', effect) : undefined;
+	const cosmetic = effect
+		? loadCatalog
+			? CosmeticCatalogStore.getItem('profile_effect', effect)
+			: CosmeticCatalogStore.getCachedItem('profile_effect', effect)
+		: undefined;
+	const staticDefinition = effect && !cosmetic && isProfileEffectId(effect) ? getProfileEffectDefinition(effect) : null;
 	const rendererId = cosmetic?.renderer_config.rendererId;
 	const rendererDefinition = typeof rendererId === 'string' && isProfileEffectId(rendererId) ? getProfileEffectDefinition(rendererId) : null;
 	const dynamicLayer = useMemo(() => {
 		if (!cosmetic || !effect) return null;
 		if (cosmetic.renderer === 'image_layers') return makeImageLayer(cosmetic);
-		if (['media_effect', 'video_effect', 'legacy_video'].includes(cosmetic.renderer)) {
+		if (['media_effect', 'video_effect'].includes(cosmetic.renderer)) {
 			return videoEffectLayer({
 				id: effect,
 				position: typeof cosmetic.renderer_config.position === 'string' ? cosmetic.renderer_config.position : undefined,
@@ -149,11 +160,17 @@ export const ProfileEffect: React.FC<ProfileEffectProps> = observer(({effect, ra
 		}
 		return null;
 	}, [cosmetic, effect]);
-	const Layer = staticDefinition?.Layer ?? rendererDefinition?.Layer ?? dynamicLayer;
-	if (!effect) return null;
+	const Layer = cosmetic ? rendererDefinition?.Layer ?? dynamicLayer : staticDefinition?.Layer ?? rendererDefinition?.Layer ?? dynamicLayer;
+	if (
+		!effect ||
+		(loadCatalog
+			? CosmeticCatalogStore.isUnavailable('profile_effect', effect)
+			: CosmeticCatalogStore.isUnavailableCached('profile_effect', effect))
+	)
+		return null;
 	const ready = geometry != null && geometry.width > 0 && geometry.height > 0;
 	if (!Layer) return null;
-	const blend = staticDefinition?.blend ?? (cosmetic?.renderer_config.blend === 'normal' ? undefined : 'screen');
+	const blend = cosmetic ? (cosmetic.renderer_config.blend === 'normal' ? undefined : 'screen') : staticDefinition?.blend;
 	const staticAttr = reducedMotion ? '' : undefined;
 	const layerClass = clsx(
 		styles.layer,

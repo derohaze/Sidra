@@ -2,8 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import { blocklistFieldValue, canTogglePremiumFlag, canToggleUserFlag, encodePremiumFlagChanges } from "@/lib/admin-values";
 import { USER_FLAGS_ADDABLE, USER_FLAGS_BULK_REMOVABLE } from "@/components/console/admin-options";
+import { emptyDraft } from "@/components/console/CosmeticCatalog";
 
 describe("admin form value encoding", () => {
+  it.each(["badge", "avatar_frame", "profile_effect"] as const)("starts a %s draft with a safe renderer", (kind) => {
+    const draft = emptyDraft(kind);
+
+    expect(draft.renderer).not.toBe("");
+    expect(JSON.parse(draft.rendererConfig)).toEqual(expect.any(Object));
+  });
+
   it("converts numeric blocklist fields to numbers", () => {
     expect(blocklistFieldValue("duration_hours", "24")).toBe(24);
     expect(blocklistFieldValue("severity", "3")).toBe(3);

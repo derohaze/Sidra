@@ -56,6 +56,7 @@ import {
 import { APIErrorCodes } from "@sidra/constants/src/ApiErrorCodes";
 import { resolveSmtpTlsMode, type SmtpTlsMode, smtpTlsModeFromSecure } from "@sidra/constants/src/SmtpConstants";
 import { ConflictError } from "@sidra/errors/src/domains/core/ConflictError";
+import { InputValidationError } from "@sidra/errors/src/domains/core/InputValidationError";
 import { ServiceUnavailableError } from "@sidra/errors/src/domains/core/ServiceUnavailableError";
 import { normalizeThemeColor } from "@sidra/instance_bootstrap/src/ThemeColor";
 import {
@@ -1165,6 +1166,7 @@ interface InstanceSsoFlags {
 	enabled: boolean;
 	enforced: boolean;
 	autoProvision: boolean;
+	usernameFromProvider: boolean;
 }
 
 export interface InstanceSsoConfig extends InstanceSsoFlags {
@@ -1189,7 +1191,7 @@ const MAX_SSO_ALLOWED_DOMAINS = 100;
 
 function readStoredSsoBoolean(
 	configs: ReadonlyMap<string, string>,
-	key: "sso_enabled" | "sso_enforced" | "sso_auto_provision",
+	key: "sso_enabled" | "sso_enforced" | "sso_auto_provision" | "sso_username_from_provider",
 	fallback: boolean,
 	options?: { invalidFallback?: boolean; log?: boolean },
 ): boolean {
@@ -1209,6 +1211,7 @@ function readStoredSsoFlags(configs: ReadonlyMap<string, string>, log = false): 
 		enabled,
 		enforced: readStoredSsoBoolean(configs, "sso_enforced", enabled, { invalidFallback: false, log }),
 		autoProvision: readStoredSsoBoolean(configs, "sso_auto_provision", true, { log }),
+		usernameFromProvider: readStoredSsoBoolean(configs, "sso_username_from_provider", false, { log }),
 	};
 }
 
@@ -2604,6 +2607,17 @@ export class InstanceConfigRepository {
 		const configs = await this.getAllConfigs();
 		const current = readStoredSsoConfig(configs, { includeSecret: true });
 		const enabled = config.enabled ?? current.enabled;
+		const usernameFromProvider = config.usernameFromProvider ?? current.usernameFromProvider;
+		if (
+			enabled &&
+			usernameFromProvider &&
+			(await this.getAccountIdentityMode()) !== AccountIdentityModes.USERNAME
+		) {
+			throw InputValidationError.create(
+				"sso.username_from_provider",
+				"Provider-managed usernames require username sign-in mode",
+			);
+		}
 		const allowedEmailDomains =
 			config.allowedEmailDomains === undefined
 				? undefined
@@ -2626,6 +2640,12 @@ export class InstanceConfigRepository {
 			ssoRow("sso_scope", config.scope, current.scope, formatSsoString),
 			ssoRow("sso_allowed_domains", allowedEmailDomains, current.allowedEmailDomains, formatSsoDomains),
 			ssoRow("sso_auto_provision", config.autoProvision, current.autoProvision, formatSsoBoolean),
+			ssoRow(
+				"sso_username_from_provider",
+				config.usernameFromProvider,
+				current.usernameFromProvider,
+				formatSsoBoolean,
+			),
 			ssoRow("sso_redirect_uri", undefined, null, formatSsoString),
 		];
 		if (config.clientSecret !== undefined) {

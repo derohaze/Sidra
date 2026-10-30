@@ -11,26 +11,45 @@ import * as RelationshipActionUtils from '@app/features/relationship/utils/Relat
 import {
 	ACCEPT_FRIEND_REQUEST_ACTION_DESCRIPTOR,
 	CANCEL_FRIEND_REQUEST_DESCRIPTOR,
-	IGNORE_FRIEND_REQUEST_ACTION_DESCRIPTOR,
 	REMOVE_FRIEND_DESCRIPTOR,
+	UNBLOCK_USER_ACTION_DESCRIPTOR,
 } from '@app/features/relationship/utils/RelationshipMessageDescriptors';
 import {DMContextMenu} from '@app/features/ui/action_menu/DMContextMenu';
 import {AvatarStack} from '@app/features/ui/avatars/AvatarStack';
 import {Button} from '@app/features/ui/button/Button';
 import * as ContextMenuCommands from '@app/features/ui/commands/ContextMenuCommands';
-import {StatusAwareAvatar} from '@app/features/ui/components/StatusAwareAvatar';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import * as UserProfileCommands from '@app/features/user/commands/UserProfileCommands';
+import {UserProfileMembershipInfo, UserProfilePreviewBio} from '@app/features/user/components/popouts/UserProfileShared';
 import {UserProfileBadges} from '@app/features/user/components/popouts/UserProfileBadges';
+import {ProfileCardContent} from '@app/features/user/components/profile/profile_card/ProfileCardContent';
+import {ProfileCardBanner} from '@app/features/user/components/profile/profile_card/ProfileCardBanner';
+import bannerStyles from '@app/features/user/components/profile/profile_card/ProfileCardBanner.module.css';
+import {ProfileCardFooter} from '@app/features/user/components/profile/profile_card/ProfileCardFooter';
+import {ProfileCardLayout} from '@app/features/user/components/profile/profile_card/ProfileCardLayout';
+import {useProfileCardDisplayState} from '@app/features/user/components/profile/useProfileCardDisplayState';
 import type {Profile} from '@app/features/user/models/Profile';
 import Users from '@app/features/user/state/Users';
+import {getProfileEffect} from '@app/features/user/utils/ProfileEffects';
+import {getProfileFrame} from '@app/features/user/utils/ProfileFrames';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
+import {createMockProfile} from '@app/features/user/utils/ProfileUtils';
+import {MORE_ACTIONS_DESCRIPTOR, SEND_FRIEND_REQUEST_DESCRIPTOR} from '@app/features/user/utils/UserMessageDescriptors';
 import {SIDRABOT_ID} from '@sidra/constants/src/AppConstants';
+import {MEDIA_PROXY_PROFILE_BANNER_SIZE_POPOUT} from '@sidra/constants/src/MediaProxyAssetSizes';
 import {RelationshipTypes} from '@sidra/constants/src/UserConstants';
-import {msg, ph, plural} from '@lingui/core/macro';
+import {msg, plural} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
+import {
+	CheckCircleIcon,
+	ClockCounterClockwiseIcon,
+	DotsThreeIcon,
+	ProhibitIcon,
+	UserMinusIcon,
+	UserPlusIcon,
+} from '@phosphor-icons/react';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useCallback, useEffect, useMemo, useState} from 'react';
@@ -57,6 +76,14 @@ export const DMWelcomeSection: React.FC<DMWelcomeSectionProps> = observer(functi
 	const relationshipType = relationship?.type;
 	const [profile, setProfile] = useState<Profile | null>(null);
 	const mobileLayout = MobileLayout;
+	const userForDisplay = user ?? Users.currentUser!;
+	const fallbackProfile = useMemo(() => createMockProfile(userForDisplay), [userForDisplay]);
+	const profileForDisplay = profile ?? fallbackProfile;
+	const {avatarUrl, hoverAvatarUrl, bannerUrl, hoverBannerUrl, accentColor, profileData} = useProfileCardDisplayState({
+		user: userForDisplay,
+		profile: profileForDisplay,
+		bannerSize: MEDIA_PROXY_PROFILE_BANNER_SIZE_POPOUT,
+	});
 	const profileMutualGuilds = useMemo(() => profile?.mutualGuilds ?? [], [profile?.mutualGuilds]);
 	const mutualGuildRecords = useMemo(() => {
 		return profileMutualGuilds
@@ -118,9 +145,6 @@ export const DMWelcomeSection: React.FC<DMWelcomeSectionProps> = observer(functi
 	const handleCancelFriendRequest = () => {
 		RelationshipActionUtils.cancelFriendRequest(i18n, user.id);
 	};
-	const handleIgnoreFriendRequest = () => {
-		RelationshipActionUtils.ignoreFriendRequest(i18n, user.id);
-	};
 	const hasMutualGuilds = profileMutualGuilds.length > 0;
 	const currentUserUnclaimed = !(Users.currentUser?.isClaimed() ?? true);
 	const shouldShowActionButton =
@@ -128,90 +152,52 @@ export const DMWelcomeSection: React.FC<DMWelcomeSectionProps> = observer(functi
 		(relationshipType === undefined ||
 			relationshipType === RelationshipTypes.INCOMING_REQUEST ||
 			relationshipType === RelationshipTypes.OUTGOING_REQUEST ||
-			relationshipType === RelationshipTypes.FRIEND);
+			relationshipType === RelationshipTypes.FRIEND ||
+			relationshipType === RelationshipTypes.BLOCKED);
 	const mutualGuildCount = profileMutualGuilds.length;
 	const currentUserUnverified = Users.currentUser?.verified === false;
-	const renderActionButton = () => {
-		if (user.bot) return null;
+	const mutualFriendCount = profile?.mutualFriends?.length ?? 0;
+	const showRelationshipAction = shouldShowActionButton;
+	const relationshipActionLabel =
+		relationshipType === RelationshipTypes.FRIEND
+			? i18n._(REMOVE_FRIEND_DESCRIPTOR)
+			: relationshipType === RelationshipTypes.INCOMING_REQUEST
+				? i18n._(ACCEPT_FRIEND_REQUEST_ACTION_DESCRIPTOR)
+				: relationshipType === RelationshipTypes.OUTGOING_REQUEST
+					? i18n._(CANCEL_FRIEND_REQUEST_DESCRIPTOR)
+					: relationshipType === RelationshipTypes.BLOCKED
+						? i18n._(UNBLOCK_USER_ACTION_DESCRIPTOR)
+						: i18n._(SEND_FRIEND_REQUEST_DESCRIPTOR);
+	const relationshipActionIcon =
+		relationshipType === RelationshipTypes.FRIEND ? (
+			<UserMinusIcon />
+		) : relationshipType === RelationshipTypes.INCOMING_REQUEST ? (
+			<CheckCircleIcon />
+		) : relationshipType === RelationshipTypes.OUTGOING_REQUEST ? (
+			<ClockCounterClockwiseIcon />
+		) : relationshipType === RelationshipTypes.BLOCKED ? (
+			<ProhibitIcon />
+		) : (
+			<UserPlusIcon />
+		);
+	const handleRelationshipAction = (event: React.MouseEvent<HTMLButtonElement>) => {
 		switch (relationshipType) {
-			case undefined: {
-				const isDisabled = currentUserUnclaimed || currentUserUnverified;
-				const tooltipText = currentUserUnclaimed
-					? i18n._(CLAIM_YOUR_ACCOUNT_TO_SEND_FRIEND_REQUESTS_DESCRIPTOR)
-					: i18n._(VERIFY_YOUR_EMAIL_ADDRESS_TO_SEND_FRIEND_REQUESTS_DESCRIPTOR);
-				const button = (
-					<Button
-						small={true}
-						onClick={handleSendFriendRequest}
-						disabled={isDisabled}
-						data-flx="channel.direct-message.dm-welcome-section.render-action-button.button.send-friend-request"
-					>
-						<Trans>Send friend request</Trans>
-					</Button>
-				);
-				if (isDisabled) {
-					return (
-						<Tooltip
-							text={tooltipText}
-							maxWidth="xl"
-							data-flx="channel.direct-message.dm-welcome-section.render-action-button.tooltip"
-						>
-							<div data-flx="channel.direct-message.dm-welcome-section.render-action-button.div">{button}</div>
-						</Tooltip>
-					);
-				}
-				return button;
-			}
-			case RelationshipTypes.INCOMING_REQUEST:
-				return (
-					<div
-						className={styles.actionButtonsContainer}
-						data-flx="channel.direct-message.dm-welcome-section.render-action-button.action-buttons-container"
-					>
-						<Button
-							small={true}
-							onClick={handleAcceptFriendRequest}
-							data-flx="channel.direct-message.dm-welcome-section.render-action-button.button.accept-friend-request"
-						>
-							{i18n._(ACCEPT_FRIEND_REQUEST_ACTION_DESCRIPTOR)}
-						</Button>
-						<Button
-							variant="secondary"
-							small={true}
-							onClick={handleIgnoreFriendRequest}
-							data-flx="channel.direct-message.dm-welcome-section.render-action-button.button.ignore-friend-request"
-						>
-							{i18n._(IGNORE_FRIEND_REQUEST_ACTION_DESCRIPTOR)}
-						</Button>
-					</div>
-				);
-			case RelationshipTypes.OUTGOING_REQUEST:
-				return (
-					<Button
-						variant="secondary"
-						small={true}
-						onClick={handleCancelFriendRequest}
-						data-flx="channel.direct-message.dm-welcome-section.render-action-button.button.cancel-friend-request"
-					>
-						{i18n._(CANCEL_FRIEND_REQUEST_DESCRIPTOR)}
-					</Button>
-				);
 			case RelationshipTypes.FRIEND:
-				return (
-					<Button
-						variant="secondary"
-						small={true}
-						onClick={handleRemoveFriend}
-						data-flx="channel.direct-message.dm-welcome-section.render-action-button.button.remove-friend"
-					>
-						{i18n._(REMOVE_FRIEND_DESCRIPTOR)}
-					</Button>
-				);
+				handleRemoveFriend(event);
+				break;
+			case RelationshipTypes.INCOMING_REQUEST:
+				handleAcceptFriendRequest(event);
+				break;
+			case RelationshipTypes.OUTGOING_REQUEST:
+				handleCancelFriendRequest();
+				break;
+			case RelationshipTypes.BLOCKED:
+				RelationshipActionUtils.showUnblockUserConfirmation(i18n, user);
+				break;
 			default:
-				return null;
+				handleSendFriendRequest();
 		}
 	};
-	const mutualFriendCount = profile?.mutualFriends?.length ?? 0;
 	const renderMutualGuilds = () => {
 		if (!hasMutualGuilds && mutualFriendCount === 0) return null;
 		return (
@@ -247,51 +233,103 @@ export const DMWelcomeSection: React.FC<DMWelcomeSectionProps> = observer(functi
 					className={styles.mutualGuildsText}
 					data-flx="channel.direct-message.dm-welcome-section.render-mutual-guilds.mutual-guilds-text"
 				>
-					{hasMutualGuilds &&
-						plural(
-							{count: mutualGuildCount},
-							{
-								one: '# mutual community',
-								other: '# mutual communities',
-							},
-						)}
+					{hasMutualGuilds && (
+						<span>
+							{plural(
+								{count: mutualGuildCount},
+								{
+									one: '# mutual community',
+									other: '# mutual communities',
+								},
+							)}
+						</span>
+					)}
 					{hasMutualGuilds && mutualFriendCount > 0 && (
 						<span className={styles.metaDot} aria-hidden data-flx="channel.direct-message.dm-welcome-section.meta-dot">
 							·
 						</span>
 					)}
-					{mutualFriendCount > 0 &&
-						plural(
-							{count: mutualFriendCount},
-							{
-								one: '# mutual friend',
-								other: '# mutual friends',
-							},
-						)}
+					{mutualFriendCount > 0 && (
+						<span>
+							{plural(
+								{count: mutualFriendCount},
+								{
+									one: '# mutual friend',
+									other: '# mutual friends',
+								},
+							)}
+						</span>
+					)}
 				</span>
 			</div>
 		);
 	};
 	return (
 		<div className={styles.welcomeSection} data-flx="channel.direct-message.dm-welcome-section.welcome-section">
-			<div className={styles.card} data-flx="channel.direct-message.dm-welcome-section.card">
-				<div className={styles.profileSection} data-flx="channel.direct-message.dm-welcome-section.profile-section">
-					<FocusRing offset={-2} data-flx="channel.direct-message.dm-welcome-section.focus-ring">
-						<button
-							type="button"
-							onClick={openFullProfile}
-							onContextMenu={handleUserContextMenu}
-							className={styles.avatarButton}
-							data-flx="channel.direct-message.dm-welcome-section.avatar-button.open-full-profile"
-						>
-							<StatusAwareAvatar
-								user={user}
-								size={56}
-								showOffline={true}
-								data-flx="channel.direct-message.dm-welcome-section.status-aware-avatar"
-							/>
-						</button>
-					</FocusRing>
+			<ProfileCardLayout
+				className={styles.profileCard}
+				borderColor={accentColor}
+				effect={getProfileEffect(user)}
+				frame={getProfileFrame(user, profile?.premiumType)}
+				frameWidth={360}
+				data-flx="channel.direct-message.dm-welcome-section.profile-card-layout"
+			>
+				<ProfileCardBanner
+					bannerUrl={bannerUrl as string | null}
+					hoverBannerUrl={hoverBannerUrl}
+					bannerColor={accentColor}
+					user={user}
+					avatarUrl={avatarUrl}
+					hoverAvatarUrl={hoverAvatarUrl}
+					onAvatarClick={openFullProfile}
+					onAvatarContextMenu={handleUserContextMenu}
+					actions={
+						<>
+							{showRelationshipAction && (
+								<Tooltip
+									text={
+										relationshipType === undefined && currentUserUnclaimed
+											? i18n._(CLAIM_YOUR_ACCOUNT_TO_SEND_FRIEND_REQUESTS_DESCRIPTOR)
+											: relationshipType === undefined && currentUserUnverified
+												? i18n._(VERIFY_YOUR_EMAIL_ADDRESS_TO_SEND_FRIEND_REQUESTS_DESCRIPTOR)
+												: relationshipActionLabel
+									}
+									maxWidth="xl"
+								>
+									<div>
+										<Button
+										variant="secondary"
+										small
+										square
+										icon={relationshipActionIcon}
+										className={bannerStyles.quickActionButton}
+										aria-label={relationshipActionLabel}
+										disabled={relationshipType === undefined && (currentUserUnclaimed || currentUserUnverified)}
+										onClick={handleRelationshipAction}
+										data-flx="channel.direct-message.dm-welcome-section.button.relationship-action"
+									/>
+									</div>
+								</Tooltip>
+							)}
+							<Tooltip text={i18n._(MORE_ACTIONS_DESCRIPTOR)}>
+								<div>
+									<Button
+									variant="secondary"
+									small
+									square
+									icon={<DotsThreeIcon weight="bold" />}
+									className={bannerStyles.quickActionButton}
+									aria-label={i18n._(MORE_ACTIONS_DESCRIPTOR)}
+									onClick={handleUserContextMenu}
+									data-flx="channel.direct-message.dm-welcome-section.button.more-actions"
+								/>
+								</div>
+							</Tooltip>
+						</>
+					}
+					data-flx="channel.direct-message.dm-welcome-section.profile-card-banner"
+				/>
+				<ProfileCardContent>
 					<div className={styles.identity} data-flx="channel.direct-message.dm-welcome-section.identity">
 						<div className={styles.nameRow} data-flx="channel.direct-message.dm-welcome-section.name-row">
 							<FocusRing offset={-2} data-flx="channel.direct-message.dm-welcome-section.focus-ring--2">
@@ -309,38 +347,34 @@ export const DMWelcomeSection: React.FC<DMWelcomeSectionProps> = observer(functi
 							</FocusRing>
 							<UserProfileBadges
 								user={user}
-								profile={profile}
-								isModal={true}
+								profile={profileForDisplay}
 								isMobile={mobileLayout.enabled}
+								inline
 								data-flx="channel.direct-message.dm-welcome-section.user-profile-badges"
 							/>
 						</div>
 						<span className={styles.tag} data-flx="channel.direct-message.dm-welcome-section.tag">
 							{sidraTag}
 						</span>
+						{profileData?.pronouns && <span className={styles.pronouns}>{profileData.pronouns}</span>}
 					</div>
-				</div>
-				<p className={styles.welcomeText} data-flx="channel.direct-message.dm-welcome-section.welcome-text">
-					<Trans>
-						Say hi to <strong data-flx="channel.direct-message.dm-welcome-section.strong">{ph({displayName})}</strong>.
-						Your DM starts here.
-					</Trans>
-				</p>
-				<div className={styles.actionSection} data-flx="channel.direct-message.dm-welcome-section.action-section">
 					{renderMutualGuilds()}
-					<div className={styles.actionButtons} data-flx="channel.direct-message.dm-welcome-section.action-buttons">
-						<Button
-							variant="secondary"
-							small={true}
-							onClick={openFullProfile}
-							data-flx="channel.direct-message.dm-welcome-section.button.open-full-profile"
-						>
-							<Trans>View profile</Trans>
-						</Button>
-						{shouldShowActionButton && renderActionButton()}
-					</div>
-				</div>
-			</div>
+					{profile && (
+						<UserProfilePreviewBio
+							profile={profile}
+							profileData={profileData}
+							onShowMore={openFullProfile}
+							data-flx="channel.direct-message.dm-welcome-section.user-profile-preview-bio"
+						/>
+					)}
+					<UserProfileMembershipInfo profile={profileForDisplay} user={user} />
+				</ProfileCardContent>
+				<ProfileCardFooter>
+					<Button small fitContainer onClick={openFullProfile} data-flx="channel.direct-message.dm-welcome-section.button.open-full-profile">
+						<Trans>View Full Profile</Trans>
+					</Button>
+				</ProfileCardFooter>
+			</ProfileCardLayout>
 		</div>
 	);
 });

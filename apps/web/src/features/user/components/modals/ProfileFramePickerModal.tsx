@@ -17,6 +17,7 @@ import * as AvatarUtils from '@app/features/user/utils/AvatarUtils';
 import {hasPremiumBadge} from '@app/features/user/utils/ProfileEffectIds';
 import {isProfileFrameId} from '@app/features/user/utils/ProfileFrameIds';
 import {
+	canUseProfileFrame,
 	getOwnProfileFrameChoice,
 	isPremiumProfileFrame,
 	type ProfileFrameChoice,
@@ -67,17 +68,22 @@ export const ProfileFramePickerModal: React.FC<ProfileFramePickerModalProps> = o
 	const [hovered, setHovered] = useState<ProfileFrameChoice | null>(null);
 	const saving = ProfileFrameStore.saving;
 	const avatarUrl = AvatarUtils.getUserAvatarURL({id: user.id, avatar: user.avatar}, false, 80);
-	const selectedStatic = selected !== 'none' && isProfileFrameId(selected) ? getProfileFrameDefinition(selected) : null;
 	const selectedCatalog = selected !== 'none' ? CosmeticCatalogStore.getItem('avatar_frame', selected) : undefined;
+	const selectedStatic = selected !== 'none' && !selectedCatalog && isProfileFrameId(selected) ? getProfileFrameDefinition(selected) : null;
 	const selectedName = selectedStatic ? i18n._(selectedStatic.name) : selectedCatalog?.name ?? i18n._(NONE_DESCRIPTOR);
 	const selectedDescription = selectedStatic ? i18n._(selectedStatic.description) : selectedCatalog?.description ?? i18n._(NO_FRAME_DESCRIPTION_DESCRIPTOR);
 	const isPremiumUser = user.isPremium() || hasPremiumBadge(SidraBadgeStore.getBadges(user.id));
 	const isLocked = (choice: ProfileFrameChoice) => {
 		if (choice === 'none') return false;
-		return (CosmeticCatalogStore.getItem('avatar_frame', choice)?.premium_required || isPremiumProfileFrame(choice)) && !isPremiumUser;
+		const item = CosmeticCatalogStore.getItem('avatar_frame', choice);
+		const premiumRequired = item ? item.premium_required : isPremiumProfileFrame(choice);
+		return premiumRequired && !isPremiumUser;
 	};
 	const selectedLocked = isLocked(selected);
-	const dynamicFrames = CosmeticCatalogStore.getItems('avatar_frame').filter((item) => !isProfileFrameId(item.id));
+	const dynamicFrames = CosmeticCatalogStore.getItems('avatar_frame').filter(
+		(item) => !isProfileFrameId(item.id) && canUseProfileFrame(user, item.id, true),
+	);
+	const availableStaticFrames = PROFILE_FRAMES.filter((definition) => canUseProfileFrame(user, definition.id, true));
 
 	const handleApply = async () => {
 		if (selected === current) {
@@ -156,7 +162,7 @@ export const ProfileFramePickerModal: React.FC<ProfileFramePickerModalProps> = o
 						</div>
 						<div className={styles.grid} role="group" data-flx="user.profile-frame-picker.grid">
 							{renderTile('none', i18n._(NONE_DESCRIPTOR))}
-							{PROFILE_FRAMES.map((definition) => renderTile(definition.id, i18n._(definition.name)))}
+							{availableStaticFrames.map((definition) => renderTile(definition.id, i18n._(definition.name)))}
 							{dynamicFrames.map((item) => renderTile(item.id, item.name))}
 						</div>
 					</div>

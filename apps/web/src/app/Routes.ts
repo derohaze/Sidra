@@ -23,6 +23,8 @@ export const Routes = {
 	SSO_CALLBACK: '/auth/sso/callback',
 	INVITE_REGISTER: '/invite/:code',
 	INVITE_LOGIN: '/invite/:code/login',
+	DIRECT_INVITE_REGISTER: '/:code',
+	DIRECT_INVITE_LOGIN: '/:code/login',
 	GIFT_REGISTER: '/gift/:code',
 	GIFT_LOGIN: '/gift/:code/login',
 	THEME_REGISTER: '/theme/:themeId',

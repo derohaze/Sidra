@@ -34,7 +34,7 @@ const endpointScenarios: Array<EndpointScenario> = [
 			static_cdn: 'https://cdn.example.com',
 			admin: 'http://admin.localhost:8088',
 			marketing: 'http://localhost:8088/marketing',
-			invite: 'http://localhost:8088/invite',
+			invite: 'http://localhost:8088',
 			gift: 'http://localhost:8088/gift',
 		},
 	},

@@ -25,6 +25,7 @@ import {hashPassword} from '@app/api/utils/PasswordUtils';
 import {AccountIdentityModes, TagStyles} from '@sidra/constants/src/AccountIdentityConstants';
 import {PremiumFlags, UserPremiumTypes} from '@sidra/constants/src/UserConstants';
 import {ValidationErrorCodes} from '@sidra/constants/src/ValidationErrorCodes';
+import {SsoRequiredError} from '@sidra/errors/src/domains/auth/SsoRequiredError';
 import {ContentBlockedError} from '@sidra/errors/src/domains/content/ContentBlockedError';
 import {InputValidationError} from '@sidra/errors/src/domains/core/InputValidationError';
 import type {UserUpdateRequest} from '@sidra/schema/src/domains/user/UserRequestSchemas';
@@ -80,6 +81,12 @@ export class UserAccountSecurityService {
 		const tagChangeRequested = data.username !== undefined || data.discriminator !== undefined;
 		const accountIdentity = tagChangeRequested ? await getInstanceConfigRepository().getAccountIdentity() : null;
 		const usernameSignIn = accountIdentity?.mode === AccountIdentityModes.USERNAME;
+		if (data.username !== undefined && user.traits.has('sso') && usernameSignIn) {
+			const ssoConfig = await getInstanceConfigRepository().getSsoConfig();
+			if (ssoConfig.enabled && ssoConfig.usernameFromProvider) {
+				throw new SsoRequiredError('managed_credentials');
+			}
+		}
 		const uniqueUsernames = !user.isBot && accountIdentity?.tagStyle === TagStyles.NONE;
 		if (uniqueUsernames) {
 			assertNoDiscriminatorChange(data.discriminator, user.discriminator);

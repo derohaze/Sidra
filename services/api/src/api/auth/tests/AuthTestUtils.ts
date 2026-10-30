@@ -319,6 +319,7 @@ interface SsoConfig {
 	scope: string;
 	allowed_domains: Array<string>;
 	auto_provision: boolean;
+	username_from_provider?: boolean;
 	redirect_uri: string;
 	display_name?: string;
 	button_label?: string;
@@ -369,7 +370,7 @@ export async function createSessionFromLogin(harness: ApiTestHarness, account: T
 }
 
 export function createFakeAuthToken(): string {
-	return `flx_${createRandomHexId()}${createRandomHexId().slice(0, 4)}`;
+	return `sidra_${createRandomHexId()}${createRandomHexId().slice(0, 4)}`;
 }
 
 export async function logoutSpecificSessions(

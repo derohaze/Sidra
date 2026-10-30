@@ -32,6 +32,9 @@ describe('WorkerFetchRouting', () => {
 		expect(
 			getWorkerFetchRoute(request(`${WORKER_ORIGIN}/migrate/export`, {headers: {accept: 'text/html'}}), WORKER_ORIGIN),
 		).toBe('navigation');
+		expect(
+			getWorkerFetchRoute(request(`${WORKER_ORIGIN}/custom-community`, {headers: {accept: 'text/html'}}), WORKER_ORIGIN),
+		).toBe('navigation');
 		expect(getWorkerFetchRoute(request(`${WORKER_ORIGIN}/`, {headers: {accept: 'text/html'}}), WORKER_ORIGIN)).toBe(
 			'ignore',
 		);

@@ -6,7 +6,7 @@ import {cloneElement, Fragment, isValidElement, type ReactNode} from 'react';
 function wrapTextSegments(node: ReactNode, key?: string): ReactNode {
 	if (typeof node === 'string' || typeof node === 'number') {
 		return (
-			<flx-i18n key={key} data-flx="i18n.translation-safe-message.wrap-text-segments.flx-i18n">
+			<flx-i18n key={key} dir="auto" data-flx="i18n.translation-safe-message.wrap-text-segments.flx-i18n">
 				{node}
 			</flx-i18n>
 		);

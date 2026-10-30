@@ -145,8 +145,13 @@ export class StripePremiumService {
 		Logger.debug({userId, premiumType, durationType, durationQuantity, newGiftEnd}, 'Premium extended by gift');
 	}
 
-	calculateGiftExtensionTarget(user: User, durationType: GiftCodeDurationType, durationQuantity: number): Date | null {
-		return this.resolveGiftExtensionEnd(user, new Date(), durationType, durationQuantity);
+	calculateGiftExtensionTarget(
+		user: User,
+		durationType: GiftCodeDurationType,
+		durationQuantity: number,
+		reservedUntil: Date | null = null,
+	): Date | null {
+		return this.resolveGiftExtensionEnd(user, new Date(), durationType, durationQuantity, reservedUntil);
 	}
 
 	async extendPremiumByGiftUntil(userId: UserID, targetUntil: Date): Promise<void> {
@@ -330,11 +335,13 @@ export class StripePremiumService {
 		now: Date,
 		durationType: GiftCodeDurationType,
 		durationQuantity: number,
+		reservedUntil: Date | null = null,
 	): Date | null {
 		const anchorMs = Math.max(
 			now.getTime(),
 			user.premiumUntil?.getTime() ?? 0,
 			user.premiumGiftExtensionEndsAt?.getTime() ?? 0,
+			reservedUntil?.getTime() ?? 0,
 		);
 		return addGiftCodeDuration(new Date(anchorMs), durationType, durationQuantity);
 	}

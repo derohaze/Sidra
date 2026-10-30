@@ -13,6 +13,7 @@ export const GuildRoleResponse = z.object({
 	permissions: PermissionStringType.describe('The permissions bitfield for the role'),
 	hoist: z.boolean().describe('Whether this role is displayed separately in the member list'),
 	mentionable: z.boolean().describe('Whether this role can be mentioned by anyone'),
+	icon: z.string().nullish().describe('Hash of the role icon image, if set'),
 	unicode_emoji: z.string().nullish().describe('The unicode emoji for this role'),
 });
 

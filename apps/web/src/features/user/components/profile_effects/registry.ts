@@ -13,9 +13,7 @@ import {Snowfall} from '@app/features/user/components/profile_effects/Snowfall';
 import {SparkSurgeLayer} from '@app/features/user/components/profile_effects/SparkSurge';
 import {Starlight} from '@app/features/user/components/profile_effects/Starlight';
 import {Synthwave} from '@app/features/user/components/profile_effects/Synthwave';
-import {videoEffectLayer} from '@app/features/user/components/profile_effects/VideoEffect';
 import {
-	DISABLED_PROFILE_EFFECT_IDS,
 	isPremiumProfileEffect,
 	PROFILE_EFFECT_IDS,
 	type ProfileEffectId,
@@ -34,12 +32,8 @@ import {msg} from '@lingui/core/macro';
  * Video effects (light on a pure black background, drawn with a screen blend) skip step 2: put loop.webm, loop.mp4 and
  * poster.webp in services/profile/effects/<id>/ and use `videoEffectLayer` (VideoEffect.tsx) with `blend: 'screen'`.
  *
- * Premium effects: also add the id to PREMIUM_PROFILE_EFFECT_IDS (ProfileEffectIds.ts) and PREMIUM_EFFECT_IDS in
- * services/profile/service/server.ts (which refuses them with 403 for users without a premium badge), and give it a
- * `collection` so the picker lists it in that collection's section.
+ * Premium effects can also be configured in the cosmetic catalog.
  */
-export type ProfileEffectCollection = 'angelic';
-
 export interface ProfileEffectDefinition {
 	id: ProfileEffectId;
 	name: MessageDescriptor;
@@ -47,24 +41,7 @@ export interface ProfileEffectDefinition {
 	Layer: ProfileEffectLayer;
 	/** 'screen': the layers blend with `mix-blend-mode: screen` (video effects on black). */
 	blend?: 'screen';
-	/** Premium collection the effect belongs to (premium effects only). */
-	collection?: ProfileEffectCollection;
 }
-
-export interface ProfileEffectCollectionDefinition {
-	id: ProfileEffectCollection;
-	name: MessageDescriptor;
-}
-
-export const PROFILE_EFFECT_COLLECTIONS: ReadonlyArray<ProfileEffectCollectionDefinition> = [
-	{
-		id: 'angelic',
-		name: msg({
-			message: 'Angelic',
-			comment: 'Name of a premium collection of profile effects: luminous wings, halos, feathers and starlight.',
-		}),
-	},
-];
 
 const DEFINITIONS: Record<ProfileEffectId, Omit<ProfileEffectDefinition, 'id'>> = {
 	spark_surge: {
@@ -163,56 +140,6 @@ const DEFINITIONS: Record<ProfileEffectId, Omit<ProfileEffectDefinition, 'id'>> 
 		}),
 		Layer: GildedBanner,
 	},
-	seraph: {
-		name: msg({message: 'Seraph', comment: 'Name of a premium profile effect: glowing angel wings and a halo.'}),
-		description: msg({
-			message: 'Luminous feathered wings unfold above your card beneath a soft halo.',
-			comment: 'Short description of the Seraph profile effect.',
-		}),
-		Layer: videoEffectLayer({id: 'seraph', position: '50% 20%'}),
-		blend: 'screen',
-		collection: 'angelic',
-	},
-	moonwing: {
-		name: msg({message: 'Moonwing', comment: 'Name of a premium profile effect: pale glowing butterflies.'}),
-		description: msg({
-			message: 'Pale silver butterflies flutter along the edges of your card.',
-			comment: 'Short description of the Moonwing profile effect.',
-		}),
-		Layer: videoEffectLayer({id: 'moonwing'}),
-		blend: 'screen',
-		collection: 'angelic',
-	},
-	halo_light: {
-		name: msg({message: 'Halo Light', comment: 'Name of a premium profile effect: a golden halo with rays of light.'}),
-		description: msg({
-			message: 'A golden halo pours soft rays of light down your card.',
-			comment: 'Short description of the Halo Light profile effect.',
-		}),
-		Layer: videoEffectLayer({id: 'halo_light', position: '50% 10%'}),
-		blend: 'screen',
-		collection: 'angelic',
-	},
-	feather_fall: {
-		name: msg({message: 'Feather Fall', comment: 'Name of a premium profile effect: white feathers drifting down.'}),
-		description: msg({
-			message: 'White feathers drift down your card, catching the light.',
-			comment: 'Short description of the Feather Fall profile effect.',
-		}),
-		Layer: videoEffectLayer({id: 'feather_fall'}),
-		blend: 'screen',
-		collection: 'angelic',
-	},
-	stardust_veil: {
-		name: msg({message: 'Stardust Veil', comment: 'Name of a premium profile effect: a veil of silver sparkles.'}),
-		description: msg({
-			message: 'A fine veil of silver stardust frames your card and twinkles.',
-			comment: 'Short description of the Stardust Veil profile effect.',
-		}),
-		Layer: videoEffectLayer({id: 'stardust_veil', position: '50% 40%'}),
-		blend: 'screen',
-		collection: 'angelic',
-	},
 };
 
 export const PROFILE_EFFECTS: ReadonlyArray<ProfileEffectDefinition> = PROFILE_EFFECT_IDS.map((id) => ({
@@ -224,12 +151,6 @@ export const PROFILE_EFFECTS: ReadonlyArray<ProfileEffectDefinition> = PROFILE_E
 export const FREE_PROFILE_EFFECTS: ReadonlyArray<ProfileEffectDefinition> = PROFILE_EFFECTS.filter(
 	(definition) => !isPremiumProfileEffect(definition.id),
 );
-
-export function getProfileEffectsInCollection(collection: ProfileEffectCollection): ReadonlyArray<ProfileEffectDefinition> {
-	return PROFILE_EFFECTS.filter(
-		(definition) => definition.collection === collection && !DISABLED_PROFILE_EFFECT_IDS.has(definition.id),
-	);
-}
 
 export function getProfileEffectDefinition(id: ProfileEffectId): ProfileEffectDefinition {
 	return {id, ...DEFINITIONS[id]};

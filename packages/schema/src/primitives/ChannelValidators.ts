@@ -6,6 +6,7 @@ import {
 	ChannelTypes,
 } from '@sidra/constants/src/ChannelConstants';
 import {ValidationErrorCodes} from '@sidra/constants/src/ValidationErrorCodes';
+import {isReservedDirectInviteSegment} from '@sidra/constants/src/InviteConstants';
 import {
 	createInt32EnumType,
 	createNamedLiteralUnion,
@@ -114,6 +115,7 @@ export const VanityURLCodeType = z
 		return normalized.toLowerCase().replace(WHITESPACE_REGEX, '-').replace(MULTIPLE_HYPHENS_REGEX, '-');
 	})
 	.refine((value) => VANITY_URL_REGEX.test(value), ValidationErrorCodes.VANITY_URL_INVALID_CHARACTERS)
+	.refine((value) => !isReservedDirectInviteSegment(value), ValidationErrorCodes.VANITY_URL_CODE_ALREADY_TAKEN)
 	.pipe(withStringLengthRangeValidation(z.string(), 2, 32, ValidationErrorCodes.VANITY_URL_CODE_LENGTH_INVALID));
 const AUDIT_LOG_REASON_MAX_LENGTH = 512;
 export const AuditLogReasonType = z

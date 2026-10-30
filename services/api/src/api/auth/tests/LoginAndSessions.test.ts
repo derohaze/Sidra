@@ -57,6 +57,7 @@ describe('Auth login and sessions', () => {
 		const fakeToken = createFakeAuthToken();
 		await createBuilder(harness, fakeToken).get('/users/@me').expect(401).execute();
 		const account = await createTestAccount(harness);
+		expect(account.token).toMatch(/^sidra_[A-Za-z0-9]{36}$/);
 		const meOkPayload = await createBuilder<
 			UserMeResponse & {
 				id?: string;
@@ -85,8 +86,9 @@ describe('Auth login and sessions', () => {
 		await createBuilder(harness, account.token).post('/auth/logout').expect(204).execute();
 		await createBuilder(harness, account.token).post('/auth/logout').expect(401).execute();
 	});
-	it('logout with a Bearer-prefixed session token revokes it', async () => {
+	it('issues Sidra-prefixed session tokens and accepts them as Bearer credentials', async () => {
 		const account = await createTestAccount(harness);
+		expect(account.token).toMatch(/^sidra_[A-Za-z0-9]{36}$/);
 		await createBuilder(harness, `Bearer ${account.token}`).post('/auth/logout').expect(204).execute();
 		await createBuilder(harness, account.token).get('/users/@me').expect(401).execute();
 	});

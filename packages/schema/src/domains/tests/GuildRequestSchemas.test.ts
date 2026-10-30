@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {TemplateChannel} from '@sidra/schema/src/domains/guild/GuildTemplateSchemas';
+import {GuildRoleCreateRequest, GuildRoleUpdateRequest} from '@sidra/schema/src/domains/guild/GuildRequestSchemas';
 import {describe, expect, it} from 'vitest';
 
 describe('TemplateChannel permission overwrites', () => {
@@ -33,4 +34,17 @@ describe('TemplateChannel permission overwrites', () => {
 			).toBe(false);
 		},
 	);
+});
+
+describe('Guild role icon requests', () => {
+	it('accepts one Unicode emoji or one image', () => {
+		expect(GuildRoleCreateRequest.safeParse({name: 'Icon role', unicode_emoji: '⭐'}).success).toBe(true);
+		expect(GuildRoleUpdateRequest.safeParse({icon: 'data:image/png;base64,AA=='}).success).toBe(true);
+		expect(GuildRoleUpdateRequest.safeParse({unicode_emoji: '⭐'}).success).toBe(true);
+	});
+
+	it('rejects non-emoji values and simultaneous image and emoji icons', () => {
+		expect(GuildRoleUpdateRequest.safeParse({unicode_emoji: 'not an emoji'}).success).toBe(false);
+		expect(GuildRoleUpdateRequest.safeParse({icon: 'AA==', unicode_emoji: '⭐'}).success).toBe(false);
+	});
 });

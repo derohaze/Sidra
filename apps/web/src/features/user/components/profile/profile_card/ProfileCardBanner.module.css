@@ -29,6 +29,23 @@
 	height: 100%;
 }
 
+.quickActions {
+	position: absolute;
+	top: 0.625rem;
+	inset-inline-end: 0.625rem;
+	z-index: 2;
+	display: flex;
+	gap: 0.5rem;
+}
+
+.quickActionButton {
+	width: 2.5rem;
+	height: 2.5rem;
+	min-height: 2.5rem;
+	border-radius: 50%;
+	background-color: color-mix(in srgb, var(--background-floating) 88%, transparent);
+}
+
 .avatarButton {
 	position: absolute;
 	top: var(--profile-popout-avatar-top, 3.4375rem);

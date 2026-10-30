@@ -60,16 +60,7 @@ export const ProfileFrameVideo: React.FC<ProfileFrameVideoProps> = ({
 	};
 	const poster = assets?.poster ?? profileFrameVideoAssetUrl(frame, 'poster.webp');
 	const totalHeight = height + spillTop + spillBottom;
-	const totalWidth = width + spillSides * 2;
-	// The source artwork is 600 × 900. Keep its top and bottom at their natural proportions;
-	// only the sides between them adapt to a taller or shorter card.
-	const cap = Math.min(totalWidth * 0.4, totalHeight / 2);
-	const sourceHeight = totalWidth * 1.5;
-	const slices = !assets && ['seraph', 'moonwing', 'halo_light', 'feather_fall', 'stardust_veil'].includes(frame) ? [
-		{top: 0, height: cap, media: {top: 0, height: sourceHeight}},
-		{top: cap, height: Math.max(0, totalHeight - cap * 2), media: {top: -cap, height: totalHeight, objectPosition: position}},
-		{top: totalHeight - cap, height: cap, media: {bottom: 0, height: sourceHeight}},
-	] : [{top: 0, height: totalHeight, media: {top: 0, height: totalHeight, objectPosition: position}}];
+	const slices = [{top: 0, height: totalHeight, media: {top: 0, height: totalHeight, objectPosition: position}}];
 	return (
 		<div className={styles.videoBounds} style={bounds}>
 			<div className={styles.videoEdges} style={style}>

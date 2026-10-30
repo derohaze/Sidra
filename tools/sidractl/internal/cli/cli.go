@@ -7,6 +7,7 @@ package cli
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"flag"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"encoding/hex"
 
 	"github.com/derohaze/sidra/tools/sidractl/internal/deploy"
 	"github.com/derohaze/sidra/tools/sidractl/internal/host"
@@ -57,6 +59,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return runInit(options, rest, stdout, stderr)
 	case "install":
 		return runInstall(options, rest, stdout, stderr)
+	case "use":
+		return runUse(options, rest, stdout, stderr)
 	}
 	deployment, err := deploy.ResolveDeployment(options.dir, options.runtime, options.overlays, options.projectName)
 	if err != nil {
@@ -175,6 +179,7 @@ Commands:
   restore     Restore a PostgreSQL dump (requires --yes)
   search      Manage SIDRA search indexes
   config      Validate the Compose configuration
+  use         Show or change the default SIDRA instance
 
 Examples:
   sidractl init --domain chat.example.com
@@ -337,6 +342,9 @@ func runInstall(options globalOptions, args []string, stdout, stderr io.Writer) 
 		fmt.Fprintln(stderr, "sidractl: install failed:", err)
 		return 1
 	}
+	if err := deploy.RememberInstance(absolute); err != nil {
+		fmt.Fprintln(stderr, "sidractl: warning: could not remember this instance:", err)
+	}
 	fmt.Fprintf(stdout, "SIDRA is starting at https://%s. Check progress with: sidractl --dir %s status\n", env.Value("SIDRA_DOMAIN", ""), absolute)
 	return 0
 }
@@ -446,6 +454,50 @@ func runConfig(deployment deploy.Deployment, args []string, stdout, stderr io.Wr
 		return 1
 	}
 	fmt.Fprintln(stdout, "Compose configuration is valid.")
+	return 0
+}
+
+func runUse(options globalOptions, args []string, stdout, stderr io.Writer) int {
+	if len(args) > 1 {
+		fmt.Fprintln(stderr, "sidractl: usage: sidractl use [FOLDER]")
+		return 2
+	}
+	if len(args) == 1 {
+		return runUseSelect(args[0], stdout, stderr)
+	}
+	return runUseShow(options, stdout, stderr)
+}
+
+func runUseSelect(dir string, stdout, stderr io.Writer) int {
+	if err := deploy.RememberInstance(dir); err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	absolute, err := filepath.Abs(dir)
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "Using the SIDRA instance in %s by default for this account.\n", absolute)
+	return 0
+}
+
+func runUseShow(options globalOptions, stdout, stderr io.Writer) int {
+	dir := options.dir
+	if dir == "" {
+		var err error
+		dir, err = deploy.FindDeploymentDir()
+		if err != nil {
+			fmt.Fprintln(stderr, "sidractl:", err)
+			return 1
+		}
+	}
+	absolute, err := filepath.Abs(dir)
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl:", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "Using the SIDRA instance in %s.\n", absolute)
 	return 0
 }
 
@@ -618,7 +670,12 @@ func runBackup(deployment deploy.Deployment, args []string, stdout, stderr io.Wr
 		return 1
 	}
 	user, database := deployment.PostgresTarget(env)
-	stamp := time.Now().UTC().Format("20060102-150405")
+	runID, err := backupRunID()
+	if err != nil {
+		fmt.Fprintln(stderr, "sidractl: could not create unique backup id:", err)
+		return 1
+	}
+	stamp := time.Now().UTC().Format("20060102-150405.000000000") + "-" + runID
 	name := fmt.Sprintf("sidra-postgres-%s.dump", stamp)
 	if *jobs > 1 {
 		name = fmt.Sprintf("sidra-postgres-%s.dir", stamp)
@@ -654,6 +711,11 @@ func runParallelBackup(deployment deploy.Deployment, outDir, name, user, databas
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
+	stagingDir, err := os.MkdirTemp(outDir, ".sidra-backup-stage-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stagingDir)
 	containerPath := filepath.ToSlash(filepath.Join("/tmp", name))
 	defer func() {
 		_ = deployment.Run(io.Discard, io.Discard, "exec", "-T", "postgres", "rm", "-r", "--", containerPath)
@@ -665,17 +727,66 @@ func runParallelBackup(deployment deploy.Deployment, outDir, name, user, databas
 	); err != nil {
 		return err
 	}
-	absOutDir, err := filepath.Abs(outDir)
+	absStagingDir, err := filepath.Abs(stagingDir)
 	if err != nil {
 		return err
 	}
-	if err := deployment.Run(stdout, stderr, "cp", "postgres:"+containerPath, absOutDir); err != nil {
+	if err := deployment.Run(stdout, stderr, "cp", "postgres:"+containerPath, absStagingDir); err != nil {
 		return err
 	}
-	if _, err := os.Stat(outputPath); err != nil {
-		return fmt.Errorf("compose copied the parallel backup, but %s is unavailable: %w", outputPath, err)
+	stagedPath := filepath.Join(stagingDir, name)
+	return publishDirectoryBackup(stagedPath, outputPath)
+}
+
+func backupRunID() (string, error) {
+	bytes := make([]byte, 12)
+	if _, err := rand.Read(bytes); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(bytes), nil
+}
+
+func validDirectoryBackup(path string) bool {
+	info, err := os.Lstat(path)
+	if err != nil || !info.IsDir() {
+		return false
+	}
+	toc, err := os.Lstat(filepath.Join(path, "toc.dat"))
+	return err == nil && toc.Mode().IsRegular() && toc.Size() > 0
+}
+
+func publishDirectoryBackup(stagedPath, outputPath string) error {
+	if !validDirectoryBackup(stagedPath) {
+		return fmt.Errorf("staged directory archive is incomplete: %s", stagedPath)
+	}
+	if _, err := os.Lstat(outputPath); err == nil {
+		return fmt.Errorf("backup destination already exists: %s", outputPath)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err := os.Rename(stagedPath, outputPath); err != nil {
+		return fmt.Errorf("publish completed backup: %w", err)
 	}
 	return nil
+}
+
+func validCustomBackup(path string) bool {
+	file, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	header := make([]byte, 5)
+	_, err = io.ReadFull(file, header)
+	return err == nil && string(header) == "PGDMP"
+}
+
+func validBackup(path string, directory bool) bool {
+	if directory {
+		return validDirectoryBackup(path)
+	}
+	info, err := os.Lstat(path)
+	return err == nil && info.Mode().IsRegular() && validCustomBackup(path)
 }
 
 func restoreDirectoryBackup(deployment deploy.Deployment, path, user, database string, stdout, stderr io.Writer) int {
@@ -722,7 +833,8 @@ func pruneBackups(dir string, keep int) (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		if strings.HasSuffix(entry.Name(), ".dump") && info.Mode().IsRegular() || strings.HasSuffix(entry.Name(), ".dir") && info.IsDir() {
+		isDirectory := strings.HasSuffix(entry.Name(), ".dir")
+		if strings.HasSuffix(entry.Name(), ".dump") && info.Mode().IsRegular() && validBackup(filepath.Join(dir, entry.Name()), false) || isDirectory && info.IsDir() && validBackup(filepath.Join(dir, entry.Name()), true) {
 			backups = append(backups, entry.Name())
 		}
 	}

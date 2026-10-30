@@ -4,6 +4,15 @@ import type {Database} from 'bun:sqlite';
 
 export type CosmeticKind = 'badge' | 'avatar_frame' | 'profile_effect';
 
+const MAX_CUSTOM_BADGES_PER_KIND = 100;
+
+export class CosmeticCatalogCapacityError extends Error {
+	constructor() {
+		super(`maximum of ${MAX_CUSTOM_BADGES_PER_KIND} custom badges reached`);
+		this.name = 'CosmeticCatalogCapacityError';
+	}
+}
+
 export interface BuiltInCosmetic {
 	id: string;
 	kind: CosmeticKind;
@@ -18,15 +27,6 @@ export interface BuiltInCosmetic {
 	rendererConfig: Record<string, unknown>;
 	legacyOrigin: string;
 }
-
-const VIDEO_SPILL = {
-	spillTop: 0.22,
-	spillBottom: 0.06,
-	spillSides: 0.045,
-	innerTop: 0.04,
-	innerBottom: 0.02,
-	innerSides: 0.02,
-};
 
 export const BUILT_IN_COSMETICS: ReadonlyArray<BuiltInCosmetic> = [
 	{ id: 'staff', kind: 'badge', name: 'Sidra Staff', description: 'Part of the team that builds Sidra.', collection: 'Sidra', sortOrder: 0, enabled: true, premiumRequired: false, assignmentRequired: false, renderer: 'badge_icon', rendererConfig: {}, legacyOrigin: 'app-badges/staff.png' },
@@ -43,12 +43,7 @@ export const BUILT_IN_COSMETICS: ReadonlyArray<BuiltInCosmetic> = [
 	{ id: 'candle_drip', kind: 'avatar_frame', name: 'Candle Drip', description: 'Neon candles flicker on a ledge of dripping teal wax.', collection: 'Frames', sortOrder: 1, enabled: true, premiumRequired: false, assignmentRequired: false, renderer: 'image_layers', rendererConfig: {pieces: [{name:'top', role:'top', anchor:'top', x:-0.0257, y:-0.3382, w:1.0486, h:0.6215}, {name:'bottom', role:'bottom', anchor:'bottom', x:-0.0275, y:-0.2056, w:1.0556, h:0.3387}]}, legacyOrigin: 'frames/candle_drip' },
 	{ id: 'eclipse', kind: 'avatar_frame', name: 'Eclipse', description: 'A blazing sun breaks through billowing amber smoke.', collection: 'Frames', sortOrder: 2, enabled: true, premiumRequired: false, assignmentRequired: false, renderer: 'image_layers', rendererConfig: {pieces: [{name:'top', role:'top', anchor:'top', x:-0.0647, y:-0.2596, w:1.1265, h:0.3015}, {name:'bottom', role:'bottom', anchor:'bottom', x:-0.0359, y:-0.0789, w:1.0669, h:0.1852}]}, legacyOrigin: 'frames/eclipse' },
 	{ id: 'rose_filigree', kind: 'avatar_frame', name: 'Rose Filigree', description: 'Ivory roses and silver filigree scrolls curling down your card.', collection: 'Frames', sortOrder: 3, enabled: true, premiumRequired: false, assignmentRequired: false, renderer: 'image_layers', rendererConfig: {pieces: [{name:'top', role:'top', anchor:'top', x:-0.0625, y:-0.1792, w:1.1264, h:0.6268}, {name:'bottom', role:'bottom', anchor:'bottom', x:0.0823, y:-0.1028, w:0.8276, h:0.2122}]}, legacyOrigin: 'frames/rose_filigree' },
-	{ id: 'kitty_ears', kind: 'avatar_frame', name: 'Kitty Ears', description: 'A sleepy white kitty peeks over your card and holds on with both paws.', collection: 'Frames', sortOrder: 4, enabled: true, premiumRequired: false, assignmentRequired: false, renderer: 'image_layers', rendererConfig: {pieces: [{name:'top', role:'top', anchor:'top', x:-0.0275, y:-0.3162, w:1.055, h:0.3203}, {name:'paw', role:'bottom', anchor:'bottom', x:-0.045, y:-0.135, w:0.25, h:0.2143}, {name:'paw-right', role:'bottom', anchor:'bottom', x:0.795, y:-0.135, w:0.25, h:0.2143}]}, legacyOrigin: 'frames/kitty_ears' },
-	{ id: 'seraph', kind: 'avatar_frame', name: 'Seraph', description: 'Luminous feathered wings and a halo rise above your card and sweep down the edges.', collection: 'Angelic', sortOrder: 5, enabled: true, premiumRequired: true, assignmentRequired: false, renderer: 'video_frame', rendererConfig: {...VIDEO_SPILL, position:'50% 20%'}, legacyOrigin: 'effects/seraph' },
-	{ id: 'moonwing', kind: 'avatar_frame', name: 'Moonwing', description: 'Pale silver butterflies flutter above and along the edges of your card.', collection: 'Angelic', sortOrder: 6, enabled: true, premiumRequired: true, assignmentRequired: false, renderer: 'video_frame', rendererConfig: {...VIDEO_SPILL, position:'50% 30%'}, legacyOrigin: 'effects/moonwing' },
-	{ id: 'halo_light', kind: 'avatar_frame', name: 'Halo Light', description: 'A golden halo pours soft rays over the top and edges of your card.', collection: 'Angelic', sortOrder: 7, enabled: true, premiumRequired: true, assignmentRequired: false, renderer: 'video_frame', rendererConfig: {...VIDEO_SPILL, position:'50% 10%'}, legacyOrigin: 'effects/halo_light' },
-	{ id: 'feather_fall', kind: 'avatar_frame', name: 'Feather Fall', description: 'White feathers drift around the top and sides of your card, catching the light.', collection: 'Angelic', sortOrder: 8, enabled: true, premiumRequired: true, assignmentRequired: false, renderer: 'video_frame', rendererConfig: {...VIDEO_SPILL, position:'50% 30%'}, legacyOrigin: 'effects/feather_fall' },
-	{ id: 'stardust_veil', kind: 'avatar_frame', name: 'Stardust Veil', description: 'A fine veil of silver stardust frames your card and twinkles.', collection: 'Angelic', sortOrder: 9, enabled: true, premiumRequired: true, assignmentRequired: false, renderer: 'video_frame', rendererConfig: {...VIDEO_SPILL, position:'50% 40%'}, legacyOrigin: 'effects/stardust_veil' },
+	{ id: 'kitty_ears', kind: 'avatar_frame', name: 'Kitty Ears', description: 'A sleepy white kitty peeks over your card and holds on with both paws.', collection: 'Frames', sortOrder: 4, enabled: true, premiumRequired: false, assignmentRequired: false, renderer: 'image_layers', rendererConfig: {pieces: [{name:'top', role:'top', anchor:'top', x:-0.0275, y:-0.3162, w:1.055, h:0.3203}, {name:'paw', role:'paw', anchor:'bottom', x:-0.045, y:-0.135, w:0.25, h:0.2143}, {name:'paw-right', role:'paw-right', anchor:'bottom', x:0.795, y:-0.135, w:0.25, h:0.2143}]}, legacyOrigin: 'frames/kitty_ears' },
 	{ id: 'spark_surge', kind: 'profile_effect', name: 'Spark Surge', description: 'Neon flares, lightning and popping sparks.', collection: 'Effects', sortOrder: 0, enabled: true, premiumRequired: false, assignmentRequired: false, renderer: 'builtin_svg', rendererConfig: {rendererId:'spark_surge'}, legacyOrigin: 'renderer:spark_surge' },
 	{ id: 'sakura_drift', kind: 'profile_effect', name: 'Sakura Drift', description: 'Blossoming branches frame your card and shed petals.', collection: 'Effects', sortOrder: 1, enabled: true, premiumRequired: false, assignmentRequired: false, renderer: 'builtin_svg', rendererConfig: {rendererId:'sakura_drift'}, legacyOrigin: 'renderer:sakura_drift' },
 	{ id: 'snowfall', kind: 'profile_effect', name: 'Snowfall', description: 'An icy frame with icicles, frost and falling snow.', collection: 'Effects', sortOrder: 2, enabled: true, premiumRequired: false, assignmentRequired: false, renderer: 'builtin_svg', rendererConfig: {rendererId:'snowfall'}, legacyOrigin: 'renderer:snowfall' },
@@ -61,11 +56,6 @@ export const BUILT_IN_COSMETICS: ReadonlyArray<BuiltInCosmetic> = [
 	{ id: 'glitch', kind: 'profile_effect', name: 'Glitch', description: 'A glitching HUD frame with a target on your avatar.', collection: 'Effects', sortOrder: 9, enabled: true, premiumRequired: false, assignmentRequired: false, renderer: 'builtin_svg', rendererConfig: {rendererId:'glitch'}, legacyOrigin: 'renderer:glitch' },
 	{ id: 'synthwave', kind: 'profile_effect', name: 'Synthwave', description: 'A neon sunset over a rolling retro grid.', collection: 'Effects', sortOrder: 10, enabled: true, premiumRequired: false, assignmentRequired: false, renderer: 'builtin_svg', rendererConfig: {rendererId:'synthwave'}, legacyOrigin: 'renderer:synthwave' },
 	{ id: 'gilded_banner', kind: 'profile_effect', name: 'Gilded Banner', description: 'A regal banner with a gold crest, amber gem and gilded trim.', collection: 'Effects', sortOrder: 11, enabled: true, premiumRequired: false, assignmentRequired: false, renderer: 'builtin_svg', rendererConfig: {rendererId:'gilded_banner'}, legacyOrigin: 'renderer:gilded_banner' },
-	{ id: 'seraph', kind: 'profile_effect', name: 'Seraph', description: 'Luminous feathered wings unfold above your card beneath a soft halo.', collection: 'Angelic', sortOrder: 12, enabled: false, premiumRequired: true, assignmentRequired: false, renderer: 'legacy_video', rendererConfig: {rendererId:'seraph'}, legacyOrigin: 'effects/seraph' },
-	{ id: 'moonwing', kind: 'profile_effect', name: 'Moonwing', description: 'Pale silver butterflies flutter along the edges of your card.', collection: 'Angelic', sortOrder: 13, enabled: false, premiumRequired: true, assignmentRequired: false, renderer: 'legacy_video', rendererConfig: {rendererId:'moonwing'}, legacyOrigin: 'effects/moonwing' },
-	{ id: 'halo_light', kind: 'profile_effect', name: 'Halo Light', description: 'A golden halo pours soft rays of light down your card.', collection: 'Angelic', sortOrder: 14, enabled: false, premiumRequired: true, assignmentRequired: false, renderer: 'legacy_video', rendererConfig: {rendererId:'halo_light'}, legacyOrigin: 'effects/halo_light' },
-	{ id: 'feather_fall', kind: 'profile_effect', name: 'Feather Fall', description: 'White feathers drift down your card, catching the light.', collection: 'Angelic', sortOrder: 15, enabled: false, premiumRequired: true, assignmentRequired: false, renderer: 'legacy_video', rendererConfig: {rendererId:'feather_fall'}, legacyOrigin: 'effects/feather_fall' },
-	{ id: 'stardust_veil', kind: 'profile_effect', name: 'Stardust Veil', description: 'A fine veil of silver stardust frames your card and twinkles.', collection: 'Angelic', sortOrder: 16, enabled: false, premiumRequired: true, assignmentRequired: false, renderer: 'legacy_video', rendererConfig: {rendererId:'stardust_veil'}, legacyOrigin: 'effects/stardust_veil' },
 ];
 
 export function ensureCosmeticsSchema(db: Database, now = Date.now()): void {
@@ -254,9 +244,6 @@ export function isSafeCosmeticRenderer(kind: CosmeticKind, renderer: string, con
 		return (config.blend == null || config.blend === 'screen' || config.blend === 'normal') &&
 			(config.position == null || (typeof config.position === 'string' && /^[0-9]+%\s+[0-9]+%$/.test(config.position)));
 	}
-	if (kind === 'profile_effect' && renderer === 'legacy_video') {
-		return typeof config.rendererId === 'string' && ['seraph', 'moonwing', 'halo_light', 'feather_fall', 'stardust_veil'].includes(config.rendererId);
-	}
 	if ((kind === 'avatar_frame' || kind === 'profile_effect') && renderer === 'image_layers') {
 		if (!Array.isArray(config.pieces) || config.pieces.length < 1 || config.pieces.length > 12) return false;
 		return config.pieces.every((value) => {
@@ -278,8 +265,32 @@ export function findCosmetic(db: Database, kind: CosmeticKind, id: string): Cosm
 export function listCosmetics(
 	db: Database,
 	kind: CosmeticKind,
-	options: {includeArchived?: boolean; includeUnpublished?: boolean; offset?: number; limit?: number; search?: string} = {},
+	options: {includeArchived?: boolean; includeUnpublished?: boolean; enabledOnly?: boolean; offset?: number; limit?: number; search?: string} = {},
 ): Array<CosmeticCatalogRecord> {
+	const {where, params} = cosmeticFilters(kind, options);
+	if (options.enabledOnly) where.push('enabled = 1');
+	const limit = Math.max(1, Math.min(100, options.limit ?? 50));
+	const offset = Math.max(0, options.offset ?? 0);
+	return db
+		.query(`SELECT * FROM cosmetic_catalog WHERE ${where.join(' AND ')} ORDER BY sort_order, id LIMIT ? OFFSET ?`)
+		.all(...params, limit, offset) as Array<CosmeticCatalogRecord>;
+}
+
+export function countCosmetics(
+	db: Database,
+	kind: CosmeticKind,
+	options: {includeArchived?: boolean; includeUnpublished?: boolean; enabledOnly?: boolean; search?: string} = {},
+): number {
+	const {where, params} = cosmeticFilters(kind, options);
+	if (options.enabledOnly) where.push('enabled = 1');
+	const row = db.query(`SELECT count(*) AS count FROM cosmetic_catalog WHERE ${where.join(' AND ')}`).get(...params) as {count: number};
+	return row.count;
+}
+
+function cosmeticFilters(
+	kind: CosmeticKind,
+	options: {includeArchived?: boolean; includeUnpublished?: boolean; search?: string},
+): {where: Array<string>; params: Array<string | number>} {
 	const where = ['kind = ?'];
 	const params: Array<string | number> = [kind];
 	if (!options.includeArchived) where.push('archived_at IS NULL');
@@ -289,15 +300,17 @@ export function listCosmetics(
 		const search = `%${options.search}%`;
 		params.push(search, search, search);
 	}
-	const limit = Math.max(1, Math.min(100, options.limit ?? 50));
-	const offset = Math.max(0, options.offset ?? 0);
-	return db
-		.query(`SELECT * FROM cosmetic_catalog WHERE ${where.join(' AND ')} ORDER BY sort_order, id LIMIT ? OFFSET ?`)
-		.all(...params, limit, offset) as Array<CosmeticCatalogRecord>;
+	return {where, params};
 }
 
 export function createCosmetic(db: Database, cosmetic: CosmeticInput, now = Date.now()): CosmeticCatalogRecord {
 	if (!/^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(cosmetic.id)) throw new Error('invalid cosmetic id');
+	if (cosmetic.kind === 'badge') {
+		const {count} = db
+			.query("SELECT count(*) AS count FROM cosmetic_catalog WHERE kind = 'badge' AND internal_id LIKE 'custom:badge:%'")
+			.get() as {count: number};
+		if (count >= MAX_CUSTOM_BADGES_PER_KIND) throw new CosmeticCatalogCapacityError();
+	}
 	const internalId = `custom:${cosmetic.kind}:${cosmetic.id}`;
 	db.query(`
 		INSERT INTO cosmetic_catalog (

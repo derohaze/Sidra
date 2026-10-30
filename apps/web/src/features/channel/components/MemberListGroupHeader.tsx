@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import styles from '@app/features/channel/components/ChannelMembers.module.css';
+import {RoleIcon} from '@app/features/guild/components/RoleIcon';
 import type {GuildRole} from '@app/features/guild/models/GuildRole';
 import {getCachedNumberFormat} from '@app/features/i18n/utils/IntlCache';
 import {openRoleContextMenu, openRoleContextMenuForElement} from '@app/features/ui/action_menu/RoleContextMenu';
+import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import {useLingui} from '@lingui/react/macro';
 import type {CSSProperties, Ref} from 'react';
 
@@ -50,6 +52,13 @@ export function MemberListGroupHeader({
 			data-member-list-focus-item={guildRole ? 'true' : undefined}
 			data-flx="channel.member-list-group-header"
 		>
+			{guildRole && (
+				<Tooltip text={guildRole.name}>
+					<span>
+						<RoleIcon role={guildRole} sizePx={16} className={styles.groupHeaderRoleIcon} />
+					</span>
+				</Tooltip>
+			)}
 			<span className={styles.groupHeaderLabel} data-flx="channel.member-list-group-header.label">
 				{name}
 			</span>

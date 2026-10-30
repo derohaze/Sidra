@@ -63,6 +63,10 @@ class SidraBadgeStore {
 		return this.badges.get(userId) ?? EMPTY;
 	}
 
+	getCachedBadges(userId: string): ReadonlyArray<string> {
+		return this.badges.get(userId) ?? EMPTY;
+	}
+
 	hasResolved(userId: string): boolean {
 		return this.resolvedUsers.has(userId);
 	}

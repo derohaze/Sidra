@@ -9,7 +9,7 @@ import type {GatewayBotResponse as GatewayBotResponseType} from '@sidra/schema/s
 type TokenType = 'user' | 'bot' | 'unknown';
 
 function parseTokenType(raw: string): TokenType {
-	if (raw.startsWith('flx_')) return 'user';
+	if (raw.startsWith('sidra_')) return 'user';
 	const dotIndex = raw.indexOf('.');
 	if (dotIndex > 0 && dotIndex < raw.length - 1) {
 		const beforeDot = raw.slice(0, dotIndex);

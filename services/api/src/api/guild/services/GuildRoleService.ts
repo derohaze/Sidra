@@ -6,6 +6,7 @@ import type {GuildAuditLogService} from '@app/api/guild/GuildAuditLogService';
 import {mapGuildRoleToResponse} from '@app/api/guild/GuildModel';
 import type {GuildRepository} from '@app/api/guild/repositories/GuildRepository';
 import {getGuildAuth} from '@app/api/guild/services/GuildMfaEnforcement';
+import type {EntityAssetService, PreparedAssetUpload} from '@app/api/infrastructure/EntityAssetService';
 import {computeMovedIds, getMemberListRoleOrderIds} from '@app/api/guild/services/role/RoleOrderAuditUtils';
 import {
 	resolveProtectedBitActor,
@@ -46,8 +47,6 @@ type RoleUpdateData = Partial<{
 	position: number;
 	hoistPosition: number | null;
 	permissions: bigint;
-	iconHash: string | null;
-	unicodeEmoji: string | null;
 	hoist: boolean;
 	mentionable: boolean;
 }>;
@@ -82,7 +81,30 @@ export class GuildRoleService {
 		private readonly guildAuditLogService: GuildAuditLogService,
 		private readonly limitConfigService: LimitConfigService,
 		private readonly userRepository: UserRepository,
+		private readonly entityAssetService: EntityAssetService,
 	) {}
+
+	private async prepareRoleIcon(params: {
+		guildId: GuildID;
+		roleId: RoleID;
+		current: Pick<GuildRole, 'iconHash' | 'unicodeEmoji'>;
+		data: GuildRoleCreateRequest | GuildRoleUpdateRequest;
+	}): Promise<{iconHash: string | null; unicodeEmoji: string | null; prepared: PreparedAssetUpload | null}> {
+		const {guildId, roleId, current, data} = params;
+		const unicodeEmoji = data.unicode_emoji !== undefined ? data.unicode_emoji : current.unicodeEmoji;
+		const base64Image = data.icon !== undefined ? data.icon : data.unicode_emoji != null ? null : undefined;
+		if (base64Image === undefined) return {iconHash: current.iconHash, unicodeEmoji, prepared: null};
+		const prepared = await this.entityAssetService.prepareAssetUpload({
+			assetType: 'role_icon',
+			entityType: 'role',
+			entityId: roleId,
+			guildId,
+			previousHash: current.iconHash,
+			base64Image,
+			errorPath: 'icon',
+		});
+		return {iconHash: prepared.newHash, unicodeEmoji: base64Image ? null : unicodeEmoji, prepared};
+	}
 
 	async systemCreateRole(params: {
 		initiatorId: UserID;
@@ -159,7 +181,15 @@ export class GuildRoleService {
 				: ((await this.guildRepository.getRole(guildIdToRoleId(guildId), guildId))?.permissions ?? DEFAULT_PERMISSIONS);
 		const roleId = createRoleID(await this.snowflakeService.generate());
 		const position = 1;
-		const role = await this.guildRepository.upsertRole({
+		const iconChange = await this.prepareRoleIcon({
+			guildId,
+			roleId,
+			current: {iconHash: null, unicodeEmoji: null},
+			data,
+		});
+		let role: GuildRole;
+		try {
+			role = await this.guildRepository.upsertRole({
 			guild_id: guildId,
 			role_id: roleId,
 			name: data.name,
@@ -167,12 +197,17 @@ export class GuildRoleService {
 			position,
 			hoist_position: null,
 			color: data.color || 0,
-			icon_hash: null,
-			unicode_emoji: null,
+			icon_hash: iconChange.iconHash,
+			unicode_emoji: iconChange.unicodeEmoji,
 			hoist: false,
 			mentionable: false,
 			version: 1,
-		});
+			});
+		} catch (error) {
+			if (iconChange.prepared) await this.entityAssetService.rollbackAssetUpload(iconChange.prepared);
+			throw error;
+		}
+		if (iconChange.prepared) await this.entityAssetService.commitAssetChange(iconChange.prepared);
 		await this.dispatchGuildRoleCreate({guildId, role});
 		await this.guildAuditLogService.record({
 			guildId,
@@ -255,6 +290,9 @@ export class GuildRoleService {
 		if (!role || (role.id === guildIdToRoleId(guildId) && roleId !== guildIdToRoleId(guildId))) {
 			throw new UnknownGuildRoleError();
 		}
+		if (role.id === guildIdToRoleId(guildId) && (data.icon != null || data.unicode_emoji != null)) {
+			throw InputValidationError.fromCode('icon', ValidationErrorCodes.CANNOT_SET_ICON_ON_EVERYONE_ROLE);
+		}
 		const isOwner = guildData && guildData.owner_id === userId.toString();
 		if (!isOwner) {
 			const canManageRole = await this.checkCanManageRole({guildId, userId, targetRole: role});
@@ -273,6 +311,7 @@ export class GuildRoleService {
 			viewer,
 			getMyPermissions,
 		});
+		const iconChange = await this.prepareRoleIcon({guildId, roleId, current: role, data});
 		const updatedRoleData = {
 			...role.toRow(),
 			name: updateData.name ?? role.name,
@@ -280,12 +319,19 @@ export class GuildRoleService {
 			position: updateData.position ?? role.position,
 			hoist_position: updateData.hoistPosition !== undefined ? updateData.hoistPosition : role.hoistPosition,
 			permissions: updateData.permissions ?? role.permissions,
-			icon_hash: updateData.iconHash ?? role.iconHash,
-			unicode_emoji: updateData.unicodeEmoji ?? role.unicodeEmoji,
+			icon_hash: iconChange.iconHash,
+			unicode_emoji: iconChange.unicodeEmoji,
 			hoist: updateData.hoist ?? role.isHoisted,
 			mentionable: updateData.mentionable ?? role.isMentionable,
 		};
-		const updatedRole = await this.guildRepository.upsertRole(updatedRoleData);
+		let updatedRole: GuildRole;
+		try {
+			updatedRole = await this.guildRepository.upsertRole(updatedRoleData, role.toRow());
+		} catch (error) {
+			if (iconChange.prepared) await this.entityAssetService.rollbackAssetUpload(iconChange.prepared);
+			throw error;
+		}
+		if (iconChange.prepared) await this.entityAssetService.commitAssetChange(iconChange.prepared);
 		await this.dispatchGuildRoleUpdate({guildId, role: updatedRole});
 		const changes = this.guildAuditLogService.computeChanges(previousSnapshot, this.serializeRoleForAudit(updatedRole));
 		if (role.permissions !== updatedRole.permissions) {
@@ -332,6 +378,17 @@ export class GuildRoleService {
 			}
 		}
 		const previousSnapshot = this.serializeRoleForAudit(role);
+		const deletedIcon = role.iconHash
+			? await this.entityAssetService.prepareAssetUpload({
+					assetType: 'role_icon',
+					entityType: 'role',
+					entityId: roleId,
+					guildId,
+					previousHash: role.iconHash,
+					base64Image: null,
+					errorPath: 'icon',
+				})
+			: null;
 		const memberIds = await this.gatewayService.getMembersWithRole({guildId, roleId});
 		await Promise.all(
 			memberIds.map(async (memberId) => {
@@ -347,6 +404,7 @@ export class GuildRoleService {
 			}),
 		);
 		await this.guildRepository.deleteRole(guildId, role.id);
+		if (deletedIcon) await this.entityAssetService.commitAssetChange(deletedIcon);
 		await this.dispatchGuildRoleDelete({guildId, roleId: role.id});
 		await this.guildAuditLogService.record({
 			guildId,

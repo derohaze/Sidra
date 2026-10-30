@@ -157,7 +157,7 @@ export function deriveEndpointsFromDomain(config: DomainConfig): DerivedEndpoint
 			: buildUrl(public_scheme, deriveDomain('static_cdn', config), public_port),
 		admin: buildUrl(public_scheme, deriveDomain('admin', config), public_port),
 		marketing: buildUrl(public_scheme, deriveDomain('marketing', config), public_port, '/marketing'),
-		invite: buildUrl(public_scheme, deriveDomain('invite', config), public_port, '/invite'),
+		invite: buildUrl(public_scheme, deriveDomain('invite', config), public_port),
 		gift: buildUrl(public_scheme, deriveDomain('gift', config), public_port, '/gift'),
 	};
 }

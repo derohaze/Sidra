@@ -159,56 +159,55 @@ connect_and_notify(Host, Port, Opts, Parent) ->
         end,
     ok.
 
--spec do_subscribe(map()) -> map().
-do_subscribe(#{conn := Conn, rpc_enabled := RpcEnabled} = State) when
+-spec do_subscribe(map()) -> {map(), boolean()}.
+do_subscribe(#{conn := Conn, ready := true, rpc_enabled := true} = State) when
     Conn =/= undefined
 ->
-    case RpcEnabled of
-        false ->
-            logger:info(
-                "Gateway NATS RPC connected but subscription disabled"
-                " (SIDRA_GATEWAY_NATS_RPC_ENABLED=false)"
-            ),
-            State;
-        _ ->
-            subscribe_for_role(Conn, State)
-    end;
+    subscribe_for_role(Conn, State);
+do_subscribe(#{ready := true, rpc_enabled := false} = State) ->
+    logger:info(
+        "Gateway NATS RPC connected but subscription disabled"
+        " (SIDRA_GATEWAY_NATS_RPC_ENABLED=false)"
+    ),
+    {State, true};
 do_subscribe(State) ->
-    State.
+    {State, false}.
 
--spec subscribe_for_role(nats:conn(), map()) -> map().
+-spec subscribe_for_role(nats:conn(), map()) -> {map(), boolean()}.
 subscribe_for_role(Conn, State) ->
     Role = sidra_gateway_sup:current_role(),
     Subjects = rpc_subjects_for_role(Role),
-    case Subjects of
+    Subs = maps:get(rpc_subs, State, #{}),
+    Missing = [Subject || Subject <- Subjects, not maps:is_key(Subject, Subs)],
+    case Missing of
         [] ->
-            logger:info("Gateway NATS RPC connected but not subscribing", #{role => Role}),
-            State;
+            {State, true};
         _ ->
-            Sids = subscribe_subjects(Conn, Role, Subjects),
-            State#{sub => Sids}
+            NewSubs = subscribe_subjects(Conn, Role, Missing, Subs),
+            NewState = State#{rpc_subs => NewSubs, sub => maps:values(NewSubs)},
+            Done = lists:all(fun(Subject) -> maps:is_key(Subject, NewSubs) end, Subjects),
+            {NewState, Done}
     end.
 
--spec subscribe_subjects(nats:conn(), atom(), [binary()]) -> [term()].
-subscribe_subjects(Conn, Role, Subjects) ->
-    lists:filtermap(
-        fun(Subject) ->
-            subscribe_subject(Conn, Role, Subject)
-        end,
+-spec subscribe_subjects(nats:conn(), atom(), [binary()], map()) -> map().
+subscribe_subjects(Conn, Role, Subjects, Subs) ->
+    lists:foldl(
+        fun(Subject, Acc) -> subscribe_subject(Conn, Role, Subject, Acc) end,
+        Subs,
         Subjects
     ).
 
--spec subscribe_subject(nats:conn(), atom(), binary()) -> {true, term()} | false.
-subscribe_subject(Conn, Role, Subject) ->
-    case nats:sub(Conn, Subject, #{queue_group => ?QUEUE_GROUP}) of
+-spec subscribe_subject(nats:conn(), atom(), binary(), map()) -> map().
+subscribe_subject(Conn, Role, Subject, Subs) ->
+    case gateway_nats_pool_conn:guarded_sub(Conn, Subject, #{queue_group => ?QUEUE_GROUP}) of
         {ok, Sid} ->
             logger:info("Gateway NATS RPC subscribed", #{subject => Subject, role => Role}),
-            {true, Sid};
+            Subs#{Subject => Sid};
         {error, Reason} ->
             logger:error("Gateway NATS RPC failed to subscribe", #{
                 subject => Subject, reason => Reason
             }),
-            false
+            Subs
     end.
 
 -spec schedule_reconnect(map()) -> map().

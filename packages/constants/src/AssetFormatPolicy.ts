@@ -8,6 +8,7 @@ export type AssetKind =
 	| 'embed_splash'
 	| 'emoji'
 	| 'sticker'
+	| 'role_icon'
 	| 'attachment';
 type AssetExtension = 'png' | 'jpeg' | 'webp' | 'gif' | 'apng' | 'avif' | 'heic' | 'heif' | 'jxl' | 'svg';
 type CanonicalExtension = 'png' | 'jpeg' | 'webp' | 'gif' | 'apng';
@@ -83,6 +84,7 @@ const RASTER_STATIC_ONLY = Object.freeze<Array<AssetExtension>>([
 	'svg',
 ]);
 const STICKER_UPLOAD = Object.freeze<Array<AssetExtension>>(['png', 'jpeg', 'apng', 'gif', 'webp', 'avif', 'svg']);
+const ROLE_ICON_UPLOAD = Object.freeze<Array<AssetExtension>>(['png', 'jpeg', 'webp', 'avif']);
 const STORE_ANIMATED = Object.freeze<Array<CanonicalExtension>>(['webp', 'apng', 'gif']);
 const STORE_STATIC = Object.freeze<Array<CanonicalExtension>>(['webp', 'png', 'jpeg']);
 const STORE_STICKER = Object.freeze<Array<CanonicalExtension>>(['webp', 'apng', 'gif', 'png']);
@@ -154,6 +156,14 @@ export const ASSET_FORMAT_POLICY: Readonly<Record<AssetKind, AssetFormatPolicyEn
 		animated: 'always',
 		maxBytes: 512 * 1024,
 		dims: {min: 128, max: 512},
+	},
+	role_icon: {
+		upload: ROLE_ICON_UPLOAD,
+		mimes: pickMimes(ROLE_ICON_UPLOAD),
+		storeAs: STORE_STATIC,
+		animated: 'never',
+		maxBytes: 256 * 1024,
+		dims: {min: 32, max: 1024},
 	},
 	attachment: {
 		upload: RASTER_FULL,

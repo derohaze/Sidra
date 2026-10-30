@@ -87,16 +87,19 @@ interface UserProfileBadgesProps {
 	isMobile?: boolean;
 	/** Compact chip for the username line. */
 	inline?: boolean;
+	/** Read only already-loaded badge data, for saved profile cards. */
+	loadData?: boolean;
+	badgeIds?: ReadonlyArray<string>;
 }
 
 export const UserProfileBadges: React.FC<UserProfileBadgesProps> = observer(
-	({user, profile, isModal = false, isMobile = false, inline = false}) => {
+	({user, profile, isModal = false, isMobile = false, inline = false, loadData = true, badgeIds}) => {
 		const {i18n} = useLingui();
 		const selfHosted = RuntimeConfig.isSelfHosted();
 		const showPremium = shouldShowPremiumFeatures();
 		const premiumInfoUrl = RuntimeConfig.premiumInfoUrl;
-		const sidraBadgeIds = SidraBadgeStore.getBadges(user.id);
-		const cosmeticBadges = CosmeticCatalogStore.getItems('badge');
+		const sidraBadgeIds = badgeIds ?? (loadData ? SidraBadgeStore.getBadges(user.id) : SidraBadgeStore.getCachedBadges(user.id));
+		const cosmeticBadges = loadData ? CosmeticCatalogStore.getItems('badge') : CosmeticCatalogStore.getCachedItems('badge');
 		const badges = useMemo(() => {
 			const result: Array<Badge> = [];
 			const hasPremiumBadge =

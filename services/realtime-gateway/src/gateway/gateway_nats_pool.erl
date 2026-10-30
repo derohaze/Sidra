@@ -5,6 +5,7 @@
 -behaviour(gen_server).
 
 -export([start_link/0, pub/2, pub_reply/2, reply_publish_failures/0, get_pool_status/0]).
+-export([has_ready_connection/0]).
 -export([enable_rpc_subscription/0, disable_rpc_subscription/0]).
 -export([init/1, handle_call/3, handle_cast/2, handle_info/2, terminate/2, code_change/3]).
 
@@ -79,6 +80,10 @@ reply_failure_counter() ->
             Ref
     end.
 
+-spec has_ready_connection() -> boolean().
+has_ready_connection() ->
+    gateway_nats_pool_conn:has_ready_connection().
+
 -spec get_pool_status() -> map().
 get_pool_status() ->
     gen_server:call(?MODULE, get_pool_status).
@@ -107,6 +112,8 @@ init([]) ->
         connecting => #{},
         rpc_enabled => nats_rpc_enabled(),
         subs => #{},
+        sub_failures => #{},
+        sub_retry_timers => #{},
         handler_count => 0,
         handler_refs => #{},
         max_handlers => gateway_nats_pool_conn:max_handlers()
@@ -124,8 +131,14 @@ handle_call(enable_rpc_subscription, _From, #{slots := Slots} = State) ->
     {reply, ok, NewState};
 handle_call(disable_rpc_subscription, _From, #{slots := Slots, subs := Subs} = State) ->
     disable_subscriptions(Slots, Subs),
+    cancel_slot_retry_timers(maps:get(sub_retry_timers, State, #{})),
     logger:info("Gateway NATS pool unsubscribed all slots from RPC"),
-    {reply, ok, State#{rpc_enabled => false, subs => #{}}};
+    {reply, ok, State#{
+        rpc_enabled => false,
+        subs => #{},
+        sub_failures => #{},
+        sub_retry_timers => #{}
+    }};
 handle_call(_Request, _From, State) ->
     {reply, ok, State}.
 
@@ -148,8 +161,10 @@ handle_info({reconnect_slot, Idx}, #{slots := Slots} = State) when
     is_integer(Idx), Idx >= 0
 ->
     {noreply, reconnect_slot(Idx, Slots, State)};
-handle_info({Conn, ready}, #{rpc_enabled := RpcEnabled, slots := Slots} = State) ->
-    {noreply, handle_ready(conn_from_term(Conn), RpcEnabled, Slots, State)};
+handle_info({resubscribe_slot, Idx}, State) when is_integer(Idx), Idx >= 0 ->
+    {noreply, resubscribe_slot(Idx, State)};
+handle_info({Conn, ready}, State) ->
+    {noreply, handle_ready(conn_from_term(Conn), State)};
 handle_info({_Conn, _Sid, {msg, Subject, Payload, MsgOpts}}, State) when
     is_binary(Subject), is_binary(Payload), is_map(MsgOpts)
 ->
@@ -233,8 +248,38 @@ enable_subscriptions(Slots, State) ->
 -spec enable_slot_subscription(non_neg_integer(), nats:conn() | undefined, map()) -> map().
 enable_slot_subscription(_Idx, undefined, State) ->
     State;
-enable_slot_subscription(Idx, Conn, State) ->
-    gateway_nats_pool_conn:subscribe_slot(Idx, Conn, State).
+enable_slot_subscription(Idx, Conn, #{connecting := Connecting} = State) ->
+    case maps:is_key(Idx, Connecting) of
+        true -> State;
+        false -> gateway_nats_pool_conn:subscribe_slot(Idx, Conn, State)
+    end.
+
+-spec resubscribe_slot(non_neg_integer(), map()) -> map().
+resubscribe_slot(Idx, #{rpc_enabled := false} = State) ->
+    clear_slot_resubscribe(Idx, State);
+resubscribe_slot(Idx, #{slots := Slots} = State) ->
+    State1 = clear_slot_resubscribe(Idx, State),
+    case maps:get(Idx, Slots, undefined) of
+        Conn when is_pid(Conn) -> enable_slot_subscription(Idx, Conn, State1);
+        _ -> State1
+    end.
+
+-spec clear_slot_resubscribe(non_neg_integer(), map()) -> map().
+clear_slot_resubscribe(Idx, #{sub_retry_timers := Timers} = State) ->
+    cancel_slot_retry_timer(maps:get(Idx, Timers, undefined)),
+    State#{sub_retry_timers => maps:remove(Idx, Timers)}.
+
+-spec cancel_slot_retry_timers(map()) -> ok.
+cancel_slot_retry_timers(Timers) ->
+    maps:foreach(fun(_Idx, TimerRef) -> cancel_slot_retry_timer(TimerRef) end, Timers),
+    ok.
+
+-spec cancel_slot_retry_timer(term()) -> ok.
+cancel_slot_retry_timer(TimerRef) when is_reference(TimerRef) ->
+    _ = erlang:cancel_timer(TimerRef, [{async, true}, {info, false}]),
+    ok;
+cancel_slot_retry_timer(_) ->
+    ok.
 
 -spec disable_subscriptions(map(), map()) -> ok.
 disable_subscriptions(Slots, Subs) ->
@@ -280,22 +325,38 @@ accept_connect_ok(Idx, Entry, Conn, State) ->
     #{
         connecting := Connecting,
         slots := Slots,
-        monitors := Monitors,
-        pool_size := PoolSize
+        monitors := Monitors
     } = State,
-    cancel_connect_timer(Entry),
     cleanup_old_conn(maps:get(Idx, Slots, undefined)),
     CleanMon = remove_slot_monitors(Idx, Monitors),
     MRef = nats:monitor(Conn),
     NewSlots = Slots#{Idx => Conn},
-    gateway_nats_pool_conn:update_persistent_term(NewSlots, PoolSize),
     gateway_nats_pool_conn:reset_failure_count(Idx),
-    logger:info("Gateway NATS pool slot connected", #{slot => Idx}),
-    State#{
+    EntryWithConn = connecting_entry_with_conn(Entry, Conn),
+    NewState = State#{
         slots => NewSlots,
         monitors => CleanMon#{MRef => Idx},
-        connecting => maps:remove(Idx, Connecting)
-    }.
+        connecting => Connecting#{Idx => EntryWithConn}
+    },
+    case gateway_nats_pool_conn:conn_ready(Conn) of
+        true -> mark_slot_ready(Idx, NewState);
+        false -> NewState
+    end.
+
+-spec connecting_entry_with_conn(term(), nats:conn()) -> map().
+connecting_entry_with_conn(Entry, Conn) when is_map(Entry) ->
+    Entry#{conn => Conn};
+connecting_entry_with_conn(Pid, Conn) ->
+    #{pid => Pid, conn => Conn}.
+
+-spec mark_slot_ready(non_neg_integer(), map()) -> map().
+mark_slot_ready(Idx, #{connecting := Connecting} = State) ->
+    Entry = maps:get(Idx, Connecting, undefined),
+    cancel_connect_timer(Entry),
+    ReadyState = State#{connecting => maps:remove(Idx, Connecting)},
+    gateway_nats_pool_conn:publish_ready_slots(ReadyState),
+    logger:info("Gateway NATS pool slot connected", #{slot => Idx}),
+    resubscribe_slot(Idx, ReadyState).
 
 -spec ignore_stale_connect_ok(nats:conn(), map()) -> map().
 ignore_stale_connect_ok(Conn, State) ->
@@ -335,21 +396,19 @@ accept_connect_error(Idx, Entry, Reason, #{connecting := Connecting} = State) ->
     gateway_nats_pool_conn:schedule_reconnect(Idx, self()),
     State#{connecting => maps:remove(Idx, Connecting)}.
 
+-spec handle_ready(nats:conn(), map()) -> map().
+handle_ready(Conn, #{connecting := Connecting} = State) ->
+    case gateway_nats_pool_conn:find_slot_by_conn(Conn, State) of
+        undefined -> State;
+        Idx when is_map_key(Idx, Connecting) -> mark_slot_ready(Idx, State);
+        Idx -> resubscribe_slot(Idx, State)
+    end.
+
 -spec handle_ready(nats:conn(), boolean(), map(), map()) -> map().
 handle_ready(_Conn, false, _Slots, State) ->
     State;
-handle_ready(Conn, true, Slots, State) ->
-    case gateway_nats_pool_conn:find_slot_by_conn(Conn, State) of
-        undefined -> State;
-        Idx -> handle_ready_slot(Idx, Conn, Slots, State)
-    end.
-
--spec handle_ready_slot(non_neg_integer(), nats:conn(), map(), map()) -> map().
-handle_ready_slot(Idx, Conn, Slots, State) ->
-    case maps:find(Idx, Slots) of
-        {ok, Conn} -> gateway_nats_pool_conn:subscribe_slot(Idx, Conn, State);
-        _ -> State
-    end.
+handle_ready(Conn, true, _Slots, State) ->
+    handle_ready(Conn, State).
 
 -spec decrement_handler_count(map()) -> map().
 decrement_handler_count(#{handler_count := HC} = State) when HC > 0 ->
@@ -484,6 +543,9 @@ handle_legacy_connect_timeout(Idx, #{connecting := Connecting} = State) ->
     end.
 
 -spec accept_connect_timeout(non_neg_integer(), term(), map()) -> map().
+accept_connect_timeout(Idx, #{conn := Conn}, #{pool_size := PoolSize} = State) ->
+    logger:warning("Gateway NATS pool slot connection did not become ready", #{slot => Idx}),
+    gateway_nats_pool_conn:handle_conn_down(Idx, conn_from_term(Conn), PoolSize, State);
 accept_connect_timeout(Idx, Entry, #{connecting := Connecting} = State) ->
     maybe_kill_connect_pid(connecting_entry_pid(Entry)),
     logger:warning("Gateway NATS pool slot connect attempt timed out", #{slot => Idx}),

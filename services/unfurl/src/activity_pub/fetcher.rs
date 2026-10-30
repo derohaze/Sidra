@@ -71,7 +71,14 @@ pub async fn fetch_activity_pub_actor(
     client: ActivityPubClient<'_>,
     url: &str,
 ) -> Option<ActivityPubActor> {
-    let result = fetch_activity_pub_object(client, url).await?;
+    let result = fetch_activity_pub_object(client, url).await;
+    parse_activity_pub_actor_result(result)
+}
+
+fn parse_activity_pub_actor_result(
+    result: Option<http_fetch::FetchResult>,
+) -> Option<ActivityPubActor> {
+    let result = result?;
 
     if !(200..=299).contains(&result.status) {
         return None;
@@ -86,6 +93,44 @@ pub async fn fetch_activity_pub_actor(
         return None;
     }
     Some(actor)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use reqwest::header::HeaderMap;
+
+    fn result(status: u16, bytes: &[u8]) -> http_fetch::FetchResult {
+        http_fetch::FetchResult {
+            bytes: bytes.to_vec(),
+            headers: HeaderMap::new(),
+            status,
+        }
+    }
+
+    #[test]
+    fn valid_author_response_is_accepted() {
+        let actor = parse_activity_pub_actor_result(Some(result(
+            200,
+            br#"{"preferredUsername":"alice"}"#,
+        )));
+        assert_eq!(actor.and_then(|actor| actor.preferred_username), Some("alice".to_owned()));
+    }
+
+    #[test]
+    fn missing_author_response_is_rejected() {
+        assert!(parse_activity_pub_actor_result(Some(result(404, b"not found"))).is_none());
+    }
+
+    #[test]
+    fn author_timeout_is_rejected() {
+        assert!(parse_activity_pub_actor_result(None).is_none());
+    }
+
+    #[test]
+    fn invalid_author_json_is_rejected() {
+        assert!(parse_activity_pub_actor_result(Some(result(200, b"not json"))).is_none());
+    }
 }
 
 pub async fn fetch_mastodon_status(

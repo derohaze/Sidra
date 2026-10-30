@@ -6,6 +6,7 @@ import type {Channel} from '@app/features/channel/models/Channel';
 import Channels from '@app/features/channel/state/Channels';
 import * as ChannelUtils from '@app/features/channel/utils/ChannelUtils';
 import Guilds from '@app/features/guild/state/Guilds';
+import {RoleIcon} from '@app/features/guild/components/RoleIcon';
 import {isKeyboardActivationKey} from '@app/features/input/utils/KeyboardUtils';
 import {MentionLabel} from '@app/features/messaging/components/markdown/renderers/MentionLabel';
 import type {RendererProps} from '@app/features/messaging/components/markdown/renderers/RendererTypes';
@@ -228,6 +229,7 @@ export const MentionRenderer = observer(function MentionRenderer({
 					data-flx="messaging.markdown.renderers.mention-renderer.span--4"
 				>
 					<MentionLabel data-flx="messaging.markdown.renderers.mention-renderer.mention-label--5">
+						<RoleIcon role={role} sizePx={14} />
 						@{role.name}
 					</MentionLabel>
 				</span>

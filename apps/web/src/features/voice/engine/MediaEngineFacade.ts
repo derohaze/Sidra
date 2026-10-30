@@ -316,7 +316,7 @@ interface ConnectDirectlyOptions {
 	initialViewerStreamKeys?: Array<string>;
 }
 
-type TerminalUnloadVoiceDisconnectReason = 'pagehide' | 'beforeunload' | 'unload';
+type TerminalUnloadVoiceDisconnectReason = 'pagehide' | 'beforeunload';
 
 type VoiceMuteReason = 'guild' | 'permission' | 'voice_push_to_talk' | 'self' | null;
 
@@ -956,10 +956,8 @@ class MediaEngineFacade extends Store {
 			this.disconnectVoiceForTerminalUnload('pagehide');
 		};
 		const handleBeforeUnload = () => this.disconnectVoiceForTerminalUnload('beforeunload');
-		const handleUnload = () => this.disconnectVoiceForTerminalUnload('unload');
 		window.addEventListener('pagehide', handlePageHide, {capture: true});
 		window.addEventListener('beforeunload', handleBeforeUnload, {capture: true});
-		window.addEventListener('unload', handleUnload, {capture: true});
 	}
 
 	private disconnectVoiceTransportForTerminalUnload(): void {
@@ -1533,9 +1531,10 @@ class MediaEngineFacade extends Store {
 			previousConnectionId,
 			raw.connection_id,
 		);
+		const preserveUserMute = LocalVoiceState.getHasUserSetMute();
 		LocalVoiceState.seedConnectionState(raw.connection_id, {
 			selfMute:
-				this.isPushToTalkActive() || this.isPushToMuteActive()
+				this.isPushToTalkActive() || this.isPushToMuteActive() || preserveUserMute
 					? LocalVoiceState.getSelfMute()
 					: (currentVoiceState?.self_mute ?? LocalVoiceState.getSelfMute()),
 			selfDeaf: currentVoiceState?.self_deaf ?? LocalVoiceState.getSelfDeaf(),
@@ -1791,15 +1790,20 @@ class MediaEngineFacade extends Store {
 						this.voiceEngineV2Snapshot,
 						this.toEngineGatewayVoiceState(voiceState, guildId),
 					);
+		const preserveUserMute = isLocalConnection && LocalVoiceState.getHasUserSetMute();
 		const projectedVoiceState =
-			isLocalConnection && !shouldApplyIncomingLocalState
+			isLocalConnection && (!shouldApplyIncomingLocalState || preserveUserMute)
 				? {
 						...voiceState,
 						self_mute: LocalVoiceState.getSelfMute(),
-						self_deaf: LocalVoiceState.getSelfDeaf(),
-						self_video: LocalVoiceState.getSelfVideo(),
-						self_stream: LocalVoiceState.getSelfStream(),
-						viewer_stream_keys: LocalVoiceState.getViewerStreamKeys(),
+						...(!shouldApplyIncomingLocalState
+							? {
+									self_deaf: LocalVoiceState.getSelfDeaf(),
+									self_video: LocalVoiceState.getSelfVideo(),
+									self_stream: LocalVoiceState.getSelfStream(),
+									viewer_stream_keys: LocalVoiceState.getViewerStreamKeys(),
+								}
+							: {}),
 					}
 				: voiceState;
 		voiceEngineV2AppVoiceStateAdapter.handleGatewayVoiceStateUpdate(guildId, projectedVoiceState);
@@ -1849,7 +1853,10 @@ class MediaEngineFacade extends Store {
 				this.applyingGatewayVoiceStateEcho = true;
 				try {
 					LocalVoiceState.syncConnectionState(voiceState.connection_id, {
-						selfMute: ptmActive || pttActive || !applyServerState ? undefined : voiceState.self_mute,
+						selfMute:
+							ptmActive || pttActive || !applyServerState || LocalVoiceState.getHasUserSetMute()
+								? undefined
+								: voiceState.self_mute,
 						selfDeaf: applyServerState ? voiceState.self_deaf : undefined,
 						selfVideo: applyServerState ? voiceState.self_video : undefined,
 						selfStream: applyServerState ? voiceState.self_stream : undefined,
